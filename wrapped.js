@@ -387,11 +387,18 @@ function buildWrappedComponents(deps) {
           transition: { duration: 0.55, ease: [0.16, 1, 0.3, 1] },
         }, stats.yearLabel),
 
+        h(motion.div, {
+          className: 'wp-intro-brand',
+          initial: { opacity: 0, y: 20 },
+          animate: { opacity: 1, y: 0 },
+          transition: { duration: 0.5, delay: 0.08 },
+        }, '芒果醬 MANGO JUMP'),
+
         h(motion.h2, {
           className: 'wp-intro-title',
           initial: { opacity: 0, y: 28 },
           animate: { opacity: 1, y: 0 },
-          transition: { duration: 0.55, delay: 0.14 },
+          transition: { duration: 0.55, delay: 0.16 },
         }, '你的現場音樂\n年度報告'),
 
         h(motion.p, {
@@ -572,7 +579,7 @@ function buildWrappedComponents(deps) {
         transition: { delay: 0.06 },
       },
         h('h2', { className: 'wp-big-heading wp-rare-heading' }, '最稀有歌曲 TOP 10'),
-        h('p', { className: 'wp-sub-heading' }, '依你聽過次數排序的珍藏稀有曲 · 上下滑動或點擊看場次明細')
+        h('p', { className: 'wp-sub-heading' }, '依你聽過次數排序 · 點擊右側地點標籤看明細，左右點擊翻頁')
       ),
 
       stats.rarestSongs.length === 0
@@ -591,13 +598,8 @@ function buildWrappedComponents(deps) {
               const shortLocText = `${song.primaryEvent.shortLocation}${extraLoc}`;
               return h(motion.div, {
                 key: song.name,
-                className: `wp-rare-card wp-interactive ${song.rank <= 3 ? 'is-top-rare' : ''}`,
+                className: `wp-rare-card ${song.rank <= 3 ? 'is-top-rare' : ''}`,
                 variants: itemVariants,
-                whileTap: { scale: 0.98 },
-                onClick: e => {
-                  e.stopPropagation();
-                  onSelectRareSong(song);
-                },
               },
                 h('div', { className: 'wp-rare-shimmer', 'aria-hidden': 'true' }),
                 h('div', { className: 'wp-rare-top' },
@@ -612,7 +614,15 @@ function buildWrappedComponents(deps) {
                     h('span', { className: 'wp-rare-heard-pill' }, `聽過 ${song.count} 次`),
                     h('span', { className: 'wp-rare-db-pill' }, `總演出 ${song.globalCount} 場（出現率 ${song.displayPct}）`)
                   ),
-                  h('div', { className: 'wp-rare-loc-chip', title: '點擊查看完整場次明細' },
+                  h('button', {
+                    type: 'button',
+                    className: 'wp-rare-loc-chip wp-interactive',
+                    title: '點擊查看完整場次明細',
+                    onClick: e => {
+                      e.stopPropagation();
+                      onSelectRareSong(song);
+                    },
+                  },
                     h('span', null, `📍 ${shortLocText}`),
                     h('span', { className: 'wp-rare-chevron' }, '›')
                   )
@@ -703,7 +713,7 @@ function buildWrappedComponents(deps) {
           h('span', { className: 'wp-chip-tag wp-sum-tag' }, `🥭 ${stats.yearLabel} LIVE WRAPPED`),
           h('span', { className: 'wp-sum-user-pill' }, `@${stats.userName}`)
         ),
-        h('h2', { className: 'wp-sum-title' }, '我的現場音樂年度戰報')
+        h('h2', { className: 'wp-sum-title' }, `${stats.yearLabel} 我去哪芒 · 年度足跡總結`)
       ),
 
       h(motion.div, {
@@ -819,7 +829,7 @@ function buildWrappedComponents(deps) {
           onClick: e => { e.stopPropagation(); onDownload(); },
           whileHover: { scale: 1.02 },
           whileTap: { scale: 0.96 },
-        }, isCapturing ? '⏳ 正在產生戰報圖…' : '📸 下載分享圖片'),
+        }, isCapturing ? '⏳ 正在產生圖片…' : '📸 下載分享圖片'),
 
         h(motion.button, {
           type: 'button',
@@ -855,7 +865,7 @@ function buildWrappedComponents(deps) {
 
     ctx.fillStyle = '#ffffff';
     ctx.font = '900 66px Inter, "Noto Sans TC", sans-serif';
-    ctx.fillText(`${stats.userName} 的現場年度戰報`, 64, 215);
+    ctx.fillText(`${stats.yearLabel} 我去哪芒 · ${stats.userName}`, 64, 215);
 
     const kpis = [
       { val: `${stats.totalShows}`, lbl: '參與總場次', color: '#a3e635' },
@@ -935,9 +945,13 @@ function buildWrappedComponents(deps) {
     return canvas.toDataURL('image/png');
   }
 
+  const SLIDE_DURATIONS_MS = [4500, 5500, 7000, 8500, 0];
+
   function WrappedStoryModal({ stats, onClose }) {
     const [slide, setSlide] = useState(0);
     const [direction, setDirection] = useState(1);
+    const [progress, setProgress] = useState(0);
+    const [isPaused, setIsPaused] = useState(false);
     const [isCapturing, setIsCapturing] = useState(false);
     const [shareImgUrl, setShareImgUrl] = useState(null);
     const [selectedRareSong, setSelectedRareSong] = useState(null);
@@ -945,8 +959,30 @@ function buildWrappedComponents(deps) {
     const touchStartRef = useRef(null);
     const wheelLockRef = useRef(0);
 
+    // 仿 IG 限時動態 / YouTube Recap 自動播放計時器（依各頁資訊量配置不同秒數，第 5 頁停住供下載）
+    useEffect(() => {
+      const duration = SLIDE_DURATIONS_MS[slide] || 0;
+      if (!duration || isPaused || isCapturing || shareImgUrl || selectedRareSong) return undefined;
+
+      const tickMs = 50;
+      const stepPct = (tickMs / duration) * 100;
+      const timer = setInterval(() => {
+        setProgress(prev => {
+          if (prev + stepPct >= 100) {
+            setDirection(1);
+            setSlide(s => Math.min(TOTAL_SLIDES - 1, s + 1));
+            return 0;
+          }
+          return prev + stepPct;
+        });
+      }, tickMs);
+
+      return () => clearInterval(timer);
+    }, [slide, isPaused, isCapturing, shareImgUrl, selectedRareSong]);
+
     const goTo = useCallback((nextIdx) => {
       setSelectedRareSong(null);
+      setProgress(0);
       setSlide(prev => {
         const clamped = Math.max(0, Math.min(TOTAL_SLIDES - 1, nextIdx));
         if (clamped === prev) return prev;
@@ -959,6 +995,7 @@ function buildWrappedComponents(deps) {
     const prevSlide = useCallback(() => goTo(slide - 1), [slide, goTo]);
     const replay = useCallback(() => {
       setSelectedRareSong(null);
+      setProgress(0);
       setDirection(-1);
       setSlide(0);
     }, []);
@@ -982,11 +1019,13 @@ function buildWrappedComponents(deps) {
     }, [nextSlide, prevSlide, onClose, shareImgUrl, selectedRareSong]);
 
     const handleTouchStart = (e) => {
+      setIsPaused(true);
       if (!e.touches || !e.touches.length) return;
       touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     };
 
     const handleTouchEnd = (e) => {
+      setIsPaused(false);
       if (!touchStartRef.current || !e.changedTouches || !e.changedTouches.length || shareImgUrl || selectedRareSong) return;
       const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
       const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
@@ -1052,7 +1091,7 @@ function buildWrappedComponents(deps) {
 
       setShareImgUrl(dataUrl);
       setIsCapturing(false);
-      showToast('已產生年度戰報分享圖！也可長按圖片儲存');
+      showToast('已產生年度回顧分享圖！也可長按圖片儲存');
     };
 
     const slideVariants = {
@@ -1084,6 +1123,9 @@ function buildWrappedComponents(deps) {
         exit: { opacity: 0, scale: 0.92, y: 20 },
         transition: { type: 'spring', stiffness: 240, damping: 24 },
         onClick: handleCardTap,
+        onMouseDown: () => setIsPaused(true),
+        onMouseUp: () => setIsPaused(false),
+        onMouseLeave: () => setIsPaused(false),
         onTouchStart: handleTouchStart,
         onTouchEnd: handleTouchEnd,
         onWheel: handleWheel,
@@ -1100,14 +1142,12 @@ function buildWrappedComponents(deps) {
                 'aria-label': `第 ${idx + 1} 頁`,
                 onClick: e => { e.stopPropagation(); goTo(idx); },
               },
-                h(motion.div, {
+                h('div', {
                   className: 'wp-progress-fill',
-                  initial: false,
-                  animate: {
-                    width: idx < slide ? '100%' : (idx === slide ? '100%' : '0%'),
+                  style: {
+                    width: idx < slide ? '100%' : (idx === slide ? `${slide === TOTAL_SLIDES - 1 ? 100 : progress}%` : '0%'),
                     opacity: idx <= slide ? 1 : 0.25,
                   },
-                  transition: { duration: idx === slide ? 0.55 : 0.25, ease: 'easeOut' },
                 })
               )
             )
