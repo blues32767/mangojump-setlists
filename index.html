@@ -412,10 +412,10 @@
 <!-- #endregion view-random -->
 <!-- #region view-journey -->
         <div id="view-journey" class="view">
-            <div style="text-align:right;max-width:420px;margin:0.5rem auto 0;font-size:0.75rem;">
-                <a href="javascript:void(0)" onclick="toggleLayoutPicker()" style="color:var(--text-secondary);text-decoration:underline;">介面版型 ▾</a>
-                <div id="layout-picker" hidden style="text-align:left;margin-top:0.4rem;padding:0.5rem;border:1px solid var(--border-color,#ddd);border-radius:8px;background:var(--bg-card);">
-                    <div id="layout-picker-list" style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem;"></div>
+            <div style="text-align:right;max-width:420px;margin:0.5rem auto 0;font-size:0.78rem;position:relative;z-index:20;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="toggleLayoutPicker()" style="font-size:0.75rem;padding:0.35rem 0.75rem;">🎨 介面版型 ▾</button>
+                <div id="layout-picker" hidden style="text-align:left;margin-top:0.5rem;padding:0.65rem;border:2px solid var(--text-main);background:var(--bg-card);box-shadow:4px 4px 0 var(--text-main);">
+                    <div id="layout-picker-list" style="display:grid;grid-template-columns:1fr 1fr;gap:0.45rem;"></div>
                 </div>
             </div>
             <div id="journey-auth" style="text-align:center;max-width:420px;margin:3rem auto;padding-top:1rem;">
@@ -545,6 +545,15 @@
 
         <!-- 6. 場次回報 -->
 <!-- #endregion view-journey -->
+    <footer
+        style="max-width: 1200px; margin: 3rem auto; padding: 2rem 1rem; text-align: center; font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); border-top: 2px solid var(--border); text-transform: uppercase;">
+        <div style="margin-bottom: 0.4rem; font-weight: 800; color: var(--text-main);">本站為芒果醬粉絲自製非官方資訊平台，相關公告請以活動官方為主。
+        </div>
+        <div style="margin-bottom: 0.3rem;">改版時間：20261203</div>
+        <div>Developer: <a href="https://www.threads.com/@blues_.g" target="_blank"
+                style="color: var(--accent); text-decoration: none;">blues</a></div>
+    </footer>
+
 <div id="wrapped-modal-root"></div>
 <script type="module" src="app.js?v=20261203"></script>
 </body>

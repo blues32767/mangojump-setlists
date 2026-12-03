@@ -46,7 +46,7 @@ export function applyLayout(id) {
   stylesheets.forEach(href => {
     const l = document.createElement('link');
     l.rel = 'stylesheet';
-    l.href = href;
+    l.href = href + '?v=20261203';
     l.dataset.layout = layout.id;
     document.head.appendChild(l);
   });

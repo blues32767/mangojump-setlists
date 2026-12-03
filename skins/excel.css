@@ -1,0 +1,52 @@
+/* Excel 試算表：綠色工作表與格線 */
+html.skin-excel {
+  --bg-main: #F3F6F4;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #E8F3EC;
+  --text-main: #1A2B21;
+  --text-secondary: #4D6657;
+  --accent: #107C41;
+  --accent-hover: #0B5C30;
+  --accent-light: #E2F2E9;
+  --border: #B7C9BE;
+  --blur-bg: #107C41;
+  --up: #107C41;
+  --dn: #C53030;
+}
+html.skin-excel body {
+  background-color: #FFFFFF;
+  background-image:
+    linear-gradient(to right, #D8E2DC 1px, transparent 1px),
+    linear-gradient(to bottom, #D8E2DC 1px, transparent 1px);
+  background-size: 96px 28px;
+}
+html.skin-excel #main-nav {
+  background: #107C41 !important;
+  border: 1.5px solid #0B5C30 !important;
+  box-shadow: none !important;
+}
+html.skin-excel #main-nav .nav-brand,
+html.skin-excel #main-nav .nav-disclaimer,
+html.skin-excel #main-nav .nav-item {
+  color: #FFFFFF !important;
+}
+html.skin-excel #main-nav .nav-item.active {
+  background: #FFFFFF !important;
+  color: #107C41 !important;
+  border-color: #FFFFFF !important;
+  box-shadow: none !important;
+}
+html.skin-excel .card,
+html.skin-excel .db-box,
+html.skin-excel .prob-box,
+html.skin-excel .modal-content {
+  background: #FFFFFF !important;
+  border: 1px solid #9EB5A7 !important;
+  box-shadow: none !important;
+}
+html.skin-excel .btn:not(.btn-outline):not(.btn-ghost) {
+  background: #107C41 !important;
+  border-color: #107C41 !important;
+  color: #FFFFFF !important;
+  box-shadow: none !important;
+}

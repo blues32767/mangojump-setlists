@@ -1,0 +1,38 @@
+/* 儀表板：2026 數據面板 */
+html.skin-dashboard {
+  --bg-main: #0B1120;
+  --bg-card: #111827;
+  --bg-subtle: #1E293B;
+  --text-main: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --accent: #38BDF8;
+  --accent-hover: #7DD3FC;
+  --accent-light: rgba(56, 189, 248, 0.16);
+  --border: #334155;
+  --blur-bg: rgba(11, 17, 32, 0.95);
+  --up: #34D399;
+  --dn: #F87171;
+  color-scheme: dark;
+}
+html.skin-dashboard body {
+  background: #0B1120;
+  color: #F8FAFC;
+}
+html.skin-dashboard #main-nav,
+html.skin-dashboard .card,
+html.skin-dashboard .db-box,
+html.skin-dashboard .prob-box,
+html.skin-dashboard .modal-content {
+  background: #111827 !important;
+  border: 1px solid #334155 !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35) !important;
+}
+html.skin-dashboard .nav-item.active {
+  background: #0284C7 !important;
+  border-color: #38BDF8 !important;
+  color: #FFFFFF !important;
+  box-shadow: none !important;
+}
+html.skin-dashboard .db-box > div:nth-child(2) {
+  color: #38BDF8 !important;
+}

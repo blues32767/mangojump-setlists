@@ -1,0 +1,49 @@
+/* Word 文件：辦公室文件風 */
+html.skin-word {
+  --bg-main: #E6E9EE;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #F3F5F8;
+  --text-main: #1F2328;
+  --text-secondary: #57606A;
+  --accent: #185ABD;
+  --accent-hover: #10428F;
+  --accent-light: #E8F0FE;
+  --border: #D0D7DE;
+  --blur-bg: #185ABD;
+  --up: #185ABD;
+  --dn: #CF222E;
+}
+html.skin-word body {
+  background: #E6E9EE;
+  font-family: 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+}
+html.skin-word #main-nav {
+  background: #185ABD !important;
+  border: 1px solid #10428F !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15) !important;
+}
+html.skin-word #main-nav .nav-brand,
+html.skin-word #main-nav .nav-disclaimer,
+html.skin-word #main-nav .nav-item {
+  color: #FFFFFF !important;
+}
+html.skin-word #main-nav .nav-item.active {
+  background: #FFFFFF !important;
+  color: #185ABD !important;
+  border-color: #FFFFFF !important;
+  box-shadow: none !important;
+}
+html.skin-word .card,
+html.skin-word .db-box,
+html.skin-word .prob-box,
+html.skin-word .modal-content {
+  background: #FFFFFF !important;
+  border: 1px solid #C8CFD8 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important;
+}
+html.skin-word .btn:not(.btn-outline):not(.btn-ghost) {
+  background: #185ABD !important;
+  border-color: #185ABD !important;
+  color: #FFFFFF !important;
+  box-shadow: none !important;
+}

@@ -1,0 +1,50 @@
+/* 程式編輯器：深色程式碼風 */
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&display=swap');
+
+html.skin-code {
+  --bg-main: #1E1E1E;
+  --bg-card: #252526;
+  --bg-subtle: #2D2D30;
+  --text-main: #D4D4D4;
+  --text-secondary: #858585;
+  --accent: #569CD6;
+  --accent-hover: #4FC1FF;
+  --accent-light: rgba(86, 156, 214, 0.18);
+  --border: #3E3E42;
+  --blur-bg: #252526;
+  --up: #4EC9B0;
+  --dn: #F44747;
+  color-scheme: dark;
+}
+html.skin-code body {
+  background: #1E1E1E;
+  color: #D4D4D4;
+}
+html.skin-code .ev-date,
+html.skin-code .rank-num,
+html.skin-code .nav-brand,
+html.skin-code code {
+  font-family: 'JetBrains Mono', monospace;
+}
+html.skin-code #main-nav,
+html.skin-code .card,
+html.skin-code .db-box,
+html.skin-code .prob-box,
+html.skin-code .modal-content {
+  background: #252526 !important;
+  border: 1px solid #3E3E42 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45) !important;
+}
+html.skin-code .ev-title,
+html.skin-code .upc-title {
+  color: #9CDCFE !important;
+}
+html.skin-code .ev-date {
+  color: #CE9178 !important;
+}
+html.skin-code .nav-item.active {
+  background: #0E639C !important;
+  border-color: #569CD6 !important;
+  color: #FFFFFF !important;
+  box-shadow: none !important;
+}

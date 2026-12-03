@@ -1,0 +1,46 @@
+/* 票根復古：紙色票根，撕線與缺口 */
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&display=swap');
+
+html.skin-ticket {
+  --bg-main: #F3EAD8;
+  --bg-card: #FFFDF7;
+  --bg-subtle: #EAE0CA;
+  --text-main: #2E2118;
+  --text-secondary: #6E5847;
+  --accent: #C84B31;
+  --accent-hover: #A63A24;
+  --accent-light: #F9E5DE;
+  --border: #C4B49A;
+  --blur-bg: #FFFDF7;
+  --up: #C84B31;
+  --dn: #8F2D1E;
+}
+html.skin-ticket body {
+  background-color: #F3EAD8;
+  background-image: radial-gradient(rgba(46, 33, 24, 0.08) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+html.skin-ticket #main-nav,
+html.skin-ticket .card,
+html.skin-ticket .db-box,
+html.skin-ticket .prob-box,
+html.skin-ticket .modal-content {
+  background: #FFFDF7 !important;
+  border: 2px dashed #8C735B !important;
+  box-shadow: 4px 4px 0 rgba(46, 33, 24, 0.16) !important;
+}
+html.skin-ticket .upc-row,
+html.skin-ticket .song-line,
+html.skin-ticket .heard-row,
+html.skin-ticket .rank-row {
+  border-bottom: 1.5px dashed #8C735B !important;
+}
+html.skin-ticket .ev-title,
+html.skin-ticket .upc-title,
+html.skin-ticket h2 {
+  font-family: 'Noto Serif TC', 'Inter', serif;
+}
+html.skin-ticket .upc-date-box {
+  background: #C84B31 !important;
+  border: 1.5px dashed #FFFDF7 !important;
+}

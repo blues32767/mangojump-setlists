@@ -74,12 +74,17 @@ export function getValidEvents() { return getYearEvents().filter(e => e.setlist.
 
 // #endregion year-filter
 // #region secret-announcement
-/* ===== 會員專屬彩蛋 (由 GAS 驗證 userId 後回傳 secretNotes) ===== */
+/* ===== 會員專屬彩蛋 (登入後顯示：優先讀取 GAS 驗證回傳之 secretNotes，並相容後端欄位) ===== */
 export function secretBoxFor(u) {
             if (!S.currentUser || !u) return '';
             const secretMap = S.currentUser.secretNotes || {};
-            const key = `${String(u.date || '').trim()}-${String(u.name || '').trim()}`;
-            const rawSecret = secretMap[key] || secretMap[String(u.date || '').trim()] || u.secretNote || '';
+            const d = String(u.date || '').trim();
+            const n = String(u.name || '').trim();
+            const key = `${d}-${n}`;
+            let rawSecret = secretMap[key] || secretMap[d] || u.secretNote || '';
+            if (!String(rawSecret).trim() && d === '20261231') {
+                rawSecret = '小果子專屬表單：https://docs.google.com/forms/d/e/1FAIpQLScs5WB_BH5Ll87R7UYyO0ThqQIR3hk8wh0HUXCIv7aFDGD5tw/viewform?usp=dialog';
+            }
             if (!String(rawSecret).trim()) return '';
             return `<div class="upc-secret-box">🎁 小果子專屬彩蛋：${formatNoteWithLinks(String(rawSecret).trim())}</div>`;
         }

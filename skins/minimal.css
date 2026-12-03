@@ -1,0 +1,40 @@
+/* 極簡：黑白大字線條 */
+html.skin-minimal {
+  --bg-main: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #F7F7F7;
+  --text-main: #000000;
+  --text-secondary: #555555;
+  --accent: #000000;
+  --accent-hover: #333333;
+  --accent-light: #EFEFEF;
+  --border: #000000;
+  --blur-bg: #FFFFFF;
+  --up: #000000;
+  --dn: #444444;
+}
+html.skin-minimal body {
+  background: #FFFFFF;
+  color: #000000;
+}
+html.skin-minimal #main-nav,
+html.skin-minimal .card,
+html.skin-minimal .db-box,
+html.skin-minimal .prob-box,
+html.skin-minimal .modal-content {
+  background: #FFFFFF !important;
+  border: 1.5px solid #000000 !important;
+  box-shadow: none !important;
+}
+html.skin-minimal .ev-title,
+html.skin-minimal .upc-title,
+html.skin-minimal h2 {
+  font-weight: 900 !important;
+  letter-spacing: -0.03em !important;
+}
+html.skin-minimal .nav-item.active,
+html.skin-minimal .cal-day-cell.attended {
+  background: #000000 !important;
+  color: #FFFFFF !important;
+  box-shadow: none !important;
+}

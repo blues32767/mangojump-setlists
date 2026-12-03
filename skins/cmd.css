@@ -1,0 +1,43 @@
+/* CMD 指令：黑底終端機風 */
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&display=swap');
+
+html.skin-cmd {
+  --bg-main: #050505;
+  --bg-card: #0A0F0A;
+  --bg-subtle: #0F170F;
+  --text-main: #33FF33;
+  --text-secondary: #1E9E1E;
+  --accent: #33FF33;
+  --accent-hover: #66FF66;
+  --accent-light: rgba(51, 255, 51, 0.14);
+  --border: #1F5C1F;
+  --blur-bg: #050505;
+  --up: #33FF33;
+  --dn: #FF5555;
+  color-scheme: dark;
+}
+html.skin-cmd *, html.skin-cmd *::before, html.skin-cmd *::after {
+  font-family: 'JetBrains Mono', 'Noto Sans TC', monospace;
+}
+html.skin-cmd body {
+  background: #050505;
+  color: #33FF33;
+}
+html.skin-cmd #main-nav,
+html.skin-cmd .card,
+html.skin-cmd .db-box,
+html.skin-cmd .prob-box,
+html.skin-cmd .modal-content,
+html.skin-cmd input,
+html.skin-cmd button {
+  background: #0A0F0A !important;
+  color: #33FF33 !important;
+  border: 1.5px solid #33FF33 !important;
+  box-shadow: none !important;
+}
+html.skin-cmd .nav-item.active,
+html.skin-cmd .btn:hover,
+html.skin-cmd .cal-day-cell.attended {
+  background: #33FF33 !important;
+  color: #050505 !important;
+}

@@ -1,0 +1,17 @@
+/* 共用版型基礎覆寫（非像素版型） */
+html.skin-on *, html.skin-on *::before, html.skin-on *::after {
+  border-radius: 0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.skin-on .hero-grid {
+  display: none;
+}
+@media (max-width: 768px) {
+  html.skin-on .card, html.skin-on .db-box {
+    padding: 0.9rem !important;
+  }
+  html.skin-on .nav-item {
+    font-size: 0.72rem !important;
+  }
+}
