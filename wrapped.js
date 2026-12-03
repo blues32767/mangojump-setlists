@@ -196,7 +196,7 @@ export function computeWrappedStats() {
     .slice(0, 5)
     .map((item, idx) => ({ ...item, rank: idx + 1 }));
 
-  // Top 10 最稀有歌曲：
+  // Top 10 最稀有歌曲（第 4 頁用）：
   // 1. 先抓出出現機率最低的前 10 首歌曲
   // 2. 再依「使用者聽過的次數」由多到少排列
   const lowestProbTop10 = heardList
@@ -205,6 +205,18 @@ export function computeWrappedStats() {
     .slice(0, 10);
 
   const rarestSongs = lowestProbTop10
+    .slice()
+    .sort((a, b) => b.count - a.count || a.globalCount - b.globalCount || a.globalPct - b.globalPct || a.name.localeCompare(b.name))
+    .map((item, idx) => ({ ...item, rank: idx + 1 }));
+
+  // 戰報總結頁（第 5 頁）稀有歌 TOP 5：
+  // 獨立抓出使用者聽過出現機率最低的前 5 首歌曲，再依「聽過的次數」由上到下（多到少）排序
+  const lowestProbTop5 = heardList
+    .slice()
+    .sort((a, b) => a.globalCount - b.globalCount || a.globalPct - b.globalPct || b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, 5);
+
+  const summaryRareTop5 = lowestProbTop5
     .slice()
     .sort((a, b) => b.count - a.count || a.globalCount - b.globalCount || a.globalPct - b.globalPct || a.name.localeCompare(b.name))
     .map((item, idx) => ({ ...item, rank: idx + 1 }));
@@ -239,6 +251,7 @@ export function computeWrappedStats() {
     hypeQuote: getHypeQuote(attendedEvs.length),
     topSongs,
     rarestSongs,
+    summaryRareTop5,
     topLocation,
     runnerUpCities,
     topCities,
@@ -677,7 +690,7 @@ function buildWrappedComponents(deps) {
     const topCity = stats.topLocation;
     const topCities = stats.topCities || [];
     const top5List = stats.topSongs || [];
-    const rareTop5List = (stats.rarestSongs || []).slice(0, 5);
+    const rareTop5List = stats.summaryRareTop5 || [];
 
     return h('div', { className: 'wp-slide wp-slide-summary' },
       h(motion.div, {
@@ -886,7 +899,7 @@ function buildWrappedComponents(deps) {
     ctx.font = '900 32px Inter, "Noto Sans TC", sans-serif';
     ctx.fillText('💎 稀有歌 TOP 5', 578, 530);
 
-    (stats.rarestSongs || []).slice(0, 5).forEach((s, i) => {
+    (stats.summaryRareTop5 || []).forEach((s, i) => {
       const y = 605 + i * 82;
       ctx.fillStyle = '#fbbf24';
       ctx.font = '900 28px Inter, "Noto Sans TC", sans-serif';
