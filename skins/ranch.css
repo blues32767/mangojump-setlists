@@ -1,0 +1,47 @@
+@import url('https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap');
+
+html.skin-ranch {
+  --bg-main: #76B041; --bg-card: #FFF8E7; --bg-subtle: #F4E4C1;
+  --text-main: #4A2511; --text-secondary: #70401F; --accent: #A83220;
+  --accent-hover: #D94E34; --accent-light: #F4E4C1; --border: #8C4A27;
+  --blur-bg: #F4E4C1; --up: #D94E34; --dn: #A83220;
+  background: #76B041;
+}
+html.skin-ranch *, html.skin-ranch *::before, html.skin-ranch *::after {
+  border-radius: 0 !important; backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important; image-rendering: pixelated;
+  font-family: 'Press Start 2P', 'DotGothic16', 'Microsoft JhengHei', monospace;
+  letter-spacing: 0;
+}
+html.skin-ranch body {
+  background-color: #76B041;
+  background-image: repeating-linear-gradient(45deg, transparent 0 12px, #6CA33C 12px 14px);
+  color: #4A2511;
+}
+html.skin-ranch .hero-grid { display: none; }
+html.skin-ranch #main-nav { background: #8C4A27 !important; border-bottom: 4px solid #4A2511; box-shadow: 0 4px 0 #C68B59; }
+html.skin-ranch #main-nav .nav-item, html.skin-ranch #main-nav .nav-brand,
+html.skin-ranch #main-nav .nav-disclaimer { color: #FFF8E7; }
+html.skin-ranch #main-nav .nav-item { background: #8C4A27; border: 3px solid #4A2511; border-bottom: 0; margin-right: 4px; }
+html.skin-ranch #main-nav .nav-item.active { background: #F2B705; color: #4A2511; transform: translateY(-4px); box-shadow: inset 0 3px 0 #FFF8E7; }
+html.skin-ranch .card, html.skin-ranch .db-box, html.skin-ranch .prob-box,
+html.skin-ranch .modal-content, html.skin-ranch #map-root,
+html.skin-ranch #upcoming-list, html.skin-ranch #events-list .event-card,
+html.skin-ranch #analysis-content > * {
+  background: #FFF8E7 !important; color: #4A2511;
+  border: 3px solid #4A2511 !important;
+  box-shadow: inset 0 0 0 2px #8C4A27, 4px 4px 0 #4A2511 !important;
+}
+html.skin-ranch #upcoming-list, html.skin-ranch #map-root { padding: 10px; }
+html.skin-ranch #upcoming-calendar-view, html.skin-ranch #events-calendar-box {
+  background: #F4E4C1; border: 3px solid #8C4A27; padding: 10px;
+  box-shadow: inset 0 0 0 2px #FFF8E7;
+}
+html.skin-ranch .cal-day-cell { background: #FFF8E7; color: #4A2511; border-color: #8C4A27; }
+html.skin-ranch .cal-day-cell.attended { background: #D94E34 !important; color: #FFF8E7 !important; }
+html.skin-ranch button, html.skin-ranch input, html.skin-ranch select,
+html.skin-ranch textarea, html.skin-ranch .dropdown-results {
+  background: #F4E4C1; color: #4A2511; border: 2px solid #8C4A27; box-shadow: 2px 2px 0 #4A2511;
+}
+html.skin-ranch .btn:not(.btn-outline) { background: #D94E34; color: #FFF8E7; border-color: #4A2511; }
+html.skin-ranch a { color: #8C321F; }

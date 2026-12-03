@@ -1,0 +1,45 @@
+// 資料抓取：GAS google.script.run 與 GitHub Pages fetch 雙模式
+// #region api-GAS_API_URL
+export const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxy9TmlJK7YydDApuJYfbIgOT7QkuwRhoMQAO5UqLxS_6fY6wgEs3OytJ2Tk5P6c1Jf/exec';
+// #endregion api-GAS_API_URL
+// #region api-isGAS
+export const isGAS = typeof google !== 'undefined' && Boolean(google.script) && Boolean(google.script.run);
+// #endregion api-isGAS
+// #region api-apiCall
+export function apiCall(action, payload) {
+            payload = payload || {};
+            return new Promise((resolve, reject) => {
+                if (isGAS) {
+                    const runner = google.script.run
+                        .withSuccessHandler(res => resolve(res))
+                        .withFailureHandler(err => reject(new Error(err.message || err)));
+
+                    if (action === 'getInitialData') runner.getInitialData();
+                    else if (action === 'getEventsData') runner.getEventsData();
+                    else if (action === 'getSetlistData') runner.getSetlistData();
+                    else if (action === 'getUserData') runner.getUserData(payload.userId);
+                    else if (action === 'verifyAdminId') runner.verifyAdminId(payload.userId);
+                    else if (action === 'verifyAdminPassword') runner.verifyAdminPassword(payload.userId, payload.password);
+                    else if (action === 'saveUserData') runner.saveUserData(payload.userId || '', payload.attendedEvents || '', payload.nickname || '');
+                    else reject(new Error('未知操作: ' + action));
+                } else {
+                    const isPost = (action === 'saveUserData' || action === 'verifyAdminPassword');
+                    if (isPost) {
+                        fetch(GAS_API_URL, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain' },
+                            body: JSON.stringify(Object.assign({ action: action }, payload))
+                        })
+                            .then(res => res.json()).then(resolve).catch(reject);
+                    } else {
+                        let q = '?action=' + encodeURIComponent(action);
+                        for (let k in payload) {
+                            if (payload.hasOwnProperty(k)) q += '&' + encodeURIComponent(k) + '=' + encodeURIComponent(payload[k]);
+                        }
+                        fetch(GAS_API_URL + q)
+                            .then(res => res.json()).then(resolve).catch(reject);
+                    }
+                }
+            });
+        }
+// #endregion api-apiCall

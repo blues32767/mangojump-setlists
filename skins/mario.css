@@ -1,0 +1,47 @@
+@import url('https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap');
+
+html.skin-mario {
+  --bg-main: #5C94FC; --bg-card: #FFFFFF; --bg-subtle: #F8F8F8;
+  --text-main: #000000; --text-secondary: #252525; --accent: #A54008;
+  --accent-hover: #E45C10; --accent-light: #F8B800; --border: #000000;
+  --blur-bg: #FFFFFF; --up: #E45C10; --dn: #A54008;
+  background: #5C94FC;
+}
+html.skin-mario *, html.skin-mario *::before, html.skin-mario *::after {
+  border-radius: 0 !important; backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important; image-rendering: pixelated;
+  font-family: 'Press Start 2P', 'DotGothic16', 'Microsoft JhengHei', monospace;
+  letter-spacing: 0;
+}
+html.skin-mario body { background: #5C94FC; color: #000000; border-bottom: 16px solid #00A800; min-height: 100vh; }
+html.skin-mario .hero-grid { display: none; }
+html.skin-mario #main-nav {
+  background: #00A800 !important; border-bottom: 4px solid #000000;
+  box-shadow: inset 0 4px 0 #58F898, 0 4px 0 #000000;
+}
+html.skin-mario #main-nav .nav-item, html.skin-mario #main-nav .nav-brand,
+html.skin-mario #main-nav .nav-disclaimer { color: #000000; }
+html.skin-mario #main-nav .nav-item.active { background: #F8B800; color: #000000; border: 2px solid #000000; box-shadow: inset 2px 2px 0 #FFFFFF; }
+html.skin-mario .card, html.skin-mario .db-box, html.skin-mario .prob-box,
+html.skin-mario .modal-content, html.skin-mario #map-root,
+html.skin-mario #upcoming-list, html.skin-mario #events-list .event-card,
+html.skin-mario #analysis-content > * {
+  background: #FFFFFF !important; color: #000000;
+  border: 3px solid #000000 !important;
+  box-shadow: inset 2px 2px 0 #FFFFFF, 4px 4px 0 #000000 !important;
+}
+html.skin-mario #upcoming-list, html.skin-mario #map-root { padding: 10px; }
+html.skin-mario button, html.skin-mario .btn, html.skin-mario .filter-btn {
+  background: #F8B800; color: #000000; border: 3px solid #000000;
+  box-shadow: inset 2px 2px 0 #FFFFFF, 4px 4px 0 #000000;
+  transition: transform .12s ease;
+}
+html.skin-mario button:hover, html.skin-mario .btn:hover, html.skin-mario .filter-btn:hover { transform: translateY(-2px); }
+html.skin-mario button:active, html.skin-mario .btn:active, html.skin-mario .filter-btn:active {
+  transition: none; transform: translate(2px, 2px); box-shadow: inset 2px 2px 0 #FFFFFF, 2px 2px 0 #000000;
+}
+html.skin-mario input, html.skin-mario select, html.skin-mario textarea,
+html.skin-mario .dropdown-results { background: #F8F8F8; color: #000000; border: 2px solid #000000; }
+html.skin-mario .event-card:has(.ev-chk:checked) { background: #58F898 !important; }
+html.skin-mario .cal-day-cell.attended { background: #00A800 !important; color: #FFFFFF !important; border-color: #000000 !important; }
+html.skin-mario .ev-chk { accent-color: #00A800; }

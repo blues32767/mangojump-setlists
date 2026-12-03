@@ -1,0 +1,436 @@
+// 畫面渲染與 DOM 組件（ES Module）：近期活動、詳細場次、我去哪芒儀表板、主題切換
+import { S } from './state.js';
+import { AS_LS_LAST, LS_THEME, SYS_YEAR } from './state.js';
+import { asFmt, esc, escapeHtml, eventMatchesKeyword, formatEventDate, formatNoteWithLinks, formatUpcDate, isEventAttended, mjTodayStr, normEvSearch, showToast } from './utils.js';
+import { calcProbs, getAvailableYears, getSongStats, getValidEvents, getYearEvents, secretBoxFor } from './data.js';
+import { mjRenderAll, mjStatusChip, renderEventsCalendar } from './calendar.js';
+import { drawModalChart, renderAnalysis, renderDropdown } from './analysis.js';
+import { setPixelTheme } from './pixel-flight.js';
+import { renderWrappedEntryPoints } from './wrapped.js';
+// #region nav-theme
+export function initTheme() { applyTheme(localStorage.getItem(LS_THEME) || 'light'); }
+
+export function applyTheme(mode) {
+            const doc = document.documentElement;
+            doc.classList.remove('dark', 'mango', 'pixel');
+            const btn = document.getElementById('theme-toggle-btn');
+            if (mode === 'dark') { doc.classList.add('dark'); if (btn) btn.innerText = '🌙'; }
+            else if (mode === 'mango') { doc.classList.add('mango'); if (btn) btn.innerText = '🥭'; }
+            else if (mode === 'pixel') { doc.classList.add('pixel'); if (btn) btn.innerText = '🕹️'; }
+            else { if (btn) btn.innerText = '☀️'; }
+            localStorage.setItem(LS_THEME, mode);
+            setPixelTheme(mode === 'pixel');
+        }
+
+export function toggleTheme() {
+            const current = localStorage.getItem(LS_THEME) || 'light';
+            const next = current === 'light' ? 'dark' : (current === 'dark' ? 'mango' : (current === 'mango' ? 'pixel' : 'light'));
+            applyTheme(next);
+            showToast(next === 'light' ? '已切換至日間風格' : next === 'dark' ? '已切換至夜間風格' : next === 'mango' ? '已切換至芒果色風格 🥭' : '已切換至像素飛行風格 🕹️');
+            if (S.modalChartInst && S.currentSearchSong) drawModalChart(S.currentSearchSong);
+        }
+
+export function toggleModalLyrics(songName) {
+            const panel = document.getElementById('modal-lyrics-panel');
+            if (!panel) return;
+            if (panel.classList.contains('show')) {
+                panel.classList.remove('show');
+                panel.innerText = '';
+            } else {
+                const links = (S.appData.songLinks && S.appData.songLinks[songName]) || {};
+                panel.innerText = links.lyrics || '這首歌目前還沒有登錄歌詞喔！';
+                panel.classList.add('show');
+            }
+        }
+
+// #endregion nav-theme
+// #region calendar-events
+/* 🌟 詳細場次月曆核心邏輯 */
+export function setEventsViewMode(mode) {
+            S.eventsViewMode = mode;
+            const btnAll = document.getElementById('btn-ev-view-all');
+            const btnCal = document.getElementById('btn-ev-view-cal');
+
+            if (mode === 'cal') {
+                btnAll.classList.remove('active');
+                btnCal.classList.add('active');
+                if (S.eventsCalSelectedDateStr) {
+                    filterEventsListByDate(S.eventsCalSelectedDateStr);
+                }
+            } else {
+                btnAll.classList.add('active');
+                btnCal.classList.remove('active');
+                renderEventsList();
+            }
+        }
+
+export function toggleEventCheckedFromCal(chkEl, evId) {
+            const mainChk = document.querySelector(`.ev-chk[data-id="${evId}"]`);
+            if (mainChk) {
+                mainChk.checked = chkEl.checked;
+            }
+            if (S.currentUser) {
+                if (chkEl.checked) {
+                    if (!S.currentUser.attendedIds.includes(evId)) S.currentUser.attendedIds.push(evId);
+                } else {
+                    S.currentUser.attendedIds = S.currentUser.attendedIds.filter(id => id !== evId);
+                }
+            }
+            renderEventsCalendar();
+        }
+
+export function filterEventsListByDate(dateStr) {
+            const container = document.getElementById('events-list');
+            const targetEvents = getYearEvents().filter(e => e.date === dateStr);
+            if (!targetEvents.length) {
+                container.innerHTML = `<div style="grid-column: 1 / -1; text-align:center; padding: 2rem 0; color: var(--text-secondary); font-weight: 700;">該日期無詳細場次資料</div>`;
+                return;
+            }
+            renderEventsCards(targetEvents, container);
+        }
+
+// #endregion calendar-events
+// #region year-filter
+export function setSelectedYear(y) {
+            S.selectedYear = y;
+            const evs = getYearEvents();
+            const d = evs.length ? String(evs[0].date || '') : '';
+            if (d.length === 8) S.eventsCalCurrentDate = new Date(parseInt(d.substring(0, 4), 10), parseInt(d.substring(4, 6), 10) - 1, 1);
+            S.globalSongStats = null;
+            renderYearBars();
+            if (S.isEventsLoaded) { renderEventsList(); renderEventsCalendar(); renderAnalysis(S.lastAnalysisN); }
+            if (S.currentUser) updateDashboard();
+        }
+
+export function renderYearBars() {
+            const years = getAvailableYears();
+            const hasEvents = y => (S.appData.events || []).some(e => String(e.date || '').substring(0, 4) === y);
+            let btns = years.map(y => `<button type="button" class="year-pill${S.selectedYear === y ? ' active' : ''}" onclick="setSelectedYear('${y}')">${y === SYS_YEAR ? '🌟 ' + y + ' 年度' : '⏪ ' + y + ' 年度回顧'}</button>`).join('');
+            btns += `<button type="button" class="year-pill${S.selectedYear === 'ALL' ? ' active' : ''}" onclick="setSelectedYear('ALL')">🏆 歷年總計 (不分年)</button>`;
+            const tag = S.selectedYear === 'ALL' ? '[歷年總計]' : `[${S.selectedYear} 年度結算]`;
+            let emptyMsg = '';
+            if (S.selectedYear !== 'ALL' && !hasEvents(S.selectedYear)) {
+                const prevY = years.find(y => y !== S.selectedYear && hasEvents(y));
+                emptyMsg = `<div class="year-empty">${S.selectedYear} 年度場次陸續解鎖中！您可以先點擊上方【${prevY ? prevY + ' 年度回顧' : '歷年總計'}】或【歷年總計】查看紀錄</div>`;
+            }
+            ['year-bar-events', 'year-bar-analysis', 'year-bar-journey'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.innerHTML = btns + `<span class="year-tag">${tag}</span>` + emptyMsg;
+            });
+        }
+
+// #endregion year-filter
+// #region secret-announcement
+/* ===== 頂部公告 (announcement) ===== */
+export function hideAnnouncement_() {
+            const bar = document.getElementById('top-announcement-bar');
+            if (bar) { bar.style.display = 'none'; bar.innerHTML = ''; }
+            document.documentElement.style.setProperty('--ann-h', '0px');
+        }
+
+export function renderAnnouncement() {
+            const bar = document.getElementById('top-announcement-bar');
+            if (!bar) return;
+            const a = S.appData.announcement;
+            if (!a || !a.enabled || !String(a.text || '').trim()) { hideAnnouncement_(); return; }
+            let closed = null;
+            try { closed = sessionStorage.getItem('mj_ann_closed'); } catch (e) {}
+            if (closed === String(a.updatedAt || '')) { hideAnnouncement_(); return; }
+            const html = formatNoteWithLinks(String(a.text).trim());
+            bar.className = a.isMarquee ? 'marquee' : 'static';
+            bar.innerHTML = `<div class="ann-track"><div class="ann-inner">${a.isMarquee ? html + '<span style="padding:0 2.5rem;">✦</span>' + html : html}</div></div><button type="button" class="ann-close" title="關閉公告" aria-label="關閉公告" onclick="closeAnnouncement()">✕</button>`;
+            bar.style.display = 'flex';
+            document.documentElement.style.setProperty('--ann-h', '30px');
+        }
+
+export function closeAnnouncement() {
+            const a = S.appData.announcement;
+            try { sessionStorage.setItem('mj_ann_closed', String((a && a.updatedAt) || '')); } catch (e) {}
+            hideAnnouncement_();
+        }
+
+// #endregion secret-announcement
+// #region events-list
+export function renderEventsList() {
+            if (!S.isEventsLoaded) return;
+            const container = document.getElementById('events-list');
+            const countEl = document.getElementById('events-search-count');
+            const kw = normEvSearch(S.eventsSearchKeyword);
+            let list = getYearEvents();
+            if (kw) list = list.filter(ev => eventMatchesKeyword(ev, kw));
+            if (countEl) countEl.innerText = kw ? `關鍵字「${S.eventsSearchKeyword.trim()}」共 ${list.length} 場` : '';
+            if (kw && !list.length) {
+                container.innerHTML = `<div style="grid-column: 1 / -1; text-align:center; padding: 2rem 0; color: var(--text-secondary); font-weight: 700;">找不到符合「${escapeHtml(S.eventsSearchKeyword.trim())}」的場次</div>`;
+                return;
+            }
+            renderEventsCards(list, container);
+        }
+
+// #endregion events-list
+// #region login
+export function updateNavProfileDisplay() {
+            document.getElementById('nav-btn-label').innerText = S.currentUser && S.currentUser.nickname ? S.currentUser.nickname : (S.currentUser ? S.currentUser.userId : '我去哪芒');
+            renderWrappedEntryPoints();
+        }
+
+// #endregion login
+// #region journey-dashboard
+export function setHeardSort(mode) {
+            if (S.heardSortMode === mode) S.heardSortDir *= -1;
+            else { S.heardSortMode = mode; S.heardSortDir = mode === 'pct' ? 1 : -1; }
+            renderHeardSongs();
+        }
+
+export function renderHeardSongs() {
+            const sorted = [...S.heardSongs].sort((a, b) => (S.heardSortMode === 'pct' ? a.pct - b.pct : a.count - b.count) * S.heardSortDir);
+            const el = document.getElementById('dash-heard-songs');
+            el.innerHTML = !sorted.length ? '<div style="color:var(--text-secondary);text-align:center;padding:1.25rem 0;font-size:0.9rem;font-weight:700;">尚無收藏紀錄</div>' : sorted.map((s, i) => `
+                <div class="heard-row">
+                  <div><span style="color:var(--accent);margin-right:10px;font-size:0.85rem;font-weight:900;">#${i + 1}</span><span style="cursor:pointer;font-weight:700;font-size:0.95rem;" onclick="openSongModal('${esc(s.name)}')">${escapeHtml(s.name)}</span></div>
+                  <div style="display:flex;align-items:center;gap:0.75rem;"><span style="color:var(--text-secondary);font-size:0.825rem;font-weight:700;">出現率 ${s.pct}%</span><span style="font-weight:900;color:var(--text-main);font-size:0.9rem;">${s.count} 次</span><span class="badge ${s.rarity}">${s.rarity}</span></div>
+                </div>`).join('');
+        }
+
+export function toggleAttendedEvents() {
+            const el = document.getElementById('attended-detail-card');
+            const chevron = document.getElementById('attended-chevron');
+            if (el.style.display === 'none') { el.style.display = 'block'; chevron.innerText = '▲'; }
+            else { el.style.display = 'none'; chevron.innerText = '▼'; }
+        }
+
+export function updateDashboard() {
+            if (!S.currentUser || !S.isEventsLoaded) return;
+            const attendedEvs = getYearEvents().filter(e => isEventAttended(e, S.currentUser.attendedIds));
+            const totalEvts = getYearEvents().length;
+            const validN = getValidEvents().length;
+            const probsAll = calcProbs(validN);
+
+            document.getElementById('display-user-id').innerText = S.currentUser.nickname ? `${S.currentUser.nickname} (${S.currentUser.userId})` : S.currentUser.userId;
+            document.getElementById('dash-prog-cnt').innerText = attendedEvs.length;
+            document.getElementById('dash-total-cnt').innerText = totalEvts;
+            document.getElementById('dash-prog-bar').style.width = Math.min(100, attendedEvs.length / (totalEvts || 1) * 100) + '%';
+            document.getElementById('dash-events').innerText = attendedEvs.length;
+
+            let songCounts = {};
+            let totalSongsHeard = 0;
+            let totalTimeMins = 0;
+
+            attendedEvs.forEach(ev => {
+                totalSongsHeard += ev.setlist.length;
+                totalTimeMins += ev.durationMins || 0;
+                ev.setlist.forEach(s => { songCounts[s.songName] = (songCounts[s.songName] || 0) + 1; });
+            });
+
+            document.getElementById('dash-heard-songs-total').innerText = totalSongsHeard;
+            document.getElementById('dash-time-total').innerText = totalTimeMins >= 60 ? (totalTimeMins / 60).toFixed(1) + ' 小時' : totalTimeMins + ' 分鐘';
+
+            const unlocked = S.appData.songs.filter(s => !songCounts[s]).map(s => {
+                const p = probsAll.find(x => x.name === s);
+                return { name: s, pct: p ? p.pctVal : 0, rarity: p ? p.rarity : 'N' };
+            }).sort((a, b) => b.pct - a.pct);
+
+            document.getElementById('dash-unlocked-cnt').innerText = unlocked.length;
+            document.getElementById('dash-unlocked-songs').innerHTML = !unlocked.length ? '<div style="color:#16a34a;text-align:center;font-size:0.9rem;font-weight:800;">已解鎖所有歌曲！</div>' : unlocked.map((s, i) => `
+                <div class="heard-row">
+                  <div><span style="color:var(--accent);margin-right:10px;font-size:0.85rem;font-weight:900;">#${i + 1}</span><span style="cursor:pointer;font-weight:700;font-size:0.95rem;" onclick="openSongModal('${esc(s.name)}')">${escapeHtml(s.name)}</span></div>
+                  <div><span style="color:var(--text-secondary);font-size:0.825rem;margin-right:0.75rem;font-weight:700;">出現率 ${s.pct}%</span> <span class="badge ${s.rarity}">${s.rarity}</span></div>
+                </div>`).join('');
+
+            let title = attendedEvs.length >= 25 ? '傳奇芒果教父' : (attendedEvs.length >= 15 ? '頂級芒果神徒' : (attendedEvs.length >= 8 ? '狂熱芒果粉' : (attendedEvs.length >= 3 ? '活躍小果子' : '初階果汁機')));
+            document.getElementById('journey-title').innerText = title;
+
+            S.heardSongs = Object.keys(songCounts).map(name => {
+                const st = getSongStats(name);
+                return { name, count: songCounts[name], pct: st.total, rarity: st.rarity };
+            });
+            renderHeardSongs();
+
+            const attendedListEl = document.getElementById('dash-attended-events-list');
+            attendedListEl.innerHTML = attendedEvs.length === 0 ? '<div style="color:var(--text-secondary);text-align:center;padding:1.25rem 0;font-size:0.9rem;font-weight:700;">尚未勾選參與場次</div>' : attendedEvs.map(ev => `
+                <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px dashed var(--border);padding:0.6rem 0;font-size:0.9rem;font-weight:700;">
+                  <div>
+                    <div style="font-size:0.75rem;color:var(--text-secondary);">${escapeHtml(formatEventDate(ev.date))}</div>
+                    <div>${escapeHtml(ev.name)}</div>
+                  </div>
+                  <div style="font-size:0.8rem;color:var(--text-main);font-weight:800;background:var(--bg-subtle);padding:3px 10px;border:1.5px solid var(--text-main);">${ev.setlist.length} 首金曲</div>
+                </div>`).join('');
+            renderWrappedEntryPoints();
+        }
+
+// #endregion journey-dashboard
+// #region calendar-mj
+export function refreshSecretViews_() { renderUpcomingEvents(); mjRenderAll(); }
+
+// #endregion calendar-mj
+// #region calendar-upcoming
+// ----- 日期配色（方案 C）：近期活動日期框依是否已舉辦上色 -----
+export function renderUpcomingEvents() {
+  renderUpcomingEventsBase();
+            const today = mjTodayStr();
+            // 與 renderUpcomingEvents 使用相同的「未來活動」清單，確保列與資料一一對應
+            const future = (S.appData.upcoming || []).filter(u => String(u.date || '') >= today);
+            document.querySelectorAll('#upcoming-list .upc-row').forEach((row, i) => {
+                const u = future[i];
+                const box = row.querySelector('.upc-date-box');
+                if (box && u) box.classList.toggle('past', String(u.date) < today);
+            });
+        
+}
+
+// #endregion calendar-upcoming
+// #region events-cards
+// ----- 詳細場次列表：加上狀態標籤（即將舉行 / 已舉辦） -----
+export function renderEventsCards(eventsArray, container) {
+            container.innerHTML = '';
+            const today = mjTodayStr();
+            eventsArray.forEach(ev => {
+                const card = document.createElement('div');
+                card.className = 'card event-card';
+                const checked = S.currentUser && isEventAttended(ev, S.currentUser.attendedIds) ? 'checked' : '';
+                const setlist = Array.isArray(ev.setlist) ? ev.setlist : [];
+                const status = ev.date >= today ? 'upcoming' : 'past';
+
+                const bodyHtml = !setlist.length
+                    ? `<div style="text-align:center;padding:1.25rem 0;color:var(--text-secondary);font-weight:700;">期待熱心歌迷回報歌單</div>`
+                    : setlist.map(s => `
+                    <div class="song-line">
+                      <div>${escapeHtml(s.orderStr)}. <span onclick="openSongModal('${esc(s.songName)}')">${escapeHtml(s.songName)}</span></div>
+                      ${s.isEncore ? '<div class="encore-tag">安可</div>' : ''}
+                    </div>`).join('');
+
+                const formattedNote = formatNoteWithLinks(ev.note);
+                card.innerHTML = `
+                  <div class="chk-area"><input type="checkbox" class="ev-chk" data-id="${escapeHtml(ev.id)}" ${checked}></div>
+                  <div class="ev-content">
+                    <div class="ev-header">
+                      <div>
+                        <div class="ev-date">${escapeHtml(formatEventDate(ev.date))} ${mjStatusChip(status)}</div>
+                        <div class="ev-title">${escapeHtml(ev.name)}</div>
+                        ${ev.timeStr ? `<div class="mj-meta">時間: ${escapeHtml(ev.timeStr)}</div>` : ''}
+                        ${ev.location ? `<div class="mj-meta">地點: ${escapeHtml(ev.location)} ${ev.mapLink ? `<a href="${encodeURI(ev.mapLink)}" target="_blank" rel="noopener noreferrer" class="upc-map-link" onclick="event.stopPropagation()">導航地圖</a>` : ''}</div>` : ''}
+                        ${formattedNote ? `<div class="ev-note">備註：${formattedNote}</div>` : ''}
+                      </div>
+                      <div class="mj-meta" style="text-align:right;white-space:nowrap;">${setlist.length ? `共 ${setlist.length} 首` : '待解鎖'}</div>
+                    </div>
+                    <div class="ev-body">${bodyHtml}</div>
+                  </div>`;
+
+                card.querySelector('.ev-content').addEventListener('click', () => card.classList.toggle('expanded'));
+
+                const chkBox = card.querySelector('.ev-chk');
+                chkBox.addEventListener('click', e => {
+                    e.stopPropagation();
+                    const evId = chkBox.getAttribute('data-id');
+                    if (S.currentUser) {
+                        if (chkBox.checked) {
+                            if (!S.currentUser.attendedIds.includes(evId)) S.currentUser.attendedIds.push(evId);
+                        } else {
+                            S.currentUser.attendedIds = S.currentUser.attendedIds.filter(id => id !== evId);
+                        }
+                    }
+                    mjRenderAll();
+                });
+                container.appendChild(card);
+            });
+        }
+
+// #endregion events-cards
+// #region upcoming-list
+/* =====================================================================
+           v5 原版 UI：近期活動清單只顯示「未來」活動（保留原版卡片結構）
+           過往活動仍可在月曆中點選查看。
+           ===================================================================== */
+function renderUpcomingEventsBase() { renderAnnouncement();
+            const widget = document.getElementById('upcoming-widget');
+            const listEl = document.getElementById('upcoming-list');
+            const btnMore = document.getElementById('btn-more-upcoming');
+            if (!widget || !listEl) return;
+
+            if (!S.appData.upcoming || S.appData.upcoming.length === 0) {
+                widget.style.display = 'none';
+                return;
+            }
+            widget.style.display = 'block';
+
+            const today = mjTodayStr();
+            const future = S.appData.upcoming.filter(u => String(u.date || '') >= today);
+
+            if (!future.length) {
+                listEl.innerHTML = '<div class="mj-empty">目前沒有近期活動；過往場次可在下方月曆點選查看</div>';
+                if (btnMore) btnMore.style.display = 'none';
+                return;
+            }
+
+            const itemsToShow = S.showAllUpcoming ? future : future.slice(0, 3);
+            listEl.innerHTML = itemsToShow.map(u => {
+                const dFormat = formatUpcDate(u.date);
+                const formattedNote = formatNoteWithLinks(u.note);
+                return `
+                  <div class="upc-row">
+                    <div class="upc-date-box">
+                      <div class="upc-date-m">${escapeHtml(dFormat.m)}月</div>
+                      <div class="upc-date-d">${escapeHtml(dFormat.d)}</div>
+                      <div style="font-size:0.6rem; font-weight:800; line-height:1; margin-top:2px;">(${escapeHtml(dFormat.w)})</div>
+                    </div>
+                    <div class="upc-info">
+                      <div class="upc-title">${escapeHtml(u.name)}</div>
+                      <div class="upc-meta">
+                        <span>時間: ${escapeHtml(u.time)}</span><span>•</span><span>地點: ${escapeHtml(u.location)}</span>
+                        ${u.mapLink ? `<a href="${encodeURI(u.mapLink)}" target="_blank" rel="noopener noreferrer" class="upc-map-link">導航地圖</a>` : ''}
+                      </div>
+                      ${secretBoxFor(u)}${formattedNote ? `<div style="font-size:0.8rem; color:var(--accent); margin-top:6px; background:var(--bg-card); padding:6px 10px; border:1.5px solid var(--border); line-height:1.5; font-weight:700;">${formattedNote}</div>` : ''}
+                    </div>
+                  </div>`;
+            }).join('');
+
+            if (future.length > 3) {
+                btnMore.style.display = 'block';
+                btnMore.innerText = S.showAllUpcoming ? '收起列表 ▲' : `查看更多 (${future.length} 場) ▼`;
+                btnMore.onclick = () => { S.showAllUpcoming = !S.showAllUpcoming; renderUpcomingEvents(); };
+            } else {
+                btnMore.style.display = 'none';
+            }
+        }
+
+// #endregion upcoming-list
+// #region autosave
+export function asEnsureBar() {
+            let el = document.getElementById('autosave-status');
+            const anchor = document.getElementById('events-login-status');
+            if (!el && anchor) {
+                const headerRow = anchor.parentElement && anchor.parentElement.parentElement;
+                el = document.createElement('div');
+                el.id = 'autosave-status';
+                el.className = 'autosave-status is-idle';
+                el.setAttribute('role', 'status');
+                el.setAttribute('aria-live', 'polite');
+                if (headerRow) headerRow.insertAdjacentElement('afterend', el);
+            }
+            const oldBtn = document.getElementById('btn-save-events');
+            if (oldBtn) oldBtn.style.display = 'none';
+            return el;
+        }
+
+export function asRender(state, msg) {
+            const el = asEnsureBar();
+            if (!el) return;
+            let text, cls;
+            if (state === 'saving') {
+                text = '⏳ 儲存中…';
+                cls = 'is-saving';
+            } else if (state === 'error') {
+                text = '⚠ 儲存失敗：' + (msg || '未知錯誤') + '（請稍後再勾選一次）';
+                cls = 'is-error';
+            } else if (!S.currentUser) {
+                text = '未登入：勾選僅暫存在本頁，請先到「我去哪芒」建立或登入 ID，即可自動儲存';
+                cls = 'is-idle';
+            } else {
+                const last = localStorage.getItem(AS_LS_LAST + S.currentUser.userId);
+                text = '✓ 勾選即自動儲存　上次儲存：' + (last ? asFmt(last) : '本裝置尚無紀錄');
+                cls = 'is-ok';
+            }
+            el.className = 'autosave-status ' + cls;
+            el.innerText = text;
+        }
+
+// #endregion autosave

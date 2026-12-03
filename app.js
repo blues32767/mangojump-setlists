@@ -1,0 +1,696 @@
+// 芒果醬經典版主程式（ES Module）：啟動、分頁導覽、資料載入、登入、隨機聆聽、場次回報、自動儲存
+// 畫面函式來自 ui.js / calendar.js / analysis.js / data.js；共用狀態來自 state.js。HTML inline onclick 所需函式於檔尾掛到 window
+import { S } from './state.js';
+import { AS_LS_LAST, LS_AUTO, LS_HISTORY } from './state.js';
+import { buildAllSongStats, buildPlatformButtonsHtml, calcProbs, getAvailableYears, getChronologicalEvents, getCurrentlyCheckedEventIds, getGlobalSongStats, getSongStats, getValidEvents, getValidEventsForSong_, getYearEvents, secretBoxFor } from './data.js';
+import { changeCalMonth, changeEventsCalMonth, mjBuildDayMap, mjEventCard, mjRenderAll, mjRenderDetail, mjRenderGrid, mjSelectDate, mjStatusChip, mjUpcomingCard, renderEventsCalendar, renderUpcomingCalendar, setUpcomingView, showCalDateDetail, showEventsCalDateDetail } from './calendar.js';
+import { applyCustomN, closeSongModal, customNInput, drawModalChart, openSongModal, openSongModalFromRandom, openSongModalFromSearch, renderAnalysis, renderDropdown, setupAnalysisSearch, showProbabilities } from './analysis.js';
+import { applyTheme, asEnsureBar, asRender, closeAnnouncement, filterEventsListByDate, hideAnnouncement_, initTheme, refreshSecretViews_, renderAnnouncement, renderEventsCards, renderEventsList, renderHeardSongs, renderUpcomingEvents, renderYearBars, setEventsViewMode, setHeardSort, setSelectedYear, toggleAttendedEvents, toggleEventCheckedFromCal, toggleModalLyrics, toggleTheme, updateDashboard, updateNavProfileDisplay } from './ui.js';
+import { copyTextToClipboard, escapeHtml, extractYouTubeId, formatEventDate, isEventAttended, showToast, sortEventsDescending_ } from './utils.js';
+import { apiCall } from './api.js';
+import { initLayout, setLayout, toggleLayoutPicker } from './layouts.js';
+import { renderTaiwanMap } from './taiwan-map.js';
+import { closeWrapped, openWrapped } from './wrapped.js';
+
+// #region bootstrap
+window.onYouTubeIframeAPIReady = function () {
+            S.isYtApiReady = true;
+        };
+
+window.addEventListener('scroll', () => {
+            const nav = document.getElementById('main-nav');
+            const dropdown = document.getElementById('mobile-menu-dropdown');
+            if (window.scrollY > 40) nav.classList.add('scrolled');
+            else { nav.classList.remove('scrolled'); if (dropdown) dropdown.classList.remove('show'); }
+        });
+
+// #endregion bootstrap
+// #region nav-theme
+function toggleMobileMenu() { document.getElementById('mobile-menu-dropdown').classList.toggle('show'); }
+
+function handleMobileMenuClick(targetId) { switchTab(targetId); document.getElementById('mobile-menu-dropdown').classList.remove('show'); }
+
+// #endregion nav-theme
+// #region nav-tabs
+document.querySelectorAll('.nav-item').forEach(n => n.addEventListener('click', e => switchTab(e.currentTarget.getAttribute('data-target'))));
+
+document.querySelectorAll('.nav-profile-btn').forEach(n => n.addEventListener('click', e => switchTab(e.currentTarget.getAttribute('data-target'))));
+
+function switchTab(id) {
+            document.querySelectorAll('.nav-item, .mobile-menu-item').forEach(n => n.classList.remove('active'));
+            const navEl = document.querySelector(`.nav-item[data-target="${id}"]`);
+            if (navEl) navEl.classList.add('active');
+            const mobileEl = document.querySelector(`.mobile-menu-item[data-target="${id}"]`);
+            if (mobileEl) mobileEl.classList.add('active');
+
+            const profileBtn = document.querySelector('.nav-profile-btn');
+            if (profileBtn) profileBtn.classList.toggle('active', profileBtn.getAttribute('data-target') === id);
+
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            const targetView = document.getElementById(id);
+            if (targetView) targetView.classList.add('active');
+            window.scrollTo(0, 0);
+
+            if (id === 'view-events') renderEventsCalendar();
+            if (id === 'view-map') renderTaiwanMap({ mode: 'footprints', selectedCity: '' });
+            if (id === 'view-journey' && S.currentUser) updateDashboard();
+            if (id === 'view-random') {
+                if (!S.currentRandomSong) {
+                    triggerRandomDraw(false);
+                }
+            } else {
+                if (S.ytPlayer && typeof S.ytPlayer.pauseVideo === 'function') {
+                    try { S.ytPlayer.pauseVideo(); } catch (e) { }
+                }
+            }
+        }
+
+document.getElementById('song-modal').addEventListener('click', function (e) { if (e.target === this) closeSongModal(); });
+
+document.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            initLayout();
+            const loader = document.getElementById('local-loader');
+
+            fetch('./upcoming.json?t=' + Date.now())
+                .then(res => res.json())
+                .then(data => {
+                    S.appData.upcoming = (data.upcoming || []).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+                    S.appData.songLinks = data.songLinks || {};S.appData.announcement = data.announcement || null;
+                    S.appData.songs = data.songs || [];
+                    if (loader) loader.style.display = 'none';
+                    renderUpcomingEvents();
+                    setupAnalysisSearch();
+                    loadLoginHistory();
+                    routeInitialTab();
+                    loadBackgroundEvents();
+                })
+                .catch(() => {
+                    apiCall('getInitialData')
+                        .then(data => {
+                            if (data && data.success) {
+                                S.appData.upcoming = (data.upcoming || []).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+                                S.appData.songLinks = data.songLinks || {};S.appData.announcement = data.announcement || null;
+                                S.appData.songs = data.songs || [];
+                                if (loader) loader.style.display = 'none';
+                                renderUpcomingEvents();
+                                setupAnalysisSearch();
+                                            loadLoginHistory();
+                                routeInitialTab();
+                                loadBackgroundEvents();
+                            } else fallbackFullLoad();
+                        })
+                        .catch(() => fallbackFullLoad());
+                });
+        });
+
+function routeInitialTab() {
+            try {
+                const urlParams = new URLSearchParams(window.location.search);
+                const tab = urlParams.get('tab');
+                const songParam = urlParams.get('song');
+
+                if (tab === 'random' || songParam) {
+                    switchTab('view-random');
+                    triggerRandomDraw(true, songParam);
+                    return;
+                }
+
+                const tabMap = {
+                    'events': 'view-events',
+                    'analysis': 'view-analysis',
+                    'journey': 'view-journey',
+                    'home': 'view-home'
+                };
+                if (tab && tabMap[tab]) {
+                    switchTab(tabMap[tab]);
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+// #endregion nav-tabs
+// #region share
+function getRandomShareUrl(includeSong = false) {
+            const base = window.location.href.split('?')[0].split('#')[0];
+            if (includeSong && S.currentRandomSong) {
+                return `${base}?tab=random&song=${encodeURIComponent(S.currentRandomSong)}`;
+            }
+            return `${base}?tab=random`;
+        }
+
+function shareRandomLink() {
+            const url = getRandomShareUrl(false);
+            const text = `${url}`;
+            if (navigator.share && /mobile|android|iphone|ipad/i.test(navigator.userAgent)) {
+                navigator.share({
+                    title: '芒果醬活動資訊站 - 隨機聆聽 🎲',
+                    text: text,
+                    url: url
+                }).catch(() => copyTextToClipboard(url, '✨ 已複製隨機聆聽分享連結！快傳給朋友吧！'));
+            } else {
+                copyTextToClipboard(url, '✨ 已複製隨機聆聽分享連結！快傳給朋友吧！');
+            }
+        }
+
+function shareCurrentSongResult() {
+            if (!S.currentRandomSong) return;
+            const url = getRandomShareUrl(true);
+            const text = `我今天在 芒果醬 隨機點唱機抽到了《${S.currentRandomSong}》！🎲 點擊立即聆聽：\n${url}`;
+            if (navigator.share && /mobile|android|iphone|ipad/i.test(navigator.userAgent)) {
+                navigator.share({
+                    title: `芒果醬 - 《${S.currentRandomSong}》`,
+                    text: text,
+                    url: url
+                }).catch(() => copyTextToClipboard(url, `✨ 已複製《${S.currentRandomSong}》分享連結！`));
+            } else {
+                copyTextToClipboard(url, `✨ 已複製《${S.currentRandomSong}》分享連結！`);
+            }
+        }
+
+// #endregion share
+// #region data-loading
+function loadBackgroundEvents() {
+            apiCall('getEventsData')
+                .then(data => {
+                    if (data && data.success) {
+                        S.appData.events = sortEventsDescending_(data.events);
+                        S.appData.totalEvents = data.totalEvents || 0;
+                        if (data.songs && data.songs.length) S.appData.songs = data.songs;
+                        S.isEventsLoaded = true;renderYearBars();
+
+                        if (S.appData.events && S.appData.events.length > 0) {
+                            const latestDate = S.appData.events[0].date;
+                            if (latestDate && latestDate.length === 8) {
+                                const y = parseInt(latestDate.substring(0, 4), 10);
+                                const m = parseInt(latestDate.substring(4, 6), 10) - 1;
+                                S.eventsCalCurrentDate = new Date(y, m, 1);
+                            }
+                        }
+
+                        renderEventsList();
+                        renderEventsCalendar();
+                        renderAnalysis(4);
+                        tryAutoLogin();
+                    }
+                })
+                .catch(() => { });
+        }
+
+function fallbackFullLoad() {
+            apiCall('getSetlistData')
+                .then(data => {
+                    const loader = document.getElementById('local-loader');
+                    if (loader) loader.style.display = 'none';
+                    if (data && data.success) {
+                        S.appData = data;
+                        S.appData.upcoming = (S.appData.upcoming || []).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+                        S.appData.events = sortEventsDescending_(S.appData.events);
+                        S.isEventsLoaded = true;renderYearBars();
+
+                        if (S.appData.events && S.appData.events.length > 0) {
+                            const latestDate = S.appData.events[0].date;
+                            if (latestDate && latestDate.length === 8) {
+                                const y = parseInt(latestDate.substring(0, 4), 10);
+                                const m = parseInt(latestDate.substring(4, 6), 10) - 1;
+                                S.eventsCalCurrentDate = new Date(y, m, 1);
+                            }
+                        }
+
+                        renderUpcomingEvents();
+                        setupAnalysisSearch();
+                            renderEventsList();
+                        renderEventsCalendar();
+                        renderAnalysis(4);
+                        loadLoginHistory();
+                        tryAutoLogin();
+                        routeInitialTab();
+                    }
+                })
+                .catch(err => {
+                    const loader = document.getElementById('local-loader');
+                    if (loader) loader.style.display = 'none';
+                    alert('伺服器連線錯誤: ' + (err.message || err));
+                });
+        }
+
+// #endregion data-loading
+// #region random-player
+function getNextShuffleSong(excludeSong = null) {
+            if (!S.appData.songs || !S.appData.songs.length) return null;
+
+            if (!S.shuffleBag.length) {
+                S.shuffleBag = [...S.appData.songs].sort(() => Math.random() - 0.5);
+            }
+
+            if (S.shuffleBag.length > 1 && excludeSong && S.shuffleBag[S.shuffleBag.length - 1] === excludeSong) {
+                const swapIdx = Math.floor(Math.random() * (S.shuffleBag.length - 1));
+                const temp = S.shuffleBag[S.shuffleBag.length - 1];
+                S.shuffleBag[S.shuffleBag.length - 1] = S.shuffleBag[swapIdx];
+                S.shuffleBag[swapIdx] = temp;
+            }
+
+            return S.shuffleBag.pop();
+        }
+
+function toggleContinuousPlay() {
+            S.isContinuousPlay = !S.isContinuousPlay;
+            const btn = document.getElementById('btn-continuous-play');
+            const statusTag = document.getElementById('continuous-status-tag');
+
+            if (S.isContinuousPlay) {
+                btn.classList.add('active');
+                btn.innerHTML = '🟢 連續隨機：開啟中';
+                if (statusTag) statusTag.style.display = 'inline-block';
+                showToast('🔁 已啟動連續隨機播放！');
+
+                if (S.ytPlayer && typeof S.ytPlayer.getPlayerState === 'function') {
+                    const state = S.ytPlayer.getPlayerState();
+                    if (state === YT.PlayerState.ENDED || state === YT.PlayerState.PAUSED) {
+                        triggerRandomDraw(true);
+                    }
+                }
+            } else {
+                btn.classList.remove('active');
+                btn.innerHTML = '🔁 連續隨機：關閉';
+                if (statusTag) statusTag.style.display = 'none';
+                showToast('⏹️ 已關閉連續隨機播放。');
+            }
+        }
+
+function playYouTubeVideoWithAPI(videoId) {
+            const playerBox = document.getElementById('random-yt-player-box');
+            playerBox.style.display = 'block';
+
+            let originParam = '';
+            if (window.location.origin && window.location.origin !== 'null' && !window.location.origin.includes('googleusercontent.com')) {
+                originParam = window.location.origin;
+            }
+
+            if (!S.ytPlayer) {
+                S.ytPlayer = new YT.Player('random-yt-player', {
+                    videoId: videoId,
+                    playerVars: {
+                        autoplay: 1,
+                        playsinline: 1,
+                        rel: 0,
+                        origin: originParam
+                    },
+                    events: {
+                        'onReady': function (event) {
+                            event.target.playVideo();
+                        },
+                        'onStateChange': onYouTubePlayerStateChange
+                    }
+                });
+            } else {
+                if (typeof S.ytPlayer.loadVideoById === 'function') {
+                    S.ytPlayer.loadVideoById({
+                        videoId: videoId,
+                        startSeconds: 0
+                    });
+                }
+            }
+        }
+
+function onYouTubePlayerStateChange(event) {
+            if (event.data === YT.PlayerState.ENDED) {
+                if (S.isContinuousPlay) {
+                    showToast('🎉 歌曲播畢！即將播放下一首金曲...');
+                    setTimeout(() => {
+                        triggerRandomDraw(true);
+                    }, 1200);
+                }
+            }
+        }
+
+function triggerRandomDraw(isUserClick, forceSong = null) {
+            if (!S.appData.songs || !S.appData.songs.length) return;
+            if (S.rollInterval) clearInterval(S.rollInterval);
+
+            const nameEl = document.getElementById('random-song-name');
+            const badgeEl = document.getElementById('random-song-badge');
+            const statsEl = document.getElementById('random-song-stats');
+            const platformLinks = document.getElementById('random-platform-links');
+            const ytContainer = document.getElementById('random-yt-container');
+            const randomLyricsSection = document.getElementById('random-lyrics-section');
+            const randomLyricsContent = document.getElementById('random-lyrics-content');
+
+            if (ytContainer) ytContainer.style.display = 'none';
+            if (randomLyricsSection) randomLyricsSection.style.display = 'none';
+
+            badgeEl.className = 'badge N';
+            badgeEl.innerText = '抽選中...';
+            statsEl.innerText = '正在金曲庫隨機抽選中...';
+
+            let counter = 0;
+            S.rollInterval = setInterval(() => {
+                nameEl.innerText = '🎲 ' + S.appData.songs[Math.floor(Math.random() * S.appData.songs.length)];
+                if (++counter > 10) {
+                    clearInterval(S.rollInterval);
+                    S.rollInterval = null;
+
+                    let finalSong = forceSong;
+                    if (!finalSong || !S.appData.songs.includes(finalSong)) {
+                        if (S.isContinuousPlay) {
+                            finalSong = getNextShuffleSong(S.currentRandomSong);
+                        } else {
+                            finalSong = S.appData.songs[Math.floor(Math.random() * S.appData.songs.length)];
+                        }
+                    }
+                    S.currentRandomSong = finalSong;
+                    const st = getSongStats(finalSong);
+
+                    nameEl.innerText = finalSong;
+                    badgeEl.className = 'badge ' + st.rarity;
+                    badgeEl.innerText = st.rarity;
+                    statsEl.innerText = '總場次機率 ' + st.total + '% (共 ' + st.count + ' 次)';
+                    platformLinks.innerHTML = buildPlatformButtonsHtml(finalSong, false);
+
+                    const links = (S.appData.songLinks && S.appData.songLinks[finalSong]) || {};
+                    if (randomLyricsSection && randomLyricsContent) {
+                        randomLyricsContent.innerText = links.lyrics || '這首歌目前還沒有登錄歌詞喔！';
+                        randomLyricsSection.style.display = 'block';
+                    }
+
+                    const videoId = extractYouTubeId(links.ytMv || '');
+                    const playerBox = document.getElementById('random-yt-player-box');
+                    const notice = document.getElementById('random-yt-notice');
+                    const songTag = document.getElementById('random-yt-song-tag');
+                    if (songTag) songTag.innerText = finalSong;
+
+                    ytContainer.style.display = 'block';
+
+                    if (videoId) {
+                        notice.style.display = 'none';
+                        playYouTubeVideoWithAPI(videoId);
+                    } else {
+                        if (S.ytPlayer && typeof S.ytPlayer.stopVideo === 'function') {
+                            S.ytPlayer.stopVideo();
+                        }
+                        playerBox.style.display = 'none';
+                        notice.style.display = 'block';
+                        notice.innerHTML = links.ytMv ? '⚠️ YouTube 官方限制無法直接內嵌播放，請點上方按鈕前往觀看。' : '尚未設定 YouTube 播放連結。';
+
+                        if (S.isContinuousPlay) {
+                            showToast('此歌曲暫無可直接播放的影片，3 秒後跳轉下一首...');
+                            setTimeout(() => {
+                                triggerRandomDraw(true);
+                            }, 3000);
+                        }
+                    }
+                }
+            }, 80);
+        }
+
+// #endregion random-player
+// #region analysis-render
+document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', e => {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                e.target.classList.add('active');
+                document.getElementById('custom-n').value = '';
+                renderAnalysis(parseInt(e.target.getAttribute('data-val')));
+            });
+        });
+
+customNInput.addEventListener('input', applyCustomN);
+
+customNInput.addEventListener('change', applyCustomN);
+
+// #endregion analysis-render
+// #region events-list
+(function bindEventsSearch() {
+            const el = document.getElementById('events-search');
+            if (!el) return;
+            el.addEventListener('input', e => {
+                S.eventsSearchKeyword = e.target.value;
+                renderEventsList();
+            });
+        })();
+
+document.getElementById('btn-save-events').addEventListener('click', () => {
+            if (!S.currentUser) {
+                document.getElementById('events-msg').innerText = '提示：請先建立或輸入專屬 ID 來保存足跡！';
+                setTimeout(() => { document.getElementById('events-msg').innerText = ''; switchTab('view-journey'); }, 1500);
+                return;
+            }
+            const btn = document.getElementById('btn-save-events');
+            btn.innerText = '儲存中...';
+            const visibleEvs = getYearEvents();const keepIds = (S.currentUser.attendedIds || []).filter(id => !visibleEvs.some(ev => isEventAttended(ev, [id])));const checkedIds = Array.from(document.querySelectorAll('.ev-chk:checked')).map(c => c.getAttribute('data-id'));const selectedIds = keepIds.concat(checkedIds);S.currentUser.attendedIds = selectedIds;
+
+            apiCall('saveUserData', {
+                userId: S.currentUser.userId,
+                attendedEvents: selectedIds.join(','),
+                nickname: S.currentUser.nickname || ''
+            })
+                .then(() => {
+                    btn.innerText = '儲存場次紀錄';
+                    showToast('場次紀錄已成功儲存！');
+                    updateDashboard();
+                    renderEventsCalendar();
+                })
+                .catch(() => {
+                    btn.innerText = '儲存場次紀錄';
+                    showToast('儲存失敗，請再試一次');
+                });
+        });
+
+// #endregion events-list
+// #region login
+function saveLoginHistory(id) {
+            let hist = (JSON.parse(localStorage.getItem(LS_HISTORY) || '[]')).filter(h => h !== id);
+            hist.unshift(id); if (hist.length > 5) hist = hist.slice(0, 5);
+            localStorage.setItem(LS_HISTORY, JSON.stringify(hist));
+            localStorage.setItem(LS_AUTO, id);
+        }
+
+function loadLoginHistory() {
+            const hist = JSON.parse(localStorage.getItem(LS_HISTORY) || '[]');
+            const area = document.getElementById('login-history-area');
+            if (!hist.length) { area.style.display = 'none'; return; }
+            area.style.display = 'block';
+            document.getElementById('login-history-chips').innerHTML = hist.map(id => `<div class="id-chip-btn" onclick="document.getElementById('login-id').value = '${escapeHtml(id)}'; document.getElementById('btn-login').click();">${escapeHtml(id)}</div>`).join('');
+        }
+
+function tryAutoLogin() {
+            const saved = localStorage.getItem(LS_AUTO);
+            if (!saved) return;
+            apiCall('getUserData', { userId: saved })
+                .then(res => {
+                    if (res.success) {
+                        S.currentUser = { userId: res.userId, attendedIds: res.attendedEvents ? res.attendedEvents.split(',').filter(Boolean) : [], nickname: res.nickname || '', secretNotes: res.secretNotes || {} };
+                        onLoginSuccess(true);
+                    }
+                })
+                .catch(() => { });
+        }
+
+document.getElementById('btn-login').addEventListener('click', () => {
+            const id = document.getElementById('login-id').value.trim().toUpperCase();
+            if (!id) return;
+
+            apiCall('getUserData', { userId: id })
+                .then(res => {
+                    if (res.success) {
+                        S.currentUser = { userId: res.userId, attendedIds: res.attendedEvents ? res.attendedEvents.split(',').filter(Boolean) : [], nickname: res.nickname || '', secretNotes: res.secretNotes || {} };
+                        saveLoginHistory(res.userId);
+                        onLoginSuccess(false);
+                    } else alert('登入失敗: ' + res.error);
+                })
+                .catch(err => alert('連線失敗: ' + (err.message || err)));
+        });
+
+document.getElementById('btn-start-create').addEventListener('click', () => {
+            const selected = Array.from(document.querySelectorAll('.ev-chk:checked')).map(c => c.getAttribute('data-id'));
+            apiCall('saveUserData', { userId: '', attendedEvents: selected.join(','), nickname: '' })
+                .then(res => {
+                    if (res.success) {
+                        S.currentUser = { userId: res.userId, attendedIds: selected, nickname: '', secretNotes: res.secretNotes || {} };
+                        saveLoginHistory(res.userId);
+                        onLoginSuccess(false);
+                        showToast('專屬 ID 建立成功！');
+                    }
+                })
+                .catch(err => alert('建立失敗: ' + (err.message || err)));
+        });
+
+document.getElementById('btn-save-nickname').addEventListener('click', () => {
+            if (!S.currentUser) return;
+            const newNick = document.getElementById('user-nickname-input').value.trim();
+            apiCall('saveUserData', { userId: S.currentUser.userId, attendedEvents: S.currentUser.attendedIds.join(','), nickname: newNick })
+                .then(res => {
+                    if (res.success) { S.currentUser.nickname = res.nickname; updateNavProfileDisplay(); showToast('暱稱儲存成功！'); }
+                })
+                .catch(err => showToast('儲存失敗: ' + (err.message || err)));
+        });
+
+function onLoginSuccessBase(silent) {
+            document.getElementById('events-login-status').innerText = `已登入: ${S.currentUser.nickname || S.currentUser.userId}`;
+            updateNavProfileDisplay();
+            document.getElementById('journey-auth').style.display = 'none';
+            document.getElementById('journey-dashboard').style.display = 'block';
+            document.getElementById('user-nickname-input').value = S.currentUser.nickname || '';
+            renderEventsList();
+            renderEventsCalendar();
+            updateDashboard();refreshSecretViews_();if (!silent) showToast(`歡迎回來！`);
+        }
+
+document.getElementById('btn-logout').addEventListener('click', () => {
+            localStorage.removeItem(LS_AUTO); S.currentUser = null;
+            document.getElementById('events-login-status').innerText = '未登入';
+            updateNavProfileDisplay();
+            document.getElementById('journey-dashboard').style.display = 'none';
+            document.getElementById('journey-auth').style.display = 'block';
+            renderEventsList();
+            renderEventsCalendar();refreshSecretViews_();});
+
+document.getElementById('btn-edit-events').addEventListener('click', () => switchTab('view-events'));
+
+// #endregion login
+// #region autosave
+function asDoSave() {
+            if (!S.currentUser) { asRender(); return; }
+            if (S.asBusy) { S.asPending = true; return; }
+            S.asBusy = true;
+            const uid = S.currentUser.userId;
+            const ids = (S.currentUser.attendedIds || []).slice();
+            apiCall('saveUserData', {
+                userId: uid,
+                attendedEvents: ids.join(','),
+                nickname: S.currentUser.nickname || ''
+            })
+                .then(res => {
+                    if (!res || res.success === false) throw new Error((res && res.error) || '伺服器未回應成功');
+                    localStorage.setItem(AS_LS_LAST + uid, new Date().toISOString());
+                    asRender('saved');
+                })
+                .catch(err => asRender('error', err.message || String(err)))
+                .finally(() => {
+                    S.asBusy = false;
+                    if (S.asPending) { S.asPending = false; asDoSave(); }
+                });
+        }
+
+function asScheduleSave() {
+            asRender('saving');
+            clearTimeout(S.asTimer);
+            S.asTimer = setTimeout(asDoSave, 400);
+        }
+
+// 勾選變動 → 自動儲存（change 事件在既有 click / onchange 處理完成後才觸發）
+document.addEventListener('change', function (e) {
+            const t = e.target;
+            if (!t || !t.classList || !t.classList.contains('ev-chk')) return;
+            if (!S.currentUser) {
+                asRender();
+                showToast('請先到「我去哪芒」建立或登入 ID，勾選才會自動儲存');
+                return;
+            }
+            asScheduleSave();
+        });
+
+// 登入 / 登出時更新狀態列
+export function onLoginSuccess(silent) {
+  onLoginSuccessBase(silent); asRender(); 
+}
+
+const __asLogoutBtn = document.getElementById('btn-logout');
+
+if (__asLogoutBtn) __asLogoutBtn.addEventListener('click', () => setTimeout(asRender, 0));
+
+asRender();
+
+// #endregion autosave
+// #region global-exposure
+Object.assign(window, {
+  openWrapped,
+  closeWrapped,
+  setLayout,
+  toggleLayoutPicker,
+  renderTaiwanMap,
+  toggleMobileMenu,
+  handleMobileMenuClick,
+  switchTab,
+  routeInitialTab,
+  getRandomShareUrl,
+  shareRandomLink,
+  shareCurrentSongResult,
+  loadBackgroundEvents,
+  fallbackFullLoad,
+  getNextShuffleSong,
+  toggleContinuousPlay,
+  playYouTubeVideoWithAPI,
+  onYouTubePlayerStateChange,
+  triggerRandomDraw,
+  saveLoginHistory,
+  loadLoginHistory,
+  tryAutoLogin,
+  asDoSave,
+  asScheduleSave,
+  onLoginSuccess,
+  __asLogoutBtn,
+  buildAllSongStats,
+  buildPlatformButtonsHtml,
+  calcProbs,
+  getAvailableYears,
+  getChronologicalEvents,
+  getCurrentlyCheckedEventIds,
+  getGlobalSongStats,
+  getSongStats,
+  getValidEvents,
+  getValidEventsForSong_,
+  getYearEvents,
+  secretBoxFor,
+  changeCalMonth,
+  changeEventsCalMonth,
+  mjBuildDayMap,
+  mjEventCard,
+  mjRenderAll,
+  mjRenderDetail,
+  mjRenderGrid,
+  mjSelectDate,
+  mjStatusChip,
+  mjUpcomingCard,
+  renderEventsCalendar,
+  renderUpcomingCalendar,
+  setUpcomingView,
+  showCalDateDetail,
+  showEventsCalDateDetail,
+  applyCustomN,
+  closeSongModal,
+  customNInput,
+  drawModalChart,
+  openSongModal,
+  openSongModalFromRandom,
+  openSongModalFromSearch,
+  renderAnalysis,
+  renderDropdown,
+  setupAnalysisSearch,
+  showProbabilities,
+  applyTheme,
+  asEnsureBar,
+  asRender,
+  closeAnnouncement,
+  filterEventsListByDate,
+  hideAnnouncement_,
+  initTheme,
+  refreshSecretViews_,
+  renderAnnouncement,
+  renderEventsCards,
+  renderEventsList,
+  renderHeardSongs,
+  renderUpcomingEvents,
+  renderYearBars,
+  setEventsViewMode,
+  setHeardSort,
+  setSelectedYear,
+  toggleAttendedEvents,
+  toggleEventCheckedFromCal,
+  toggleModalLyrics,
+  toggleTheme,
+  updateDashboard,
+  updateNavProfileDisplay,
+});
+// #endregion global-exposure
