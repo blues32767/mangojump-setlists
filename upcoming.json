@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T14:16:00.607Z",
+  "updatedAt": "2026-12-03T06:15:05.125Z",
   "upcoming": [
     {
       "date": "20261206",
@@ -13,7 +13,7 @@
     {
       "date": "20261209",
       "time": "",
-      "name": "CR造星計畫-台藝大",
+      "name": "新北 CR造星計畫-台藝大",
       "location": "台藝大 白色廣場",
       "mapLink": "https://maps.app.goo.gl/MgRUnZx9Q8qc8uR38?g_st=ac",
       "note": "",
@@ -56,6 +56,15 @@
       "secretNote": ""
     },
     {
+      "date": "20261220",
+      "time": "未公佈",
+      "name": "高雄聖誕生活節2026",
+      "location": "高雄中央公園（捷運1號出口）",
+      "mapLink": "https://maps.app.goo.gl/oAgb2wvs3ub4w6yd9",
+      "note": "官方FB來源：https://www.facebook.com/share/p/1AAwzHpmfL/",
+      "secretNote": ""
+    },
+    {
       "date": "20261221",
       "time": "",
       "name": "新北 淡江大學聖誕演唱會-聖淡江至",
@@ -89,7 +98,7 @@
       "location": "台北Legacy",
       "mapLink": "https://maps.app.goo.gl/bv8mdpgRLXoJ3SqU6",
       "note": "[售票] 跨年場 結束時間未定\n⏰ 場次時間 •\n🐟 黑鮪魚大腹場：18:30 進場／19:30 開演",
-      "secretNote": "?????：https://docs.google.com/forms/d/e/1FAIpQLScs5WB_BH5Ll87R7UYyO0ThqQIR3hk8wh0HUXCIv7aFDGD5tw/viewform?usp=dialog"
+      "secretNote": ""
     },
     {
       "date": "20261231",
@@ -98,7 +107,7 @@
       "location": "台北Legacy",
       "mapLink": "https://maps.app.goo.gl/bv8mdpgRLXoJ3SqU6",
       "note": "[售票] 跨年場 結束時間未定\n⏰ 場次時間 •\n🥩 A5和牛場：22:00 進場／23:00 開演（需成年）\n• 🔞 A5和牛場限年滿 18 歲入場，進場須查驗身分證件！",
-      "secretNote": "?????：https://docs.google.com/forms/d/e/1FAIpQLScs5WB_BH5Ll87R7UYyO0ThqQIR3hk8wh0HUXCIv7aFDGD5tw/viewform?usp=dialog"
+      "secretNote": ""
     }
   ],
   "announcement": {
