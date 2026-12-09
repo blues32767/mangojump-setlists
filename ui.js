@@ -8,25 +8,36 @@ import { drawModalChart, renderAnalysis, renderDropdown } from './analysis.js';
 import { setPixelTheme } from './pixel-flight.js';
 import { renderWrappedEntryPoints } from './wrapped.js';
 // #region nav-theme
-export function initTheme() { applyTheme(localStorage.getItem(LS_THEME) || 'light'); }
+export function initTheme() {
+            const saved = localStorage.getItem(LS_THEME);
+            applyTheme(saved === 'live-ticketing' ? 'live-ticketing' : 'editorial');
+        }
 
 export function applyTheme(mode) {
+            const next = mode === 'live-ticketing' ? 'live-ticketing' : 'editorial';
             const doc = document.documentElement;
-            doc.classList.remove('dark', 'mango', 'pixel');
+            [...doc.classList].filter(c => c.startsWith('skin-')).forEach(c => doc.classList.remove(c));
+            document.querySelectorAll('link[data-layout]').forEach(el => el.remove());
+            doc.classList.remove('dark', 'mango', 'pixel', 'theme-editorial', 'theme-live-ticketing');
             const btn = document.getElementById('theme-toggle-btn');
-            if (mode === 'dark') { doc.classList.add('dark'); if (btn) btn.innerText = '🌙'; }
-            else if (mode === 'mango') { doc.classList.add('mango'); if (btn) btn.innerText = '🥭'; }
-            else if (mode === 'pixel') { doc.classList.add('pixel'); if (btn) btn.innerText = '🕹️'; }
-            else { if (btn) btn.innerText = '☀️'; }
-            localStorage.setItem(LS_THEME, mode);
-            setPixelTheme(mode === 'pixel');
+            if (next === 'live-ticketing') {
+                doc.classList.add('theme-live-ticketing', 'dark');
+                if (btn) { btn.innerText = '🌙'; btn.title = '切換為 Editorial 淺色雜誌風'; }
+            } else {
+                doc.classList.add('theme-editorial');
+                if (btn) { btn.innerText = '☀️'; btn.title = '切換為 Live Ticketing 深色票務風'; }
+            }
+            localStorage.setItem(LS_THEME, next);
+            setPixelTheme(false);
         }
 
 export function toggleTheme() {
-            const current = localStorage.getItem(LS_THEME) || 'light';
-            const next = current === 'light' ? 'dark' : (current === 'dark' ? 'mango' : (current === 'mango' ? 'pixel' : 'light'));
+            const isDark = document.documentElement.classList.contains('theme-live-ticketing')
+                || document.documentElement.classList.contains('skin-live-ticketing');
+            const next = isDark ? 'editorial' : 'live-ticketing';
+            try { localStorage.setItem('mango_ui_skin', next); } catch (e) { }
             applyTheme(next);
-            showToast(next === 'light' ? '已切換至日間風格' : next === 'dark' ? '已切換至夜間風格' : next === 'mango' ? '已切換至芒果色風格 🥭' : '已切換至像素飛行風格 🕹️');
+            showToast(next === 'live-ticketing' ? '已切換至 Live Ticketing 深色票務風 🌙' : '已切換至 Editorial 淺色雜誌風 ☀️');
             if (S.modalChartInst && S.currentSearchSong) drawModalChart(S.currentSearchSong);
         }
 
@@ -370,7 +381,7 @@ function renderUpcomingEventsBase() { renderAnnouncement();
                     <div class="upc-date-box">
                       <div class="upc-date-m">${escapeHtml(dFormat.m)}月</div>
                       <div class="upc-date-d">${escapeHtml(dFormat.d)}</div>
-                      <div style="font-size:0.6rem; font-weight:800; line-height:1; margin-top:2px;">(${escapeHtml(dFormat.w)})</div>
+                      <div class="upc-date-w" style="font-size:0.6rem; font-weight:800; line-height:1; margin-top:2px;">(${escapeHtml(dFormat.w)})</div>
                     </div>
                     <div class="upc-info">
                       <div class="upc-title">${escapeHtml(u.name)}</div>
@@ -378,7 +389,7 @@ function renderUpcomingEventsBase() { renderAnnouncement();
                         <span>時間: ${escapeHtml(u.time)}</span><span>•</span><span>地點: ${escapeHtml(u.location)}</span>
                         ${u.mapLink ? `<a href="${encodeURI(u.mapLink)}" target="_blank" rel="noopener noreferrer" class="upc-map-link">導航地圖</a>` : ''}
                       </div>
-                      ${secretBoxFor(u)}${formattedNote ? `<div style="font-size:0.8rem; color:var(--accent); margin-top:6px; background:var(--bg-card); padding:6px 10px; border:1.5px solid var(--border); line-height:1.5; font-weight:700;">${formattedNote}</div>` : ''}
+                      ${secretBoxFor(u)}${formattedNote ? `<div class="upc-note" style="font-size:0.8rem; color:var(--accent); margin-top:6px; background:var(--bg-card); padding:6px 10px; border:1.5px solid var(--border); line-height:1.5; font-weight:700;">${formattedNote}</div>` : ''}
                     </div>
                   </div>`;
             }).join('');

@@ -1,9 +1,16 @@
-// 版型切換（ES Module）：七種介面的偏好儲存、套用與切換按鈕
-// 版型來源：skins/（電腦＋手機共用的風格）與 layouts/（手機專用版型）
+// 版型切換（ES Module）：所有介面版型與主題的偏好儲存、套用與切換面板
+// 預設為 Editorial（淺色雜誌風）與 Live Ticketing（深色票務風），可由右下角按鈕快速切換
 // 偏好存於 localStorage 的 mango_ui_skin；網址 ?skin= 可強制指定（不寫入偏好）
+import { LS_THEME } from './state.js';
+import { setPixelTheme } from './pixel-flight.js';
 
 export const LAYOUTS = [
-  { id: 'default', name: '原始', desc: '經典橘色介面', css: null },
+  { id: 'editorial', name: 'Editorial 雜誌風', desc: '預設・暖紙細線雜誌排版', css: null },
+  { id: 'live-ticketing', name: 'Live Ticketing', desc: '深色・曜石票務風格', css: null },
+  { id: 'default', name: '經典橘色', desc: '原版日間橘色介面', css: null },
+  { id: 'classic-dark', name: '經典夜間', desc: '原版深色介面', theme: 'dark', css: null },
+  { id: 'mango', name: '芒果色', desc: '暖橘芒果配色', theme: 'mango', css: null },
+  { id: 'pixel', name: '像素飛行', desc: '8-bit 像素與飛機小遊戲', theme: 'pixel', css: null },
   { id: 'ticket', name: '票根復古', desc: '紙色票根，撕線與缺口', css: './skins/ticket.css' },
   { id: 'word', name: 'Word 文件', desc: '辦公室文件風', css: './skins/word.css' },
   { id: 'code', name: '程式編輯器', desc: '深色程式碼風', css: './skins/code.css' },
@@ -25,12 +32,16 @@ function readSaved() {
   try { return localStorage.getItem(KEY); } catch (e) { return null; }
 }
 
-// 目前生效的版型 id：網址優先，其次偏好，否則為原始
+// 目前生效的版型 id：網址優先，其次偏好，否則依主題偏好（預設 Editorial）
 export function currentLayoutId() {
   const fromUrl = new URLSearchParams(location.search).get('skin');
   if (IDS.includes(fromUrl)) return fromUrl;
   const saved = readSaved();
-  return IDS.includes(saved) ? saved : 'default';
+  if (IDS.includes(saved)) return saved;
+  try {
+    if (localStorage.getItem(LS_THEME) === 'live-ticketing') return 'live-ticketing';
+  } catch (e) { }
+  return 'editorial';
 }
 
 // 套用版型：移除舊的 class 與樣式表，再載入新的
@@ -38,15 +49,38 @@ export function applyLayout(id) {
   const layout = LAYOUTS.find(l => l.id === id) || LAYOUTS[0];
   const doc = document.documentElement;
   [...doc.classList].filter(c => c.startsWith('skin-')).forEach(c => doc.classList.remove(c));
+  doc.classList.remove('theme-editorial', 'theme-live-ticketing', 'dark', 'mango', 'pixel');
   document.querySelectorAll('link[data-layout]').forEach(el => el.remove());
-  if (!layout.css) { doc.classList.remove('skin-on'); return layout.id; }
+
+  const btn = document.getElementById('theme-toggle-btn');
+  setPixelTheme(layout.id === 'pixel');
+
+  if (layout.id === 'editorial') {
+    doc.classList.add('theme-editorial');
+    if (btn) { btn.innerText = '☀️'; btn.title = '切換為 Live Ticketing 深色票務風'; }
+    try { localStorage.setItem(LS_THEME, 'editorial'); } catch (e) { }
+    return layout.id;
+  }
+  if (layout.id === 'live-ticketing') {
+    doc.classList.add('theme-live-ticketing', 'dark');
+    if (btn) { btn.innerText = '🌙'; btn.title = '切換為 Editorial 淺色雜誌風'; }
+    try { localStorage.setItem(LS_THEME, 'live-ticketing'); } catch (e) { }
+    return layout.id;
+  }
+  if (layout.theme) {
+    doc.classList.add(layout.theme);
+    return layout.id;
+  }
+  if (!layout.css) {
+    return layout.id;
+  }
 
   doc.classList.add('skin-on', 'skin-' + layout.id);
   const stylesheets = ['gameboy', 'ranch', 'mario'].includes(layout.id) ? [layout.css] : [BASE_CSS, layout.css];
   stylesheets.forEach(href => {
     const l = document.createElement('link');
     l.rel = 'stylesheet';
-    l.href = href + '?v=20261203';
+    l.href = href + '?v=20261209';
     l.dataset.layout = layout.id;
     document.head.appendChild(l);
   });
@@ -65,7 +99,12 @@ export function setLayout(id) {
 export function renderLayoutPicker() {
   const box = document.getElementById('layout-picker-list');
   if (!box) return;
-  const cur = currentLayoutId();
+  let cur = currentLayoutId();
+  if (cur === 'default') {
+    const cl = document.documentElement.classList;
+    if (cl.contains('theme-editorial')) cur = 'editorial';
+    else if (cl.contains('theme-live-ticketing')) cur = 'live-ticketing';
+  }
   box.innerHTML = LAYOUTS.map(l =>
     `<button type="button" class="layout-opt${cur === l.id ? ' active' : ''}" data-layout-id="${l.id}">` +
     `<span class="layout-name">${l.name}</span>` +

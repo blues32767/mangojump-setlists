@@ -108,7 +108,7 @@ function islandSvg(cityMap, selectedCity) {
 function eventRow(ev) {
   const d = dateKey(ev.date);
   const dateText = d.length === 8 ? `${d.slice(0, 4)}/${d.slice(4, 6)}/${d.slice(6, 8)}` : d;
-  return `<div style="padding:8px 10px;border:1.5px solid #3A2412;background:#FFFBF3;margin-bottom:6px;">` +
+  return `<div class="map-event-row" style="padding:8px 10px;border:1.5px solid #3A2412;background:#FFFBF3;margin-bottom:6px;">` +
     `<div style="font-weight:900;font-size:13px;">${escapeHtml(ev.name || '')}</div>` +
     `<div style="font-size:11.5px;color:#7A6450;font-weight:700;">${dateText}　📍 ${escapeHtml(ev.location || '地點未公布')}</div></div>`;
 }
@@ -150,7 +150,7 @@ export function renderTaiwanMap(state) {
       </div>
       ${!hasFootprints && mode === 'footprints' ? '<div style="font-size:12px;color:#7A6450;margin-bottom:8px;">💡 尚未勾選足跡（詳細場次打勾後會顯示在此），目前預覽全站版圖。</div>' : ''}
       <div style="margin-bottom:10px;font-size:12px;font-weight:800;">🏆 縣市解鎖進度：${unlocked} / 20 縣市（${pct}%）
-        <div style="height:10px;border:1.5px solid #3A2412;background:#F3EBDD;margin-top:4px;"><div style="height:100%;width:${pct}%;background:#D2452B;"></div></div>
+        <div class="map-progress-track" style="height:10px;border:1.5px solid #3A2412;background:#F3EBDD;margin-top:4px;"><div class="map-progress-fill" style="height:100%;width:${pct}%;background:#D2452B;"></div></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr;gap:12px;">
         <div>${view === 'street' ? '<div id="street-map-box" style="height:380px;border:2px solid #3A2412;"></div>' : islandSvg(cityMap, selected)}</div>

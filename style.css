@@ -1792,16 +1792,27 @@ html.pixel-playing .pixel-launch { display: none !important; }
 .pixel-launch { position: absolute; right: 24px; bottom: 92px; }
 .pixel-score, .pixel-dashboard { position: absolute; color: #fff; background: rgba(16, 28, 44, .85); border: 2px solid #f9c05c; padding: 10px 12px; font: 700 13px/1.7 monospace; box-shadow: 3px 3px 0 rgba(0, 0, 0, .5); }
 .pixel-score { top: 14px; left: 14px; }
-.pixel-score b, .pixel-dashboard b, .pixel-dashboard strong { color: #ffc04d; }
+.pixel-score b, .pixel-score em, .pixel-dashboard b, .pixel-dashboard i, .pixel-dashboard strong { color: #ffc04d; font-style: normal; font-weight: 900; }
 .pixel-dashboard { left: 14px; bottom: 14px; }
 .pixel-dashboard span { color: #b7d2dd; }
-.pixel-actions { position: absolute; top: 14px; right: 14px; display: flex; gap: 6px; }
+.pixel-actions { position: absolute; top: 14px; right: 14px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+#pixel-flight-controls .pixel-view { border-color: #60d394; color: #b8ffd6; }
 #pixel-flight-controls .pixel-banner { position: absolute; top: 65px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 28px); overflow-wrap: anywhere; color: #ffe391; }
+.pixel-touch-pad { position: absolute; right: 14px; bottom: 14px; display: grid; grid-template-columns: repeat(2, minmax(68px, auto)); gap: 8px; pointer-events: none; }
+#pixel-flight-controls .pt-btn { padding: 12px 10px; font: 900 12px monospace; background: rgba(16, 28, 44, .72); border: 2px solid #f9c05c; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; }
+#pixel-flight-controls .pt-gun { border-color: #ff595e; color: #ffd6d7; }
+#pixel-flight-controls .pt-msl { border-color: #ffca3a; color: #fff2c2; }
+#pixel-flight-controls .pt-bst { border-color: #ff9a54; color: #ffe2cc; }
+#pixel-flight-controls .pt-loop { border-color: #60d394; color: #ccffe2; }
+#pixel-flight-controls .pt-btn.pressed, #pixel-flight-controls .pt-btn:active { background: rgba(251, 133, 0, .88); color: #141418; transform: translate(1px, 1px); }
 @media (max-width: 480px) {
-    .pixel-score { top: 10px; left: 10px; font-size: 11px; padding: 8px; }
-    .pixel-actions { top: 10px; right: 10px; }
-    #pixel-flight-controls .pixel-actions button { padding: 8px; font-size: 11px; }
+    .pixel-score { top: 10px; left: 10px; font-size: 11px; padding: 7px 9px; }
+    .pixel-dashboard { left: 10px; bottom: 10px; font-size: 11px; padding: 7px 9px; }
+    .pixel-actions { top: 10px; right: 10px; gap: 4px; }
+    #pixel-flight-controls .pixel-actions button { padding: 7px 8px; font-size: 11px; }
     .pixel-launch { right: 16px; }
+    .pixel-touch-pad { right: 10px; bottom: 10px; gap: 6px; grid-template-columns: repeat(2, 66px); }
+    #pixel-flight-controls .pt-btn { padding: 11px 6px; font-size: 11px; }
 }
 /* #endregion pixel-flight */
 

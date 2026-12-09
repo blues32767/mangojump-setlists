@@ -87,14 +87,15 @@ export function drawModalChart(songName) {
             const ctx = document.getElementById('modal-chart').getContext('2d');
             if (S.modalChartInst) S.modalChartInst.destroy();
 
-            const isDark = document.documentElement.classList.contains('dark');
+            const cl = document.documentElement.classList;
+            const isDark = cl.contains('dark') || cl.contains('skin-live-ticketing') || cl.contains('theme-live-ticketing');
             S.modalChartInst = new Chart(ctx, {
                 type: 'line',
                 data: {
                     labels: evs.map(ev => ev.date.slice(4)),
-                    datasets: [{ label: '累積次數', data: sData.history.map(h => h.count), borderColor: isDark ? '#ff6a13' : '#ff5500', backgroundColor: isDark ? 'rgba(255,106,19,0.15)' : 'rgba(255,85,0,0.1)', borderWidth: 2.5, pointRadius: 3, fill: true, tension: 0.2 }]
+                    datasets: [{ label: '累積次數', data: sData.history.map(h => h.count), borderColor: isDark ? '#FF7A1A' : '#FF6B00', backgroundColor: isDark ? 'rgba(255,122,26,0.16)' : 'rgba(255,107,0,0.12)', borderWidth: 2.5, pointRadius: 3, fill: true, tension: 0.2 }]
                 },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { min: 0, grid: { color: isDark ? '#26262e' : '#dcdcd5' }, ticks: { color: isDark ? '#9898a0' : '#666666', font: { weight: '700' } } }, x: { grid: { display: false } } } }
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { min: 0, grid: { color: isDark ? '#2E2E33' : '#E5E2DC' }, ticks: { color: isDark ? '#ADAAAD' : '#5F5E60', font: { weight: '600' } } }, x: { grid: { display: false }, ticks: { color: isDark ? '#ADAAAD' : '#5F5E60' } } } }
             });
         }
 

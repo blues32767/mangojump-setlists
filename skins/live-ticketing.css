@@ -1,0 +1,1101 @@
+/* ==========================================================================
+   MANGO JUMP Live Ticketing（深色票務風）
+   對應設計規格：mango_jump_live_ticketing_design_system.md
+   深曜石底色 (#121214) × 深板岩卡片 (#1C1C1F) × 微弱邊框 × 芒果琥珀橘 (#FF7A1A)
+   ========================================================================== */
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) {
+  --bg-main: #121214;
+  --bg-card: #1C1C1F;
+  --bg-subtle: #26262A;
+  --text-main: #F3F0F2;
+  --text-secondary: #ADAAAD;
+  --text-tertiary: #7C797E;
+  --accent: #FF7A1A;
+  --accent-hover: #FF9140;
+  --accent-light: #331200;
+  --accent-ink: #FF9A4D;
+  --border: rgba(243, 240, 242, 0.1);
+  --border-strong: rgba(243, 240, 242, 0.22);
+  --ring: rgba(255, 122, 26, 0.28);
+  --blur-bg: rgba(18, 18, 20, 0.85);
+  --up: #FF7A1A;
+  --dn: #F87171;
+  --ok: #34D399;
+  --radius: 12px;
+  --shadow: none;
+  --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.45);
+  --transition: color 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out, opacity 150ms ease-out;
+  --font-display: 'Red Hat Text', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-ui: 'Instrument Sans', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'Red Hat Mono', 'Noto Sans TC', ui-monospace, monospace;
+  color-scheme: dark;
+}
+
+/* 基礎排版與背景：將原方格底紋改為深曜石琥珀極光流動背景（不干擾閱讀） */
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .hero-grid {
+  display: block !important;
+  position: fixed;
+  inset: 0;
+  background: none !important;
+  opacity: 1 !important;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .hero-grid::before,
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .hero-grid::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .hero-grid::before {
+  width: 70vmax;
+  height: 70vmax;
+  top: -24vmax;
+  left: -14vmax;
+  background: radial-gradient(circle at 42% 42%, rgba(255, 122, 26, 0.22) 0%, rgba(217, 70, 38, 0.1) 42%, transparent 72%);
+  filter: blur(74px);
+  animation: ltAmbientDriftA 20s ease-in-out infinite alternate;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .hero-grid::after {
+  width: 64vmax;
+  height: 64vmax;
+  bottom: -24vmax;
+  right: -12vmax;
+  background: radial-gradient(circle at 55% 55%, rgba(255, 148, 66, 0.16) 0%, rgba(168, 85, 247, 0.09) 46%, transparent 74%);
+  filter: blur(82px);
+  animation: ltAmbientDriftB 26s ease-in-out infinite alternate;
+}
+
+@keyframes ltAmbientDriftA {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(14vw, 10vh, 0) scale(1.09); }
+  100% { transform: translate3d(24vw, 18vh, 0) scale(0.95); }
+}
+
+@keyframes ltAmbientDriftB {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(-14vw, -9vh, 0) scale(1.1); }
+  100% { transform: translate3d(-22vw, -16vh, 0) scale(0.97); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(html.theme-live-ticketing, html.skin-live-ticketing) .hero-grid::before,
+  :is(html.theme-live-ticketing, html.skin-live-ticketing) .hero-grid::after {
+    animation: none;
+  }
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) * {
+  font-family: var(--font-ui);
+  letter-spacing: 0.005em;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) body {
+  background: var(--bg-main);
+  color: var(--text-main);
+  font-size: 15px;
+  line-height: 1.65;
+  padding-top: 92px;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .container {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 1.75rem 1.5rem 3rem;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) h2 {
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  text-transform: none;
+  color: var(--text-main);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) h3 {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  text-transform: none;
+  color: var(--text-main);
+}
+
+/* 導覽列：毛玻璃深曜石 + 底部微弱邊框 */
+:is(html.theme-live-ticketing, html.skin-live-ticketing) #main-nav {
+  position: fixed;
+  top: var(--ann-h, 0px) !important;
+  left: 0;
+  right: 0;
+  max-width: 100%;
+  margin: 0;
+  background: var(--blur-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: none !important;
+  border-bottom: 1px solid var(--border) !important;
+  box-shadow: none !important;
+  height: auto;
+  min-height: 68px;
+  padding: 0.75rem max(1.5rem, calc((100vw - 1040px) / 2 + 1.5rem));
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .nav-brand {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--text-main);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .nav-brand span.dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .nav-disclaimer {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .nav-profile-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  color: var(--text-main);
+  padding: 0.35rem 0.95rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: none;
+  box-shadow: none !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .nav-profile-btn:hover,
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .nav-profile-btn.active {
+  background: var(--bg-subtle);
+  border-color: rgba(255, 122, 26, 0.55);
+  color: var(--accent);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .nav-item {
+  padding: 0.35rem 0.25rem;
+  margin: 0 0.45rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border: none !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-transform: none;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .nav-item:hover {
+  color: var(--text-main);
+  background: transparent !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .nav-item.active {
+  color: var(--accent) !important;
+  background: transparent !important;
+  border-bottom: 2px solid var(--accent) !important;
+  font-weight: 700;
+  box-shadow: none !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .nav-menu-toggle {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  color: var(--text-main);
+  box-shadow: none !important;
+  font-weight: 600;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .mobile-menu-dropdown {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .mobile-menu-item {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  font-weight: 600;
+  text-transform: none;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .mobile-menu-item.active,
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .mobile-menu-item:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #121214;
+}
+
+/* 卡片：深板岩微透浮層 + 1px 微弱邊框（透出背景流動光暈且維持高對比） */
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .card {
+  background: rgba(28, 28, 31, 0.86);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.5rem 1.75rem;
+  box-shadow: none !important;
+  margin-bottom: 1.5rem;
+  transition: var(--transition);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .card:hover {
+  transform: none !important;
+  box-shadow: none !important;
+  border-color: var(--border-strong);
+}
+
+/* 近期活動區塊：透明容器 + 獨立深板岩卡片列 */
+:is(html.theme-live-ticketing, html.skin-live-ticketing) #upcoming-widget {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0.5rem 0 1.5rem !important;
+  margin-bottom: 2rem;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) #upcoming-widget > div:first-child {
+  margin-bottom: 1.25rem !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) #upcoming-widget > div:first-child h3 {
+  font-family: var(--font-display);
+  font-size: 1.65rem !important;
+  font-weight: 700;
+  color: var(--text-main) !important;
+  text-transform: none !important;
+  letter-spacing: -0.015em;
+}
+
+/* 條列 / 月曆切換膠囊 */
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .view-toggle-group {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  padding: 4px;
+  gap: 4px;
+  box-shadow: none !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .view-toggle-btn {
+  border-radius: 9999px;
+  padding: 6px 14px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: none;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .view-toggle-btn:hover {
+  color: var(--text-main);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .view-toggle-btn.active {
+  background: var(--accent);
+  color: #121214;
+}
+
+/* 近期活動卡片列：獨立深板岩卡片 + 垂直數字日期欄 */
+:is(html.theme-live-ticketing, html.skin-live-ticketing) #upcoming-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .upc-row {
+  background: rgba(28, 28, 31, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.35rem 1.5rem;
+  gap: 1.5rem;
+  align-items: center;
+  transition: var(--transition);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .upc-row:hover {
+  background: var(--bg-subtle);
+  border-color: var(--border-strong);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .upc-date-box {
+  background: transparent !important;
+  color: var(--text-main) !important;
+  border: none !important;
+  border-right: 1px solid var(--border) !important;
+  border-radius: 0;
+  min-width: 82px;
+  padding: 0.25rem 1.1rem 0.25rem 0.25rem;
+  box-shadow: none !important;
+  flex-shrink: 0;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .upc-date-box > div {
+  color: inherit !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .upc-date-m {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent) !important;
+  letter-spacing: 0.06em;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .upc-date-d {
+  font-family: var(--font-display);
+  font-size: 2.15rem;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--text-main) !important;
+  font-variant-numeric: tabular-nums;
+  margin: 4px 0;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .upc-date-w {
+  font-family: var(--font-mono);
+  font-size: 0.72rem !important;
+  font-weight: 500 !important;
+  color: var(--text-secondary) !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .upc-title {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text-main);
+  margin-bottom: 0.45rem;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .upc-meta {
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--text-secondary);
+  line-height: 1.65;
+  gap: 0.45rem 0.75rem;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .upc-map-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 11px;
+  border-radius: 9999px;
+  background: rgba(18, 18, 20, 0.7);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: var(--transition);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .upc-map-link::after {
+  content: ' ↗';
+  font-size: 0.8em;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .upc-map-link:hover {
+  border-color: rgba(255, 122, 26, 0.55);
+  color: var(--accent);
+}
+
+/* 備註與票務/外部連結：轉化為俐落互動膠囊（移除藍字底線） */
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .upc-note {
+  margin-top: 0.65rem !important;
+  padding: 0.55rem 0.85rem !important;
+  background: rgba(18, 18, 20, 0.55) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 8px;
+  color: var(--text-secondary) !important;
+  font-size: 0.85rem !important;
+  font-weight: 400 !important;
+  line-height: 1.65 !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .upc-secret-box {
+  background: var(--accent-light);
+  border: 1px solid rgba(255, 122, 26, 0.35);
+  border-radius: 8px;
+  color: var(--accent);
+  padding: 0.55rem 0.85rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .ev-note {
+  background: rgba(18, 18, 20, 0.55);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  padding: 0.65rem 0.9rem;
+  font-size: 0.85rem;
+  line-height: 1.65;
+  margin-top: 0.65rem;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .note-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 3px 6px 3px 0;
+  padding: 4px 13px;
+  border-radius: 9999px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #121214 !important;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none !important;
+  transition: var(--transition);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .note-link::after {
+  content: '↗';
+  font-size: 0.8em;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .note-link:hover {
+  opacity: 0.9;
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+/* 按鈕系統：全膠囊 + 琥珀橘主 CTA / 深板岩次要 CTA */
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .btn {
+  background: var(--accent);
+  color: #121214;
+  border: 1px solid var(--accent);
+  border-radius: 9999px;
+  padding: 0.55rem 1.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  box-shadow: none !important;
+  transition: var(--transition);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .btn:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: #121214;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .btn-sm {
+  padding: 0.35rem 0.9rem;
+  font-size: 0.78rem;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .btn-outline {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .btn-outline:hover {
+  background: var(--bg-subtle);
+  border-color: var(--border-strong);
+  color: var(--text-main);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .btn-ghost {
+  border-radius: 9999px;
+  border: 1px solid transparent;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) #btn-more-upcoming {
+  width: auto !important;
+  margin: 1.25rem auto 0 !important;
+  background: var(--bg-card);
+  border: 1px solid var(--border) !important;
+  color: var(--text-main);
+  padding: 0.55rem 1.6rem;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) #btn-more-upcoming:hover {
+  background: var(--bg-subtle);
+  border-color: var(--border-strong) !important;
+}
+
+/* 首頁歡迎橫幅：微弱琥珀漸層 + 頂部細線 */
+:is(html.theme-live-ticketing, html.skin-live-ticketing) #view-home > .card:last-of-type {
+  background: linear-gradient(180deg, rgba(255, 122, 26, 0.1) 0%, #121214 100%) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 16px;
+  padding: 2.5rem 2rem !important;
+}
+
+/* 輸入框與下拉 */
+:is(html.theme-live-ticketing, html.skin-live-ticketing) input[type="text"],
+:is(html.theme-live-ticketing, html.skin-live-ticketing) input[type="password"],
+:is(html.theme-live-ticketing, html.skin-live-ticketing) input[type="number"] {
+  background: var(--bg-main);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  color: var(--text-main);
+  font-weight: 500;
+  padding: 0.7rem 1rem;
+  box-shadow: none !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--ring) !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .dropdown-results {
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .dropdown-item {
+  border-bottom: 1px solid var(--border);
+  color: var(--text-main);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .dropdown-item:hover {
+  background: var(--accent);
+  color: #121214;
+}
+
+/* 月曆區塊 */
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .cal-header-bar {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.6rem 0.9rem;
+  box-shadow: none !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .cal-weekdays {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 0.75rem;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .cal-day-cell {
+  border: 1px solid var(--border) !important;
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  transition: var(--transition);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .cal-day-cell:hover {
+  transform: none !important;
+  border-color: var(--border-strong) !important;
+  background: var(--bg-subtle);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .cal-day-cell.cal-up {
+  background: rgba(255, 122, 26, 0.2) !important;
+  color: #FFB67A !important;
+  border-color: rgba(255, 122, 26, 0.55) !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .cal-day-cell.cal-up::after {
+  background: var(--accent);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .cal-day-cell.cal-past {
+  background: rgba(243, 240, 242, 0.05) !important;
+  color: var(--text-secondary) !important;
+  border-color: var(--border) !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .cal-day-cell.attended,
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .cal-day-cell.cal-up.attended,
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .cal-day-cell.cal-past.attended {
+  background: var(--accent) !important;
+  color: #121214 !important;
+  border-color: var(--accent) !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .cal-day-cell.attended .cal-check-icon {
+  color: #121214;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .cal-day-cell.selected {
+  box-shadow: 0 0 0 2px var(--text-main) !important;
+  transform: none !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .cal-day-cell.is-today {
+  box-shadow: inset 0 0 0 1.5px var(--text-main);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) #cal-selected-detail,
+:is(html.theme-live-ticketing, html.skin-live-ticketing) #events-cal-selected-detail {
+  border-left: 1px solid var(--border) !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .mj-legend i.sw-up {
+  background: rgba(255, 122, 26, 0.25) !important;
+  border: 1.5px solid var(--accent) !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .mj-legend i.sw-past {
+  background: rgba(243, 240, 242, 0.1) !important;
+  border: 1px solid var(--border-strong) !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .st-chip.up {
+  background: var(--accent-light);
+  color: var(--accent);
+  border: 1px solid rgba(255, 122, 26, 0.35);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .st-chip.past {
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+
+/* 詳細場次卡片 & 年份列 & 自動儲存列 */
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .year-bar {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.6rem 0.8rem;
+  box-shadow: none !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .year-pill {
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-weight: 600;
+  padding: 0.3rem 0.85rem;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .year-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text-main);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .year-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #121214;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .event-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-card);
+  box-shadow: none !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .event-card:hover {
+  background: var(--bg-subtle);
+  border-color: rgba(255, 122, 26, 0.45);
+  box-shadow: none !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .ev-date {
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .ev-title {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .ev-body {
+  border-top: 1px solid var(--border);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .song-line {
+  border-bottom: 1px solid var(--border);
+  font-weight: 500;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .encore-tag {
+  border-radius: 9999px;
+  background: var(--accent-light);
+  color: var(--accent);
+  border: 1px solid rgba(255, 122, 26, 0.35);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .autosave-status {
+  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left: 3px solid currentColor;
+  font-weight: 600;
+}
+
+/* 歌單分析、機率箱、排行榜、稀有度徽章 */
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .badge {
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  padding: 2px 10px;
+  font-weight: 600;
+  font-size: 0.72rem;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .prob-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: none !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .prob-box .value {
+  font-family: var(--font-display);
+  color: var(--accent);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .filter-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  box-shadow: none !important;
+  color: var(--text-secondary);
+  font-weight: 600;
+  text-transform: none;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .filter-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #121214;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .rank-legend {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .rank-row {
+  border-bottom: 1px solid var(--border);
+  gap: 0.65rem;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .rank-num {
+  font-family: var(--font-mono);
+  color: var(--accent);
+}
+
+/* 現場版圖 (taiwan-map.js) 深色覆寫 */
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .map-hero-card {
+  background: var(--bg-card) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 12px;
+  padding: 1.5rem !important;
+  color: var(--text-main) !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .map-hero-card svg > rect {
+  fill: #121214 !important;
+  stroke: rgba(243, 240, 242, 0.16) !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .map-hero-card svg > path {
+  fill: #26262A !important;
+  stroke: rgba(243, 240, 242, 0.35) !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .map-hero-card svg > g:not(.map-city-node) {
+  opacity: 0.6 !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .map-hero-card svg > g:not(.map-city-node) text {
+  fill: #ADAAAD !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .map-event-row {
+  background: var(--bg-subtle) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 8px;
+  padding: 0.7rem 0.9rem !important;
+  color: var(--text-main) !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .map-event-row > div:last-child {
+  color: var(--text-secondary) !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .map-progress-track {
+  background: var(--bg-main) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .map-progress-fill {
+  background: var(--accent) !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .city-badge-btn {
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  font-weight: 600;
+  transition: var(--transition);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .city-badge-btn:hover:not(:disabled) {
+  border-color: rgba(255, 122, 26, 0.55);
+  color: var(--accent);
+  background: var(--bg-subtle);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .city-badge-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #121214;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) #street-map-box {
+  border: 1px solid var(--border) !important;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+/* 隨機聆聽、串流按鈕、歌詞、YouTube */
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .platform-mini-btn {
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  box-shadow: none !important;
+  padding: 5px 12px;
+  font-weight: 600;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .platform-mini-btn:hover {
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .btn-autoplay-toggle {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .btn-autoplay-toggle.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #121214;
+  box-shadow: none !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .yt-player-wrap,
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .lyrics-panel {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: none !important;
+}
+
+/* 個人儀表板 & 版型選擇器 & 場次回報 */
+:is(html.theme-live-ticketing, html.skin-live-ticketing) #layout-picker {
+  border: 1px solid var(--border-strong) !important;
+  border-radius: 12px;
+  background: var(--bg-card) !important;
+  box-shadow: var(--shadow-lg) !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .layout-opt {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  transition: var(--transition);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .layout-opt:hover {
+  border-color: var(--border-strong);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .layout-opt.active {
+  border-color: var(--accent);
+  background: var(--accent-light);
+  color: var(--accent);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .db-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: none !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .title-badge {
+  background: var(--accent-light);
+  color: var(--accent);
+  border: 1px solid rgba(255, 122, 26, 0.4);
+  border-radius: 9999px;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .progress-wrap {
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--bg-main);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .sort-btn,
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .id-chip-btn {
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .sort-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #121214;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .setlist-area {
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .s-chip {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: none !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .s-chip-btn {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+/* 彈窗、Toast、風格切換浮動鈕、頁尾 */
+:is(html.theme-live-ticketing, html.skin-live-ticketing) #song-modal {
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .modal-content {
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg) !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .modal-close {
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--bg-subtle);
+  color: var(--text-main);
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) #toast {
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  border: 1px solid rgba(255, 122, 26, 0.45);
+  border-radius: 9999px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  text-transform: none;
+  font-weight: 600;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .theme-fab-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  color: var(--text-main);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .theme-fab-btn:hover {
+  background: var(--accent);
+  color: #121214;
+  border-color: var(--accent);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 28px rgba(255, 122, 26, 0.3) !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) footer {
+  border-top: 1px solid var(--border) !important;
+  text-transform: none !important;
+  font-weight: 500 !important;
+}
+
+/* 手機版微調 */
+@media (max-width: 768px) {
+  :is(html.theme-live-ticketing, html.skin-live-ticketing) body {
+    padding-top: 118px;
+  }
+
+  :is(html.theme-live-ticketing, html.skin-live-ticketing) #main-nav {
+    padding: 0.6rem 1rem;
+  }
+
+  :is(html.theme-live-ticketing, html.skin-live-ticketing) .nav-links {
+    border-top: 1px solid var(--border);
+    padding-top: 0.4rem;
+    gap: 4px;
+  }
+
+  :is(html.theme-live-ticketing, html.skin-live-ticketing) .nav-item {
+    margin: 0;
+    padding: 0.35rem 0.2rem;
+    font-size: 0.74rem;
+  }
+
+  :is(html.theme-live-ticketing, html.skin-live-ticketing) .upc-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.85rem;
+    padding: 1.15rem;
+  }
+
+  :is(html.theme-live-ticketing, html.skin-live-ticketing) .upc-date-box {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.5rem;
+    border-right: none !important;
+    border-bottom: 1px solid var(--border) !important;
+    width: 100%;
+    padding: 0 0 0.55rem 0;
+    text-align: left;
+  }
+
+  :is(html.theme-live-ticketing, html.skin-live-ticketing) .upc-date-d {
+    font-size: 1.65rem;
+    margin: 0;
+  }
+}
