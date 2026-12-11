@@ -486,6 +486,30 @@
   border-color: var(--accent-hover);
 }
 
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .note-video-head {
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .note-video-pill {
+  background: rgba(255, 122, 26, 0.14);
+  border-color: rgba(255, 122, 26, 0.45);
+  color: #FFD7B8 !important;
+  padding: 3px 11px;
+  font-size: 0.78rem;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .note-video-pill:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #121214 !important;
+}
+
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .note-video-toggle {
+  color: var(--accent);
+  font-weight: 700;
+}
+
 /* 按鈕系統：全膠囊 + 琥珀橘主 CTA / 深板岩次要 CTA */
 :is(html.theme-live-ticketing, html.skin-live-ticketing) .btn {
   background: var(--accent);

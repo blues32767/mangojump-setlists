@@ -1296,6 +1296,76 @@
             gap: 4px;
         }
 
+        .note-video-group {
+            white-space: normal;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .note-video-head {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            letter-spacing: 0.02em;
+        }
+
+        .note-video-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .note-video-pill {
+            margin: 0 !important;
+            padding: 3px 10px;
+            font-size: 0.78rem;
+            border-radius: 9999px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            text-decoration: none;
+        }
+
+        .note-video-more {
+            margin-top: 2px;
+        }
+
+        .note-video-toggle {
+            cursor: pointer;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--accent);
+            user-select: none;
+            list-style: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 0;
+        }
+
+        .note-video-toggle::-webkit-details-marker {
+            display: none;
+        }
+
+        .note-video-toggle::before {
+            content: '▸';
+            display: inline-block;
+            transition: transform 0.18s ease;
+        }
+
+        .note-video-more[open] > .note-video-toggle::before {
+            transform: rotate(90deg);
+        }
+
+        .note-video-list-more {
+            margin-top: 6px;
+        }
+
+        .note-other-lines {
+            margin-top: 6px;
+        }
+
         .ev-body {
             margin-top: 1rem;
             padding-top: 1rem;

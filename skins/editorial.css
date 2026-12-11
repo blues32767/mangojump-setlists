@@ -485,6 +485,23 @@
   color: #1C1C1E !important;
 }
 
+:is(html.theme-editorial, html.skin-editorial) .note-video-head {
+  color: var(--text-muted, #6E6E73);
+  font-size: 0.76rem;
+}
+
+:is(html.theme-editorial, html.skin-editorial) .note-video-pill {
+  border-color: rgba(28, 28, 30, 0.25);
+  background: rgba(255, 107, 0, 0.06);
+  padding: 3px 11px;
+  font-size: 0.78rem;
+}
+
+:is(html.theme-editorial, html.skin-editorial) .note-video-toggle {
+  color: var(--accent);
+  font-weight: 700;
+}
+
 /* 按鈕系統：膠囊造型、俐落無硬位移陰影 */
 :is(html.theme-editorial, html.skin-editorial) .btn {
   background: var(--accent);

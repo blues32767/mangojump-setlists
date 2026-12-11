@@ -55,9 +55,57 @@ export function formatEventDate(dStr) {
 // #region fn-formatNoteWithLinks
 export function formatNoteWithLinks(noteStr) {
             if (!noteStr) return '';
-            let escaped = escapeHtml(noteStr);
-            const regex = /([^\n：:]+[：:]\s*)(https?:\/\/[^\s<]+)/g;
-            return escaped.replace(regex, (m, label, url) => `<a href="${encodeURI(url)}" target="_blank" rel="noopener noreferrer" class="note-link">${label.replace(/[：:]\s*$/, '').trim()}</a>`).replace(/\n/g, '<br>');
+            const lines = String(noteStr).split(/\r?\n/);
+            const otherHtml = [];
+            const videoLinks = [];
+            const lineLinkRe = /^([^\n：:]+)[：:]\s*(https?:\/\/[^\s<]+)$/;
+            const inlineLinkRe = /([^\n：:]+[：:]\s*)(https?:\/\/[^\s<]+)/g;
+
+            for (const rawLine of lines) {
+                const trimmed = rawLine.trim();
+                if (!trimmed) continue;
+                const m = trimmed.match(lineLinkRe);
+                if (m) {
+                    const label = m[1].trim();
+                    const url = m[2].trim();
+                    const isVideo = /(?:youtu\.be\/|youtube\.com\/)/i.test(url) || /^影片/.test(label);
+                    if (isVideo) {
+                        videoLinks.push({ label, url });
+                        continue;
+                    }
+                }
+                const escaped = escapeHtml(trimmed);
+                const formatted = escaped.replace(inlineLinkRe, (_m, lbl, url) =>
+                    `<a href="${encodeURI(url)}" target="_blank" rel="noopener noreferrer" class="note-link" onclick="event.stopPropagation()">${lbl.replace(/[：:]\s*$/, '').trim()}</a>`
+                );
+                otherHtml.push(formatted);
+            }
+
+            const renderVideoPill = (v, stripPrefix) => {
+                let text = v.label;
+                if (stripPrefix) {
+                    const inner = text.match(/^影片[（(](.+)[）)]$/);
+                    if (inner && inner[1]) text = inner[1].trim();
+                }
+                return `<a href="${encodeURI(v.url)}" target="_blank" rel="noopener noreferrer" class="note-link note-video-pill" onclick="event.stopPropagation()">${escapeHtml(text)}</a>`;
+            };
+
+            let videoHtml = '';
+            if (videoLinks.length === 1) {
+                videoHtml = `<a href="${encodeURI(videoLinks[0].url)}" target="_blank" rel="noopener noreferrer" class="note-link" onclick="event.stopPropagation()">${escapeHtml(videoLinks[0].label)}</a>`;
+            } else if (videoLinks.length > 1) {
+                const visible = videoLinks.slice(0, 3).map(v => renderVideoPill(v, true)).join('');
+                const rest = videoLinks.slice(3);
+                const moreHtml = rest.length > 0
+                    ? `<details class="note-video-more" onclick="event.stopPropagation()"><summary class="note-video-toggle">展開其餘 ${rest.length} 支影片（共 ${videoLinks.length} 支）</summary><div class="note-video-list note-video-list-more">${rest.map(v => renderVideoPill(v, true)).join('')}</div></details>`
+                    : '';
+                videoHtml = `<div class="note-video-group" onclick="event.stopPropagation()"><div class="note-video-head">▶ 現場影片（${videoLinks.length}）</div><div class="note-video-list">${visible}</div>${moreHtml}</div>`;
+            }
+
+            if (videoHtml && otherHtml.length) {
+                return `${videoHtml}<div class="note-other-lines">${otherHtml.join('<br>')}</div>`;
+            }
+            return videoHtml || otherHtml.join('<br>');
         }
 // #endregion fn-formatNoteWithLinks
 // #region fn-isEventAttended
