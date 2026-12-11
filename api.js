@@ -1,10 +1,31 @@
-// 資料抓取：GAS google.script.run 與 GitHub Pages fetch 雙模式
+// 資料抓取：Firestore REST API 優先（3 秒逾時自動降級）+ GAS google.script.run / fetch 備援
 // #region api-GAS_API_URL
 export const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxy9TmlJK7YydDApuJYfbIgOT7QkuwRhoMQAO5UqLxS_6fY6wgEs3OytJ2Tk5P6c1Jf/exec';
+export const FIRESTORE_BASE_URL = 'https://firestore.googleapis.com/v1/projects/mangojump-setlist/databases/(default)/documents/gig_data';
 // #endregion api-GAS_API_URL
 // #region api-isGAS
 export const isGAS = typeof google !== 'undefined' && Boolean(google.script) && Boolean(google.script.run);
 // #endregion api-isGAS
+// #region api-fetchFirestoreDoc
+export function fetchFirestoreDoc(docId, timeoutMs = 3000) {
+            const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+            return fetch(`${FIRESTORE_BASE_URL}/${encodeURIComponent(docId)}`, {
+                method: 'GET',
+                signal: controller ? controller.signal : undefined
+            })
+                .then(res => {
+                    if (!res.ok) throw new Error('Firestore HTTP ' + res.status);
+                    return res.json();
+                })
+                .then(doc => {
+                    const raw = doc && doc.fields && doc.fields.payload && doc.fields.payload.stringValue;
+                    if (!raw) throw new Error('Firestore payload missing');
+                    return JSON.parse(raw);
+                })
+                .finally(() => { if (timer) clearTimeout(timer); });
+        }
+// #endregion api-fetchFirestoreDoc
 // #region api-apiCall
 export function apiCall(action, payload) {
             payload = payload || {};

@@ -7,7 +7,7 @@ import { changeCalMonth, changeEventsCalMonth, mjBuildDayMap, mjEventCard, mjRen
 import { applyCustomN, closeSongModal, customNInput, drawModalChart, openSongModal, openSongModalFromRandom, openSongModalFromSearch, renderAnalysis, renderDropdown, setupAnalysisSearch, showProbabilities } from './analysis.js';
 import { applyTheme, asEnsureBar, asRender, closeAnnouncement, filterEventsListByDate, hideAnnouncement_, initTheme, refreshSecretViews_, renderAnnouncement, renderEventsCards, renderEventsList, renderHeardSongs, renderUpcomingEvents, renderYearBars, setEventsViewMode, setHeardSort, setSelectedYear, toggleAttendedEvents, toggleEventCheckedFromCal, toggleModalLyrics, toggleTheme, updateDashboard, updateNavProfileDisplay } from './ui.js';
 import { copyTextToClipboard, escapeHtml, extractYouTubeId, formatEventDate, isEventAttended, showToast, sortEventsDescending_ } from './utils.js';
-import { apiCall } from './api.js';
+import { apiCall, fetchFirestoreDoc } from './api.js';
 import { initLayout, setLayout, toggleLayoutPicker } from './layouts.js';
 import { renderTaiwanMap } from './taiwan-map.js';
 import { closeWrapped, openWrapped } from './wrapped.js';
@@ -72,36 +72,42 @@ document.addEventListener('DOMContentLoaded', () => {
             initLayout();
             const loader = document.getElementById('local-loader');
 
-            fetch('./upcoming.json?t=' + Date.now())
-                .then(res => res.json())
+            const applyInitialPayload = data => {
+                S.appData.upcoming = (data.upcoming || []).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+                S.appData.songLinks = data.songLinks || {};
+                S.appData.announcement = data.announcement || null;
+                S.appData.songs = data.songs || [];
+                if (loader) loader.style.display = 'none';
+                renderUpcomingEvents();
+                setupAnalysisSearch();
+                loadLoginHistory();
+                routeInitialTab();
+                loadBackgroundEvents();
+            };
+
+            const fallbackFromUpcomingOrGas = () => {
+                fetch('./upcoming.json?t=' + Date.now())
+                    .then(res => { if (!res.ok) throw new Error('upcoming.json ' + res.status); return res.json(); })
+                    .then(applyInitialPayload)
+                    .catch(() => {
+                        apiCall('getInitialData')
+                            .then(data => {
+                                if (data && data.success) applyInitialPayload(data);
+                                else fallbackFullLoad();
+                            })
+                            .catch(() => fallbackFullLoad());
+                    });
+            };
+
+            fetchFirestoreDoc('initial', 3000)
                 .then(data => {
-                    S.appData.upcoming = (data.upcoming || []).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
-                    S.appData.songLinks = data.songLinks || {};S.appData.announcement = data.announcement || null;
-                    S.appData.songs = data.songs || [];
-                    if (loader) loader.style.display = 'none';
-                    renderUpcomingEvents();
-                    setupAnalysisSearch();
-                    loadLoginHistory();
-                    routeInitialTab();
-                    loadBackgroundEvents();
+                    if (data && (Array.isArray(data.upcoming) || data.songLinks)) {
+                        applyInitialPayload(data);
+                    } else {
+                        fallbackFromUpcomingOrGas();
+                    }
                 })
-                .catch(() => {
-                    apiCall('getInitialData')
-                        .then(data => {
-                            if (data && data.success) {
-                                S.appData.upcoming = (data.upcoming || []).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
-                                S.appData.songLinks = data.songLinks || {};S.appData.announcement = data.announcement || null;
-                                S.appData.songs = data.songs || [];
-                                if (loader) loader.style.display = 'none';
-                                renderUpcomingEvents();
-                                setupAnalysisSearch();
-                                            loadLoginHistory();
-                                routeInitialTab();
-                                loadBackgroundEvents();
-                            } else fallbackFullLoad();
-                        })
-                        .catch(() => fallbackFullLoad());
-                });
+                .catch(() => fallbackFromUpcomingOrGas());
         });
 
 function routeInitialTab() {
@@ -172,30 +178,42 @@ function shareCurrentSongResult() {
 // #endregion share
 // #region data-loading
 function loadBackgroundEvents() {
-            apiCall('getEventsData')
-                .then(data => {
-                    if (data && data.success) {
-                        S.appData.events = sortEventsDescending_(data.events);
-                        S.appData.totalEvents = data.totalEvents || 0;
-                        if (data.songs && data.songs.length) S.appData.songs = data.songs;
-                        S.isEventsLoaded = true;renderYearBars();
+            const applyEventsPayload = data => {
+                S.appData.events = sortEventsDescending_(data.events);
+                S.appData.totalEvents = data.totalEvents || (data.events ? data.events.length : 0);
+                if (data.songs && data.songs.length) S.appData.songs = data.songs;
+                S.isEventsLoaded = true;
+                renderYearBars();
 
-                        if (S.appData.events && S.appData.events.length > 0) {
-                            const latestDate = S.appData.events[0].date;
-                            if (latestDate && latestDate.length === 8) {
-                                const y = parseInt(latestDate.substring(0, 4), 10);
-                                const m = parseInt(latestDate.substring(4, 6), 10) - 1;
-                                S.eventsCalCurrentDate = new Date(y, m, 1);
-                            }
-                        }
-
-                        renderEventsList();
-                        renderEventsCalendar();
-                        renderAnalysis(4);
-                        tryAutoLogin();
+                if (S.appData.events && S.appData.events.length > 0) {
+                    const latestDate = S.appData.events[0].date;
+                    if (latestDate && latestDate.length === 8) {
+                        const y = parseInt(latestDate.substring(0, 4), 10);
+                        const m = parseInt(latestDate.substring(4, 6), 10) - 1;
+                        S.eventsCalCurrentDate = new Date(y, m, 1);
                     }
+                }
+
+                renderEventsList();
+                renderEventsCalendar();
+                renderAnalysis(4);
+                tryAutoLogin();
+            };
+
+            const fallbackEventsGas = () => {
+                apiCall('getEventsData')
+                    .then(data => {
+                        if (data && data.success) applyEventsPayload(data);
+                    })
+                    .catch(() => { });
+            };
+
+            fetchFirestoreDoc('events', 3000)
+                .then(data => {
+                    if (data && Array.isArray(data.events)) applyEventsPayload(data);
+                    else fallbackEventsGas();
                 })
-                .catch(() => { });
+                .catch(() => fallbackEventsGas());
         }
 
 function fallbackFullLoad() {

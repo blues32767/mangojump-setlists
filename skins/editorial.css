@@ -346,17 +346,17 @@
 
 :is(html.theme-editorial, html.skin-editorial) .upc-date-box {
   background: var(--accent) !important;
-  color: #1C1C1E !important;
+  color: #FFFFFF !important;
   border: none !important;
   border-radius: 8px;
-  min-width: 76px;
-  padding: 0.65rem 0.5rem;
+  min-width: 72px;
+  padding: 0.6rem 0.45rem;
   box-shadow: none !important;
   flex-shrink: 0;
 }
 
 :is(html.theme-editorial, html.skin-editorial) .upc-date-box > div {
-  color: #1C1C1E !important;
+  color: #FFFFFF !important;
 }
 
 :is(html.theme-editorial, html.skin-editorial) .upc-date-m {
@@ -423,15 +423,14 @@
   border-bottom-color: var(--accent);
 }
 
-/* 近期活動備註與連結按鈕（取代生硬框線與預設藍字） */
+/* 近期活動備註與連結按鈕（移除多餘灰色巢狀框，保持俐落雜誌排版） */
 :is(html.theme-editorial, html.skin-editorial) .upc-note {
-  margin-top: 0.65rem !important;
-  padding: 0.55rem 0.85rem !important;
-  background: var(--bg-subtle) !important;
-  border: 1px solid var(--border) !important;
-  border-left: 3px solid var(--accent) !important;
-  border-radius: 6px;
-  color: var(--text-main) !important;
+  margin-top: 0.45rem !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0;
+  color: var(--accent-ink) !important;
   font-size: 0.85rem !important;
   font-weight: 500 !important;
   line-height: 1.65 !important;
@@ -442,20 +441,20 @@
   border: 1px solid rgba(255, 107, 0, 0.35);
   border-radius: 8px;
   color: var(--accent-ink);
-  padding: 0.55rem 0.85rem;
+  padding: 0.5rem 0.8rem;
   font-size: 0.85rem;
   font-weight: 600;
 }
 
 :is(html.theme-editorial, html.skin-editorial) .ev-note {
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
   color: var(--text-secondary);
-  padding: 0.65rem 0.9rem;
-  font-size: 0.85rem;
+  padding: 0;
+  font-size: 0.84rem;
   line-height: 1.65;
-  margin-top: 0.65rem;
+  margin-top: 0.4rem;
 }
 
 :is(html.theme-editorial, html.skin-editorial) .note-link {
@@ -668,12 +667,14 @@
   color: var(--text-secondary);
 }
 
-/* 詳細場次卡片 & 年份列 & 自動儲存列 */
+/* 詳細場次卡片 & 年份列 & 自動儲存列（去巢狀灰框、以細線分隔） */
 :is(html.theme-editorial, html.skin-editorial) .year-bar {
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 0.6rem 0.8rem;
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding: 0.6rem 0;
   box-shadow: none !important;
 }
 
@@ -781,9 +782,12 @@
 }
 
 :is(html.theme-editorial, html.skin-editorial) .rank-legend {
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding: 0.6rem 0;
 }
 
 :is(html.theme-editorial, html.skin-editorial) .rank-row {
@@ -1010,39 +1014,163 @@
   font-weight: 500 !important;
 }
 
-/* 手機版微調 */
+/* 手機版日系雜誌風微調（精簡單行導覽、去巢狀灰框、提升留白與資訊密度） */
 @media (max-width: 768px) {
   :is(html.theme-editorial, html.skin-editorial) body {
-    padding-top: 118px;
+    padding-top: 86px;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) .container {
+    padding: 1rem 1rem 2.5rem;
   }
 
   :is(html.theme-editorial, html.skin-editorial) #main-nav {
-    padding: 0.6rem 1rem;
+    min-height: 0;
+    padding: 0.5rem 1rem 0;
+    gap: 0.15rem;
   }
 
-  :is(html.theme-editorial, html.skin-editorial) .nav-links {
-    border-top: 1px solid var(--border);
-    padding-top: 0.4rem;
+  :is(html.theme-editorial, html.skin-editorial) .nav-disclaimer {
+    display: none !important;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) .nav-brand {
+    font-size: 0.92rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) .nav-profile-btn {
+    padding: 0.25rem 0.75rem;
+    font-size: 0.75rem;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) #main-nav:not(.scrolled) .nav-links {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    border-top: none;
+    padding-top: 0.15rem;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) #main-nav.scrolled {
+    padding: 0.45rem 1rem;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) .cal-header-bar {
     gap: 4px;
+    padding: 0.45rem 0.55rem;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) .cal-header-bar .btn-sm {
+    white-space: nowrap;
+    padding: 0.25rem 0.6rem;
+    font-size: 0.72rem;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) #cal-month-title,
+  :is(html.theme-editorial, html.skin-editorial) #events-cal-month-title {
+    white-space: nowrap;
+    font-size: 0.85rem !important;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) .nav-links::-webkit-scrollbar {
+    display: none;
   }
 
   :is(html.theme-editorial, html.skin-editorial) .nav-item {
     margin: 0;
-    padding: 0.35rem 0.2rem;
-    font-size: 0.74rem;
+    padding: 0.4rem 0.2rem;
+    font-size: 0.8125rem;
+    flex-shrink: 0;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) #upcoming-widget > div:first-child h3 {
+    font-size: 1.375rem !important;
   }
 
   :is(html.theme-editorial, html.skin-editorial) .upc-row {
     gap: 1rem;
-    padding: 1.25rem 0.25rem;
+    padding: 1rem 0;
   }
 
   :is(html.theme-editorial, html.skin-editorial) .upc-date-box {
-    min-width: 64px;
-    padding: 0.5rem 0.35rem;
+    min-width: 56px;
+    width: 56px;
+    padding: 0.45rem 0.25rem;
   }
 
   :is(html.theme-editorial, html.skin-editorial) .upc-date-d {
-    font-size: 1.45rem;
+    font-size: 1.375rem;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) .upc-title {
+    font-size: 1rem;
+    margin-bottom: 0.25rem;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) #events-search,
+  :is(html.theme-editorial, html.skin-editorial) #analysis-search {
+    border-radius: 9999px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    padding: 0.6rem 1rem;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) #events-list {
+    gap: 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) #events-list .event-card {
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: none !important;
+    border-bottom: 1px solid var(--border) !important;
+    border-radius: 0 !important;
+    padding: 1rem 0 !important;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) #events-list .event-card:last-child {
+    border-bottom: none !important;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) .rank-grid > .card {
+    padding: 1rem 0.85rem;
+    overflow: hidden;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) .rank-row {
+    gap: 0.35rem;
+    padding: 0.65rem 0;
+    font-size: 0.85rem;
+    max-width: 100%;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) .rank-row > div:first-child {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) .rank-num {
+    width: 26px;
+    flex-shrink: 0;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) .rank-pct {
+    margin-left: 0.25rem;
+    margin-right: 0.25rem !important;
+    width: auto !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :is(html.theme-editorial, html.skin-editorial) .rank-diff {
+    width: auto !important;
+    min-width: 34px;
   }
 }

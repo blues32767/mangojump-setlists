@@ -19,6 +19,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>MANGO JUMP 芒果醬活動資訊站</title>
+    <script>
+      // 防止首屏閃爍舊版經典橘色（FOUC）：在解析 CSS 前同步套用預設或已儲存的主題 class
+      (function () {
+        var doc = document.documentElement;
+        var skin = null;
+        try { skin = new URLSearchParams(location.search).get('skin'); } catch (e) {}
+        if (!skin) { try { skin = localStorage.getItem('mango_ui_skin'); } catch (e) {} }
+        if (!skin) {
+          var th = null;
+          try { th = localStorage.getItem('mango_theme'); } catch (e) {}
+          skin = (th === 'live-ticketing') ? 'live-ticketing' : 'editorial';
+        }
+        if (skin === 'editorial') doc.classList.add('theme-editorial');
+        else if (skin === 'live-ticketing') doc.classList.add('theme-live-ticketing', 'dark');
+        else if (skin === 'classic-dark') doc.classList.add('dark');
+        else if (skin === 'mango') doc.classList.add('mango');
+        else if (skin === 'pixel') doc.classList.add('pixel');
+      })();
+    </script>
     <!-- 🥭 芒果 Favicon -->
     <link rel="icon"
         href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🥭</text></svg>">
@@ -30,8 +49,8 @@
     <script src="https://www.youtube.com/iframe_api"></script>
 <link rel="stylesheet" href="style.css?v=20261209c">
 <link rel="stylesheet" href="wrapped.css?v=20261203">
-<link rel="stylesheet" href="skins/editorial.css?v=20261209b">
-<link rel="stylesheet" href="skins/live-ticketing.css?v=20261209b">
+<link rel="stylesheet" href="skins/editorial.css?v=20261211">
+<link rel="stylesheet" href="skins/live-ticketing.css?v=20261211">
 </head>
 
 <body>
@@ -559,7 +578,7 @@
     </footer>
 
 <div id="wrapped-modal-root"></div>
-<script type="module" src="app.js?v=20261209c"></script></script>
+<script type="module" src="app.js?v=20261211b"></script></script>
 </body>
 
 </html>
