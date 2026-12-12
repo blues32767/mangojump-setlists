@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-11T14:16:08.132Z",
+  "updatedAt": "2026-12-12T10:30:41.172Z",
   "upcoming": [
     {
       "date": "20261212",
@@ -80,6 +80,15 @@
       "location": "台北Legacy",
       "mapLink": "https://maps.app.goo.gl/bv8mdpgRLXoJ3SqU6",
       "note": "[售票] 跨年場 結束時間未定\n⏰ 場次時間 •\n🥩 A5和牛場：22:00 進場／23:00 開演（需成年）\n• 🔞 A5和牛場限年滿 18 歲入場，進場須查驗身分證件！",
+      "secretNote": ""
+    },
+    {
+      "date": "20270117",
+      "time": "未公布",
+      "name": "台北 2027 CHOSEN FESTIVAL 邱聲",
+      "location": "臺北流行音樂中心 戶外表演空間 / SUB LIVE",
+      "mapLink": "https://maps.google.com/?q=臺北流行音樂中心",
+      "note": "[售票] 2027/01/16(六)–01/17(日) 10:00-22:00（芒果醬於 1/17 日登場）\n售票平台：Ticket Plus 遠大售票系統",
       "secretNote": ""
     }
   ],
