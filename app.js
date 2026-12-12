@@ -60,6 +60,12 @@ function toggleBandHistory() {
             if (btn) btn.textContent = opening ? '收起早期成團故事 ▴' : '展開早期成團故事 ▾';
         }
 
+function jumpToChronicleYear(year) {
+            setSelectedYear(String(year));
+            switchTab('view-events');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
 function toggleMobileMenu() { document.getElementById('mobile-menu-dropdown').classList.toggle('show'); }
 
 function handleMobileMenuClick(targetId) { switchTab(targetId); document.getElementById('mobile-menu-dropdown').classList.remove('show'); }
@@ -760,5 +766,6 @@ Object.assign(window, {
   openFanReportsModal,
   closeFanReportsModal,
   toggleBandHistory,
+  jumpToChronicleYear,
 });
 // #endregion global-exposure

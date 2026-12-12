@@ -2717,7 +2717,7 @@ html.pixel-playing .pixel-launch { display: none !important; }
 .hwc-item {
     position: relative;
     display: grid;
-    grid-template-columns: 62px 1fr;
+    grid-template-columns: 74px 1fr;
     gap: 0.8rem;
     align-items: start;
     padding-bottom: 0.85rem;
@@ -2743,18 +2743,32 @@ html.pixel-playing .pixel-launch { display: none !important; }
     .hwc-item { grid-template-columns: 1fr; gap: 0.3rem; }
 }
 .hwc-year {
-    display: inline-block;
-    font-size: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    font-size: 0.74rem;
     font-weight: 800;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.03em;
     color: var(--accent);
     background: rgba(255, 107, 0, 0.1);
-    border: 1px solid rgba(255, 107, 0, 0.28);
-    padding: 2px 8px;
+    border: 1px solid rgba(255, 107, 0, 0.32);
+    padding: 3px 9px;
     border-radius: 9999px;
     text-align: center;
     white-space: nowrap;
     width: fit-content;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+.hwc-year:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+    transform: translateY(-1px);
+}
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .hwc-year:hover {
+    color: #121214;
 }
 .hwc-body strong {
     display: block;
