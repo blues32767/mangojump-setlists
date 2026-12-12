@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="pickGrad" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#FF8C24"/>
+      <stop offset="100%" stop-color="#E65100"/>
+    </linearGradient>
+  </defs>
+  <path d="M32 4 C50 4, 59 13, 58 29 C57 45, 42 59.5, 32 60.5 C22 59.5, 7 45, 6 29 C5 13, 14 4, 32 4 Z" fill="url(#pickGrad)"/>
+  <path d="M16.5 38.5 V20.5 L25 31.5 L33.5 20.5 V38.5" fill="none" stroke="#FAF8F5" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M47 20.5 V34 C47 39 43 41 39.2 39.5" fill="none" stroke="#FAF8F5" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
