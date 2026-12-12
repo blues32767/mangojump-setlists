@@ -108,6 +108,7 @@ export function filterEventsListByDate(dateStr) {
 export function setSelectedYear(y) {
             S.selectedYear = y;
             S.mjSelectedDate = null;
+            S.eventsMonthFilter = null;
             const evs = getYearEvents();
             if (y === 'ALL') {
                 const now = new Date();
@@ -198,16 +199,38 @@ export function closeAnnouncement() {
 
 // #endregion secret-announcement
 // #region events-list
+export function clearEventsMonthFilter() {
+            S.eventsMonthFilter = null;
+            renderEventsList();
+        }
+
 export function renderEventsList() {
             if (!S.isEventsLoaded) return;
             const container = document.getElementById('events-list');
             const countEl = document.getElementById('events-search-count');
             const kw = normEvSearch(S.eventsSearchKeyword);
-            let list = getYearEvents();
+            const mf = S.eventsMonthFilter;
+            let list = mf
+                ? (S.appData.events || []).filter(ev => String(ev.date || '').substring(0, 6) === mf)
+                : getYearEvents();
             if (kw) list = list.filter(ev => eventMatchesKeyword(ev, kw));
-            if (countEl) countEl.innerText = kw ? `關鍵字「${S.eventsSearchKeyword.trim()}」共 ${list.length} 場` : '';
-            if (kw && !list.length) {
-                container.innerHTML = `<div style="grid-column: 1 / -1; text-align:center; padding: 2rem 0; color: var(--text-secondary); font-weight: 700;">找不到符合「${escapeHtml(S.eventsSearchKeyword.trim())}」的場次</div>`;
+
+            if (countEl) {
+                if (mf) {
+                    const fy = mf.substring(0, 4);
+                    const fm = parseInt(mf.substring(4, 6), 10);
+                    const kwPart = kw ? ` · 關鍵字「${escapeHtml(S.eventsSearchKeyword.trim())}」` : '';
+                    countEl.innerHTML = `<span class="month-filter-bar">年曆篩選：${fy} 年 ${fm} 月（共 ${list.length} 場）${kwPart} <button type="button" class="month-filter-clear" onclick="clearEventsMonthFilter()">顯示全部</button></span>`;
+                } else {
+                    countEl.innerText = kw ? `關鍵字「${S.eventsSearchKeyword.trim()}」共 ${list.length} 場` : '';
+                }
+            }
+
+            if (!list.length && (kw || mf)) {
+                const msg = mf
+                    ? `${mf.substring(0, 4)} 年 ${parseInt(mf.substring(4, 6), 10)} 月暫無詳細場次資料`
+                    : `找不到符合「${escapeHtml(S.eventsSearchKeyword.trim())}」的場次`;
+                container.innerHTML = `<div style="grid-column: 1 / -1; text-align:center; padding: 2rem 0; color: var(--text-secondary); font-weight: 700;">${msg}</div>`;
                 return;
             }
             renderEventsCards(list, container);

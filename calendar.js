@@ -215,6 +215,10 @@ export function renderEventsYearGrid() {
 
 export function setEventsCalMode(mode) {
             S.eventsCalMode = mode === 'year' ? 'year' : 'month';
+            if (S.eventsMonthFilter) {
+                S.eventsMonthFilter = null;
+                window.dispatchEvent(new CustomEvent('mj:events-month-filter'));
+            }
             mjRenderAll();
         }
 
@@ -222,7 +226,9 @@ export function jumpEventsCalMonth(year, monthIdx) {
             S.calCurrentDate = new Date(year, monthIdx, 1);
             S.eventsCalCurrentDate = new Date(year, monthIdx, 1);
             S.eventsCalMode = 'month';
+            S.eventsMonthFilter = `${year}${String(monthIdx + 1).padStart(2, '0')}`;
             mjRenderAll();
+            window.dispatchEvent(new CustomEvent('mj:events-month-filter'));
         }
 
 export function mjRenderAll() {
@@ -269,6 +275,10 @@ export function changeEventsCalMonth(step) {
                 S.calCurrentDate = new Date(S.calCurrentDate.getFullYear(), S.calCurrentDate.getMonth() + step, 1);
             }
             S.eventsCalCurrentDate = new Date(S.calCurrentDate.getTime());
+            if (S.eventsMonthFilter) {
+                S.eventsMonthFilter = null;
+                window.dispatchEvent(new CustomEvent('mj:events-month-filter'));
+            }
             mjRenderAll();
         }
 

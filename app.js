@@ -5,7 +5,7 @@ import { AS_LS_LAST, LS_AUTO, LS_HISTORY } from './state.js';
 import { buildAllSongStats, buildPlatformButtonsHtml, calcProbs, getAvailableYears, getChronologicalEvents, getCurrentlyCheckedEventIds, getGlobalSongStats, getSongStats, getValidEvents, getValidEventsForSong_, getYearEvents, secretBoxFor } from './data.js';
 import { changeCalMonth, changeEventsCalMonth, jumpEventsCalMonth, mjBuildDayMap, mjEventCard, mjRenderAll, mjRenderDetail, mjRenderGrid, mjSelectDate, mjStatusChip, mjUpcomingCard, renderEventsCalendar, renderUpcomingCalendar, setEventsCalMode, setUpcomingView, showCalDateDetail, showEventsCalDateDetail } from './calendar.js';
 import { applyCustomN, closeSongModal, customNInput, drawModalChart, openSongModal, openSongModalFromRandom, openSongModalFromSearch, renderAnalysis, renderDropdown, setupAnalysisSearch, showProbabilities } from './analysis.js';
-import { applyTheme, asEnsureBar, asRender, closeAnnouncement, filterEventsListByDate, hideAnnouncement_, initTheme, refreshSecretViews_, renderAnnouncement, renderEventsCards, renderEventsList, renderHeardSongs, renderUpcomingEvents, renderYearBars, setEventsViewMode, setHeardSort, setSelectedYear, toggleAttendedEvents, toggleEventCheckedFromCal, toggleModalLyrics, toggleTheme, updateDashboard, updateNavProfileDisplay } from './ui.js';
+import { applyTheme, asEnsureBar, asRender, clearEventsMonthFilter, closeAnnouncement, filterEventsListByDate, hideAnnouncement_, initTheme, refreshSecretViews_, renderAnnouncement, renderEventsCards, renderEventsList, renderHeardSongs, renderUpcomingEvents, renderYearBars, setEventsViewMode, setHeardSort, setSelectedYear, toggleAttendedEvents, toggleEventCheckedFromCal, toggleModalLyrics, toggleTheme, updateDashboard, updateNavProfileDisplay } from './ui.js';
 import { copyTextToClipboard, escapeHtml, extractYouTubeId, formatEventDate, isEventAttended, showToast, sortEventsDescending_ } from './utils.js';
 import { apiCall, fetchFirestoreDoc } from './api.js';
 import { initLayout, setLayout, toggleLayoutPicker } from './layouts.js';
@@ -16,6 +16,10 @@ import { closeWrapped, openWrapped } from './wrapped.js';
 window.onYouTubeIframeAPIReady = function () {
             S.isYtApiReady = true;
         };
+
+window.addEventListener('mj:events-month-filter', () => {
+            renderEventsList();
+        });
 
 window.addEventListener('scroll', () => {
             const nav = document.getElementById('main-nav');
@@ -692,6 +696,7 @@ Object.assign(window, {
   applyTheme,
   asEnsureBar,
   asRender,
+  clearEventsMonthFilter,
   closeAnnouncement,
   filterEventsListByDate,
   hideAnnouncement_,
