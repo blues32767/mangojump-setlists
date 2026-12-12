@@ -47,7 +47,7 @@
         rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     <script src="https://www.youtube.com/iframe_api"></script>
-<link rel="stylesheet" href="style.css?v=20261212d">
+<link rel="stylesheet" href="style.css?v=20261213a">
 <link rel="stylesheet" href="wrapped.css?v=20261203">
 <link rel="stylesheet" href="skins/editorial.css?v=20261212a">
 <link rel="stylesheet" href="skins/live-ticketing.css?v=20261212a">
@@ -304,14 +304,82 @@
                     即時同步音樂數據中...</div>
             </div>
 
-            <div class="card" style="text-align: center; padding: 3rem 2rem; margin-top: 1rem;">
-                <h2>歡迎來到 芒果醬 Mango Jump 活動資訊站</h2>
-                <p style="color: var(--text-secondary); font-size: 1rem; font-weight: 600; margin-top: 0.75rem;">
-                    即時掌握最新演出行程、參與場次足跡與各項金曲歌單分析！</p>
-                <div style="margin-top: 1.5rem; display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
-                    <button class="btn" onclick="switchTab('view-random')">隨機聽一首</button>
-                    <button class="btn btn-outline" onclick="switchTab('view-analysis')">查看歌單分析</button>
-                    <button class="btn btn-outline" onclick="switchTab('view-events')">瀏覽詳細場次</button>
+            <div class="card home-welcome-chronicle" style="margin-top: 1rem;">
+                <div class="hwc-welcome">
+                    <h2>歡迎來到 芒果醬 Mango Jump 活動資訊站</h2>
+                    <p class="hwc-sub">即時掌握最新演出行程、參與場次足跡與各項金曲歌單分析！</p>
+                    <div class="hwc-btn-row">
+                        <button class="btn" onclick="switchTab('view-random')">隨機聽一首</button>
+                        <button class="btn btn-outline" onclick="switchTab('view-analysis')">查看歌單分析</button>
+                        <button class="btn btn-outline" onclick="switchTab('view-events')">瀏覽詳細場次</button>
+                    </div>
+                </div>
+
+                <div class="hwc-divider"></div>
+
+                <div class="hwc-chronicle" id="band-history-section">
+                    <div class="hwc-chronicle-head">
+                        <div>
+                            <div class="hwc-kicker">MANGO JUMP CHRONICLE</div>
+                            <h3 class="hwc-title">樂團沿革與重要舞台（2017–2026）</h3>
+                        </div>
+                        <button type="button" id="btn-toggle-history" class="hwc-toggle-btn" onclick="toggleBandHistory()">展開早期成團故事 ▾</button>
+                    </div>
+
+                    <ol class="hwc-timeline">
+                        <li class="hwc-item">
+                            <span class="hwc-year">2017</span>
+                            <div class="hwc-body">
+                                <strong>4/6 長灘島畢旅成團・8/3 公館小河岸首場售票演出</strong>
+                                <p>淡江吉他社四人於畢旅最後一天定名 Mango Jump 芒果醬；5 月獲第 29 屆金韶獎創作組第三名，8/3 於公館小河岸舉辦第一場售票演唱會（不插電編制時期）。</p>
+                            </div>
+                        </li>
+                        <li class="hwc-item">
+                            <span class="hwc-year">2019</span>
+                            <div class="hwc-body">
+                                <strong>10/6 首登音樂祭《巨獸搖滾 9.0》</strong>
+                                <p>以 Full Band 編制首度受邀登上音樂祭舞台；同年主唱與團長入讀北藝大 IMPACT 音樂學程，開啟獨立創作與影像企劃階段。</p>
+                            </div>
+                        </li>
+                        <li class="hwc-item">
+                            <span class="hwc-year">2022</span>
+                            <div class="hwc-body">
+                                <strong>首張專輯發行・8/12 Legacy 首場千人專場完售</strong>
+                                <p>4/20 簽約給樂音樂、6/30 發行《新・寶島少年？》，7 月萬隆 21 漫畫店連演九天全數完售；8/12 站上 Legacy Taipei 千人專場，10 月初登浪人祭與搖滾台中。</p>
+                            </div>
+                        </li>
+                        <li class="hwc-item">
+                            <span class="hwc-year">2023</span>
+                            <div class="hwc-body">
+                                <strong>4/1 初登大港開唱・7/23 首登超犀利趴・入圍金曲新人</strong>
+                                <p>4/1 初登大港開唱海龍王舞台，5 月入圍第 34 屆金曲獎最佳新人；7/23 首登《超犀利趴 12》SUMMER STAGE，高雄「小巨蛋特訓班」8 場完售；12 月發行第二張專輯《心跳保衛戰》。</p>
+                            </div>
+                        </li>
+                        <li class="hwc-item">
+                            <span class="hwc-year">2024</span>
+                            <div class="hwc-body">
+                                <strong>1/6 Zepp 兩千人年度大秀・8/25 首登台北小巨蛋</strong>
+                                <p>1/6 於 Zepp New Taipei 舉辦首場大型年度大秀完售；8/25 登上《超犀利趴 13》SUPER STAGE，首度站上台北小巨蛋舞台，全年累積超過 75 場公開演出。</p>
+                            </div>
+                        </li>
+                        <li class="hwc-item">
+                            <span class="hwc-year">2025–26</span>
+                            <div class="hwc-body">
+                                <strong>《亞洲大富翁》17 站巡演・邁向更多大型主舞台</strong>
+                                <p>發行 EP《核核核 B-Side》，橫跨台、日、星、馬、港等 17 站亞洲巡迴；2025 年底首登高雄跨年「雄嗨趴」，持續寫下更多大型音樂祭與專場里程碑。</p>
+                            </div>
+                        </li>
+                    </ol>
+
+                    <div id="band-history-extra" class="hwc-extra" style="display:none;">
+                        <div class="hwc-extra-title">早期成團與幕後故事（2014–2021）</div>
+                        <ul>
+                            <li><strong>淡江吉他社結緣（2014–2016）</strong>：主唱郭佐治於第 43 屆淡江吉他社擔任社長（並兼任第 28 屆金韶獎總監），與同屆幹部李皝達、蔡有倫、黃聖智建立深厚默契；大四暑假於「海邊的卡夫卡」打工並擔任覺醒音樂祭舞監助理，萌生組團念頭。</li>
+                            <li><strong>成團與轉型（2017–2018）</strong>：第一年採雙木吉他、貝斯、木箱鼓不插電編制，2017 年 9 月背著樂器騎車環島立下「帶給世界快樂、勇氣與希望」的信念；2018 年起逐步轉型電吉他與爵士鼓 Full Band，並創作淡江畢業歌〈青春〉。</li>
+                            <li><strong>線上破圈與工作室成立（2020–2021）</strong>：2020 年寒假因北藝大哈哈台街訪契機，自製首支 Demo MV〈阿基里斯〉成功打開知名度；2021 年 4 月首登墾丁台灣祭，5–7 月疫情三級警戒期間創作〈長夜〉致敬醫護、改以線上 Live Session 演出，並成立「芒果醬工作室」籌備首張專輯。</li>
+                        </ul>
+                        <div class="hwc-extra-src">資料整理自公開媒體報導、樂團社群與《冬之胖子》詩集紀錄。</div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -671,7 +739,7 @@
     </footer>
 
 <div id="wrapped-modal-root"></div>
-<script type="module" src="app.js?v=20261212d"></script>
+<script type="module" src="app.js?v=20261213a"></script>
 </body>
 
 </html>

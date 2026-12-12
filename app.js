@@ -51,6 +51,15 @@ window.addEventListener('scroll', () => {
 
 // #endregion bootstrap
 // #region nav-theme
+function toggleBandHistory() {
+            const extra = document.getElementById('band-history-extra');
+            const btn = document.getElementById('btn-toggle-history');
+            if (!extra) return;
+            const opening = extra.style.display === 'none';
+            extra.style.display = opening ? 'block' : 'none';
+            if (btn) btn.textContent = opening ? '收起早期成團故事 ▴' : '展開早期成團故事 ▾';
+        }
+
 function toggleMobileMenu() { document.getElementById('mobile-menu-dropdown').classList.toggle('show'); }
 
 function handleMobileMenuClick(targetId) { switchTab(targetId); document.getElementById('mobile-menu-dropdown').classList.remove('show'); }
@@ -750,5 +759,6 @@ Object.assign(window, {
   updateReportSetlistPreview,
   openFanReportsModal,
   closeFanReportsModal,
+  toggleBandHistory,
 });
 // #endregion global-exposure

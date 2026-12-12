@@ -151,6 +151,24 @@ export function renderYearBars() {
                 emptyMsg = `<div class="year-empty">${S.selectedYear} 年度場次陸續解鎖中，可先切換至 ${prevY ? prevY + ' 年度回顧' : '歷年總計'} 查看紀錄</div>`;
             }
 
+            const YEAR_CHRONICLES = {
+                '2017': '4/6 淡江吉他社長灘島畢旅成團，5 月金韶獎獲創作組第三名，8/3 於公館小河岸舉辦第一場售票演唱會（不插電編制時期）。',
+                '2018': '成團滿一週年，由不插電編制逐步轉型 Full Band，創作淡江 107 級畢業歌〈青春〉，以校園與小型演出為主。',
+                '2019': '10/6 受邀登上末屆《巨獸搖滾 9.0》，為樂團首場音樂祭與 Full Band 首次公開登台；同年入讀北藝大 IMPACT 音樂學程。',
+                '2020': '寒假因北藝大哈哈台街訪契機自製首支 Demo MV〈阿基里斯〉打開知名度，於女巫店、市集等場地累積現場實力。',
+                '2021': '4/2 首登墾丁台灣祭；5–7 月疫情三級警戒期間創作〈長夜〉致敬醫護、改推線上 Live Session，並成立「芒果醬工作室」。',
+                '2022': '1–5 月閉關錄製首張專輯《新・寶島少年？》，4/20 簽約給樂音樂、6/30 發片；7 月萬隆漫畫店連演九天、8/12 Legacy 首場千人專場完售，年底展開《冬之胖子》全台巡迴。',
+                '2023': '4/1 初登大港開唱海龍王舞台、入圍第 34 屆金曲獎最佳新人；7/23 首登《超犀利趴 12》、高雄小巨蛋特訓班 8 場完售；12 月發行第二張專輯《心跳保衛戰》。',
+                '2024': '1/6 Zepp New Taipei 兩千人年度大秀完售，8/25 登上《超犀利趴 13》SUPER STAGE 首登台北小巨蛋，全年累積超過 75 場公開演出。',
+                '2025': '發行 EP《核核核 B-Side》，展開《亞洲大富翁》橫跨 17 站亞洲巡演，並於年底首度登上高雄跨年晚會舞台。',
+                '2026': '持續巡迴各大校園、音樂祭與年末跨年專場《再見小肉舖》，即時更新每一場現場歌單與音樂足跡。',
+                'ALL': '完整收錄芒果醬自 2017 年成團至今的公開演出、專場與音樂祭歌單紀錄。',
+            };
+            const yearNoteText = YEAR_CHRONICLES[String(S.selectedYear)] || '';
+            const yearNoteHtml = yearNoteText
+                ? `<div class="year-chronicle-note"><span class="ycn-badge">${S.selectedYear === 'ALL' ? '歷年總覽' : `${S.selectedYear} 小記`}</span><span>${escapeHtml(yearNoteText)}</span></div>`
+                : '';
+
             const buildBarHtml = isEventsBar => `
                 <div class="year-bar-row">
                     <div class="year-select-wrap">
@@ -161,7 +179,7 @@ export function renderYearBars() {
                     ${isEventsBar
                         ? `<button type="button" class="year-report-btn" onclick="openReportModal('', 'new_event')" title="回報清單尚未收錄的場次"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>場次回報</button>`
                         : `<span class="year-tag">${tag}</span>`}
-                </div>${emptyMsg}`;
+                </div>${isEventsBar ? yearNoteHtml : ''}${emptyMsg}`;
 
             ['year-bar-events', 'year-bar-analysis', 'year-bar-journey'].forEach(id => {
                 const el = document.getElementById(id);

@@ -2629,3 +2629,184 @@ html.pixel-playing .pixel-launch { display: none !important; }
     color: #121214;
 }
 /* #endregion fan-report-ui */
+/* #region band-chronicle-ui */
+/* 方案 A：首頁歡迎卡＋雜誌風樂團沿革時間軸 */
+.home-welcome-chronicle {
+    padding: 2rem 1.75rem !important;
+}
+@media (max-width: 640px) {
+    .home-welcome-chronicle { padding: 1.45rem 1.15rem !important; }
+}
+.hwc-welcome {
+    text-align: center;
+}
+.hwc-sub {
+    color: var(--text-secondary);
+    font-size: 0.94rem;
+    font-weight: 600;
+    margin-top: 0.6rem;
+}
+.hwc-btn-row {
+    margin-top: 1.25rem;
+    display: flex;
+    gap: 0.75rem;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+.hwc-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 1.75rem 0 1.4rem;
+}
+.hwc-chronicle-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 1.15rem;
+}
+.hwc-kicker {
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 2px;
+}
+.hwc-title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--text-main);
+}
+.hwc-toggle-btn {
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 0.34rem 0.78rem;
+    border-radius: 9999px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+.hwc-toggle-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+.hwc-timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+.hwc-item {
+    display: grid;
+    grid-template-columns: 74px 1fr;
+    gap: 0.85rem;
+    align-items: start;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px dashed var(--border);
+}
+.hwc-item:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+@media (max-width: 520px) {
+    .hwc-item { grid-template-columns: 1fr; gap: 0.3rem; }
+}
+.hwc-year {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: var(--accent);
+    background: rgba(255, 107, 0, 0.1);
+    border: 1px solid rgba(255, 107, 0, 0.28);
+    padding: 2px 8px;
+    border-radius: 9999px;
+    text-align: center;
+    white-space: nowrap;
+    width: fit-content;
+}
+.hwc-body strong {
+    display: block;
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: var(--text-main);
+    margin-bottom: 0.22rem;
+}
+.hwc-body p {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.62;
+    color: var(--text-secondary);
+}
+.hwc-extra {
+    margin-top: 1rem;
+    padding: 0.95rem 1.05rem;
+    border-radius: 10px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+}
+.hwc-extra-title {
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: var(--text-main);
+    margin-bottom: 0.55rem;
+}
+.hwc-extra ul {
+    margin: 0;
+    padding-left: 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    line-height: 1.62;
+    color: var(--text-secondary);
+}
+.hwc-extra li strong {
+    color: var(--text-main);
+}
+.hwc-extra-src {
+    margin-top: 0.65rem;
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    opacity: 0.82;
+}
+
+/* 方案 B：詳細場次頁「年度小記」編年導讀條 */
+.year-chronicle-note {
+    width: 100%;
+    display: flex;
+    align-items: baseline;
+    gap: 0.55rem;
+    margin-top: 0.55rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 10px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    font-size: 0.78rem;
+    line-height: 1.55;
+    color: var(--text-secondary);
+}
+.ycn-badge {
+    flex-shrink: 0;
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: var(--accent);
+    background: rgba(255, 107, 0, 0.1);
+    border: 1px solid rgba(255, 107, 0, 0.28);
+    padding: 1px 7px;
+    border-radius: 9999px;
+    white-space: nowrap;
+}
+@media (max-width: 520px) {
+    .year-chronicle-note { flex-direction: column; gap: 0.3rem; }
+}
+/* #endregion band-chronicle-ui */
