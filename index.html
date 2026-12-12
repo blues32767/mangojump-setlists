@@ -47,7 +47,7 @@
         rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     <script src="https://www.youtube.com/iframe_api"></script>
-<link rel="stylesheet" href="style.css?v=20261212c">
+<link rel="stylesheet" href="style.css?v=20261212d">
 <link rel="stylesheet" href="wrapped.css?v=20261203">
 <link rel="stylesheet" href="skins/editorial.css?v=20261212a">
 <link rel="stylesheet" href="skins/live-ticketing.css?v=20261212a">
@@ -98,9 +98,107 @@
             <div id="modal-events" style="font-size:0.9rem;font-weight:600;"></div>
         </div>
     </div>
-
-    <!-- ===== 頂部導覽列 ===== -->
 <!-- #endregion song-modal -->
+<!-- #region fan-report-modals -->
+    <!-- ===== 歌迷回報彈窗（歌單回報 / 活動修正 / 遺漏場次） ===== -->
+    <div id="report-modal" class="mj-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
+        <div class="modal-content report-modal-box">
+            <button type="button" class="modal-close" onclick="closeReportModal()" aria-label="關閉">✕</button>
+            <h2 id="report-modal-title" class="report-modal-title">歌迷回報</h2>
+            <div id="report-target-banner" class="report-target-banner" style="display:none;"></div>
+
+            <div class="report-mode-tabs" id="report-mode-tabs" role="tablist">
+                <button type="button" class="report-mode-tab active" data-mode="setlist" onclick="switchReportMode('setlist')">回報歌單</button>
+                <button type="button" class="report-mode-tab" data-mode="correction" onclick="switchReportMode('correction')">修正活動資訊</button>
+                <button type="button" class="report-mode-tab" data-mode="new_event" onclick="switchReportMode('new_event')">回報遺漏場次</button>
+            </div>
+
+            <form id="fan-report-form" onsubmit="submitFanReportForm(event)">
+                <!-- Honeypot anti-spam -->
+                <input type="text" id="rpt-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;">
+
+                <!-- 歌單回報區塊 -->
+                <div id="rpt-sec-setlist" class="rpt-section">
+                    <div class="rpt-field">
+                        <label for="rpt-setlist-text">貼上歌單文字（一行一首，支援自動辨識曲名）</label>
+                        <textarea id="rpt-setlist-text" rows="5" placeholder="例如：&#10;1. 我喜歡你&#10;2. 夏夜晚風&#10;3. 小紫&#10;安可：戰神阿基里斯" oninput="updateReportSetlistPreview()"></textarea>
+                    </div>
+                    <div id="rpt-setlist-preview" class="rpt-preview-box" style="display:none;"></div>
+                    <div class="rpt-field">
+                        <label>或直接點擊曲庫歌名快速加入：</label>
+                        <div class="rpt-chip-tools">
+                            <input type="search" id="rpt-song-filter" placeholder="篩選曲名..." oninput="renderReportSongChips()">
+                            <button type="button" class="rpt-mini-btn" onclick="appendEncoreMarker()">＋ 加入安可分隔</button>
+                            <button type="button" class="rpt-mini-btn" onclick="clearReportSetlistText()">清空</button>
+                        </div>
+                        <div id="rpt-song-chips" class="rpt-song-chips"></div>
+                    </div>
+                </div>
+
+                <!-- 場次資訊 / 修正區塊 -->
+                <div id="rpt-sec-info" class="rpt-section" style="display:none;">
+                    <div class="rpt-grid-2">
+                        <div class="rpt-field">
+                            <label for="rpt-date">演出日期 *</label>
+                            <input type="text" id="rpt-date" placeholder="例如：2026/12/20 或 20261220">
+                        </div>
+                        <div class="rpt-field">
+                            <label for="rpt-time">演出時間</label>
+                            <input type="text" id="rpt-time" placeholder="例如：19:30-20:10">
+                        </div>
+                    </div>
+                    <div class="rpt-field">
+                        <label for="rpt-name">活動名稱 *</label>
+                        <input type="text" id="rpt-name" placeholder="例如：台北 2026 簡單生活節">
+                    </div>
+                    <div class="rpt-field">
+                        <label for="rpt-location">演出地點</label>
+                        <input type="text" id="rpt-location" placeholder="例如：華山1914文化創意產業園區">
+                    </div>
+                    <div class="rpt-field">
+                        <label for="rpt-note">備註 / 影片或資訊連結</label>
+                        <textarea id="rpt-note" rows="2" placeholder="可貼上 YouTube 影片連結、官方貼文或活動備註"></textarea>
+                    </div>
+                </div>
+
+                <!-- 共通欄位 -->
+                <div class="rpt-grid-2">
+                    <div class="rpt-field">
+                        <label for="rpt-reporter">您的暱稱（選填）</label>
+                        <input type="text" id="rpt-reporter" maxlength="30" placeholder="留空將顯示為「熱心歌迷」">
+                    </div>
+                    <div class="rpt-field">
+                        <label for="rpt-comment">補充說明 / 來源（選填）</label>
+                        <input type="text" id="rpt-comment" maxlength="200" placeholder="例如：現場聽到的順序、Threads 來源連結">
+                    </div>
+                </div>
+
+                <div class="rpt-notice">所有回報將暫存至審核區，待站長統一核對後更新至正式資料庫，不會直接覆蓋現有紀錄。</div>
+                <div id="rpt-form-msg" class="rpt-form-msg"></div>
+
+                <div class="rpt-actions">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="closeReportModal()">取消</button>
+                    <button type="submit" id="btn-submit-fan-report" class="btn btn-sm">送出回報</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===== 查看歌迷待審核回報彈窗 ===== -->
+    <div id="fan-reports-modal" class="mj-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="fr-modal-title">
+        <div class="modal-content report-modal-box">
+            <button type="button" class="modal-close" onclick="closeFanReportsModal()" aria-label="關閉">✕</button>
+            <h2 id="fr-modal-title" class="report-modal-title">歌迷回報內容</h2>
+            <div id="fr-modal-subtitle" class="report-target-banner"></div>
+            <div id="fr-modal-list" class="fr-list"></div>
+            <div class="rpt-notice">以上為歌迷熱心回報內容，待站長統一核對後更新至正式歌單與場次資料。</div>
+            <div class="rpt-actions">
+                <button type="button" class="btn btn-outline btn-sm" onclick="closeFanReportsModal()">關閉</button>
+                <button type="button" id="fr-btn-add-more" class="btn btn-sm">我也要補充回報</button>
+            </div>
+        </div>
+    </div>
+<!-- #endregion fan-report-modals -->
 <!-- #region main-nav -->
     <nav id="main-nav">
         <div class="nav-left">
@@ -573,7 +671,7 @@
     </footer>
 
 <div id="wrapped-modal-root"></div>
-<script type="module" src="app.js?v=20261212c"></script>
+<script type="module" src="app.js?v=20261212d"></script>
 </body>
 
 </html>

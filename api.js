@@ -42,9 +42,11 @@ export function apiCall(action, payload) {
                     else if (action === 'verifyAdminId') runner.verifyAdminId(payload.userId);
                     else if (action === 'verifyAdminPassword') runner.verifyAdminPassword(payload.userId, payload.password);
                     else if (action === 'saveUserData') runner.saveUserData(payload.userId || '', payload.attendedEvents || '', payload.nickname || '');
+                    else if (action === 'getFanReports') runner.getFanReports();
+                    else if (action === 'submitFanReport') runner.submitFanReport(payload);
                     else reject(new Error('未知操作: ' + action));
                 } else {
-                    const isPost = (action === 'saveUserData' || action === 'verifyAdminPassword');
+                    const isPost = (action === 'saveUserData' || action === 'verifyAdminPassword' || action === 'submitFanReport');
                     if (isPost) {
                         fetch(GAS_API_URL, {
                             method: 'POST',

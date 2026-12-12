@@ -40,5 +40,9 @@ export const S = {
   asBusy: false,
   asPending: false,
   isWrappedOpen: false,
+  fanReports: [],
+  fanReportsLoaded: false,
+  reportTargetEvent: null,
+  reportMode: 'setlist',
 };
 // #endregion state

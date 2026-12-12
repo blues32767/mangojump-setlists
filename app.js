@@ -11,6 +11,7 @@ import { apiCall, fetchFirestoreDoc } from './api.js';
 import { initLayout, setLayout, toggleLayoutPicker } from './layouts.js';
 import { renderTaiwanMap } from './taiwan-map.js';
 import { closeWrapped, openWrapped } from './wrapped.js';
+import { appendEncoreMarker, appendSongToReport, clearReportSetlistText, closeFanReportsModal, closeReportModal, loadFanReports, openFanReportsModal, openReportModal, renderReportSongChips, submitFanReportForm, switchReportMode, updateReportSetlistPreview } from './report.js';
 
 // #region bootstrap
 window.onYouTubeIframeAPIReady = function () {
@@ -19,6 +20,26 @@ window.onYouTubeIframeAPIReady = function () {
 
 window.addEventListener('mj:events-month-filter', () => {
             renderEventsList();
+        });
+
+window.addEventListener('mj:fan-reports-updated', () => {
+            if (S.isEventsLoaded) renderEventsList();
+        });
+
+['report-modal', 'fan-reports-modal'].forEach(mid => {
+            const el = document.getElementById(mid);
+            if (el) el.addEventListener('click', e => {
+                if (e.target === el) {
+                    if (mid === 'report-modal') closeReportModal();
+                    else closeFanReportsModal();
+                }
+            });
+        });
+document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                closeReportModal();
+                closeFanReportsModal();
+            }
         });
 
 window.addEventListener('scroll', () => {
@@ -202,6 +223,7 @@ function loadBackgroundEvents() {
                 renderEventsCalendar();
                 renderAnalysis(4);
                 tryAutoLogin();
+                loadFanReports();
             };
 
             const fallbackEventsGas = () => {
@@ -717,5 +739,16 @@ Object.assign(window, {
   toggleTheme,
   updateDashboard,
   updateNavProfileDisplay,
+  openReportModal,
+  closeReportModal,
+  switchReportMode,
+  submitFanReportForm,
+  renderReportSongChips,
+  appendSongToReport,
+  appendEncoreMarker,
+  clearReportSetlistText,
+  updateReportSetlistPreview,
+  openFanReportsModal,
+  closeFanReportsModal,
 });
 // #endregion global-exposure

@@ -2220,3 +2220,412 @@ html.pixel-playing .pixel-launch { display: none !important; }
     color: #ffffff;
 }
 /* #endregion events-refined-ui */
+/* #region fan-report-ui */
+/* 1. 詳細場次頁頂部低調「回報場次」按鈕（位於年份下拉右側，不佔垂直高度） */
+.year-report-btn {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0.34rem 0.72rem;
+    border-radius: 9999px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+.year-report-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(255, 107, 0, 0.06);
+}
+
+/* 2. 活動卡片內：「已有 N 筆回報」徽章 & 展開區回報操作 */
+.ev-right-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+    flex-shrink: 0;
+}
+.ev-fan-report-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 107, 0, 0.42);
+    background: rgba(255, 107, 0, 0.1);
+    color: var(--accent);
+    font-family: inherit;
+    font-size: 0.7rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.16s ease;
+}
+.ev-fan-report-badge:hover {
+    background: var(--accent);
+    color: #ffffff;
+}
+.ev-empty-report {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.95rem 0 0.5rem;
+    color: var(--text-secondary);
+    font-size: 0.84rem;
+    font-weight: 600;
+}
+.ev-report-btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+}
+.ev-inline-report-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0.36rem 0.85rem;
+    border-radius: 9999px;
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+.ev-inline-report-btn.primary {
+    border-color: rgba(255, 107, 0, 0.45);
+    color: var(--accent);
+    background: rgba(255, 107, 0, 0.08);
+}
+.ev-inline-report-btn.primary:hover {
+    background: var(--accent);
+    color: #ffffff;
+    border-color: var(--accent);
+}
+.ev-inline-report-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+.ev-body-report-foot {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+    padding-top: 0.6rem;
+    border-top: 1px dashed var(--border);
+}
+.ev-foot-link {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 2px 4px;
+    transition: color 0.16s ease;
+}
+.ev-foot-link:hover {
+    color: var(--accent);
+    text-decoration: underline;
+}
+
+/* 3. 歌迷回報 & 檢視彈窗共用容器 */
+.mj-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.62);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    z-index: 3200;
+}
+.mj-modal-backdrop.open {
+    display: flex;
+}
+.report-modal-box {
+    width: 100%;
+    max-width: 560px;
+    max-height: 88vh;
+    overflow-y: auto;
+    position: relative;
+    border-radius: 14px;
+    padding: 1.35rem 1.35rem 1.2rem;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+}
+.report-modal-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    margin: 0 2.2rem 0.65rem 0;
+    color: var(--text-main);
+}
+.report-target-banner {
+    padding: 0.55rem 0.8rem;
+    margin-bottom: 0.85rem;
+    border-radius: 10px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-main);
+    line-height: 1.45;
+}
+.report-mode-tabs {
+    display: flex;
+    gap: 0.4rem;
+    margin-bottom: 0.95rem;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+}
+.report-mode-tab {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    padding: 0.45rem 0.5rem;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+.report-mode-tab.active {
+    background: var(--accent);
+    color: #ffffff;
+}
+.rpt-section {
+    margin-bottom: 0.35rem;
+}
+.rpt-field {
+    margin-bottom: 0.72rem;
+}
+.rpt-field label {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    margin-bottom: 0.3rem;
+}
+.rpt-field input[type="text"],
+.rpt-field input[type="search"],
+.rpt-field textarea {
+    width: 100%;
+    padding: 0.58rem 0.75rem;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    outline: none;
+    box-sizing: border-box;
+    transition: border-color 0.16s ease;
+}
+.rpt-field input:focus,
+.rpt-field textarea:focus {
+    border-color: var(--accent);
+}
+.rpt-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.65rem;
+}
+@media (max-width: 520px) {
+    .rpt-grid-2 { grid-template-columns: 1fr; gap: 0; }
+}
+.rpt-preview-box {
+    padding: 0.6rem 0.75rem;
+    margin-bottom: 0.75rem;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 107, 0, 0.3);
+    background: rgba(255, 107, 0, 0.06);
+    font-size: 0.78rem;
+    line-height: 1.5;
+}
+.rpt-preview-title {
+    font-weight: 800;
+    color: var(--accent);
+    margin-bottom: 0.3rem;
+}
+.rpt-preview-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.rpt-pv-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 7px;
+    border-radius: 9999px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+.rpt-pv-tag.unmatched {
+    border-style: dashed;
+    color: var(--text-secondary);
+}
+.rpt-chip-tools {
+    display: flex;
+    gap: 0.45rem;
+    align-items: center;
+    margin-bottom: 0.45rem;
+}
+.rpt-chip-tools input {
+    flex: 1;
+    min-width: 0;
+}
+.rpt-mini-btn {
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.42rem 0.62rem;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.rpt-mini-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+.rpt-song-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    max-height: 120px;
+    overflow-y: auto;
+    padding: 0.45rem;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+}
+.rpt-song-chip {
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 9999px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+}
+.rpt-song-chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+.rpt-notice {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    margin: 0.4rem 0 0.75rem;
+}
+.rpt-form-msg {
+    font-size: 0.8rem;
+    font-weight: 700;
+    min-height: 1.1rem;
+    margin-bottom: 0.5rem;
+    color: var(--accent);
+}
+.rpt-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.6rem;
+}
+
+/* 4. 檢視歌迷回報卡片清單 */
+.fr-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+.fr-item {
+    padding: 0.8rem 0.9rem;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+}
+.fr-item-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-bottom: 0.5rem;
+}
+.fr-type-chip {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    background: rgba(255, 107, 0, 0.14);
+    color: var(--accent);
+}
+.fr-meta {
+    font-size: 0.74rem;
+    color: var(--text-secondary);
+    font-weight: 600;
+}
+.fr-setlist-ol {
+    margin: 0.35rem 0 0;
+    padding-left: 1.25rem;
+    font-size: 0.84rem;
+    font-weight: 600;
+    line-height: 1.65;
+    color: var(--text-main);
+}
+.fr-diff-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--text-main);
+}
+.fr-comment {
+    margin-top: 0.5rem;
+    padding-top: 0.45rem;
+    border-top: 1px dashed var(--border);
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+}
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .report-mode-tab.active {
+    color: #121214;
+}
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .ev-fan-report-badge:hover,
+:is(html.theme-live-ticketing, html.skin-live-ticketing) .ev-inline-report-btn.primary:hover {
+    color: #121214;
+}
+/* #endregion fan-report-ui */

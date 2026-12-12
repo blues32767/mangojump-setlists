@@ -151,19 +151,21 @@ export function renderYearBars() {
                 emptyMsg = `<div class="year-empty">${S.selectedYear} 年度場次陸續解鎖中，可先切換至 ${prevY ? prevY + ' 年度回顧' : '歷年總計'} 查看紀錄</div>`;
             }
 
-            const barHtml = `
+            const buildBarHtml = isEventsBar => `
                 <div class="year-bar-row">
                     <div class="year-select-wrap">
                         <svg class="year-select-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                         <select class="year-select" aria-label="選擇演出年份" onchange="setSelectedYear(this.value)">${opts}</select>
                         <svg class="year-select-caret" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
-                    <span class="year-tag">${tag}</span>
+                    ${isEventsBar
+                        ? `<button type="button" class="year-report-btn" onclick="openReportModal('', 'new_event')" title="回報清單尚未收錄的場次"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>場次回報</button>`
+                        : `<span class="year-tag">${tag}</span>`}
                 </div>${emptyMsg}`;
 
             ['year-bar-events', 'year-bar-analysis', 'year-bar-journey'].forEach(id => {
                 const el = document.getElementById(id);
-                if (el) el.innerHTML = barHtml;
+                if (el) el.innerHTML = buildBarHtml(id === 'year-bar-events');
             });
         }
 
@@ -352,6 +354,22 @@ export function renderUpcomingEvents() {
 // ----- 詳細場次列表：加上狀態標籤（即將舉行 / 已舉辦） -----
 const SPECIAL_SHOW_RE = /專場|年度大秀|亞洲大富翁|Asia Tour|心跳保衛戰|冬之胖子|小巨蛋特訓班|溫的芒果堡|跨年專場/i;
 
+function countPendingReportsForEvent(ev) {
+    if (!ev || !Array.isArray(S.fanReports) || !S.fanReports.length) return 0;
+    const evId = String(ev.id || '').trim();
+    const evDate = String(ev.date || '').trim();
+    const evName = String(ev.name || '').trim();
+    let cnt = 0;
+    for (const r of S.fanReports) {
+        if (r.status && r.status !== 'pending') continue;
+        if (evId && r.eventId && String(r.eventId).trim() === evId) { cnt++; continue; }
+        if (evDate && r.eventDate && String(r.eventDate).replace(/\D/g, '') === evDate && r.eventName && evName) {
+            if (evName.includes(r.eventName) || r.eventName.includes(evName)) cnt++;
+        }
+    }
+    return cnt;
+}
+
 export function renderEventsCards(eventsArray, container) {
             container.innerHTML = '';
             const today = mjTodayStr();
@@ -362,17 +380,33 @@ export function renderEventsCards(eventsArray, container) {
                 const checked = S.currentUser && isEventAttended(ev, S.currentUser.attendedIds) ? 'checked' : '';
                 const setlist = Array.isArray(ev.setlist) ? ev.setlist : [];
                 const status = ev.date >= today ? 'upcoming' : 'past';
+                const fanRepCount = countPendingReportsForEvent(ev);
+                const evIdEsc = esc(ev.id);
 
                 const bodyHtml = !setlist.length
-                    ? `<div style="text-align:center;padding:1.25rem 0;color:var(--text-secondary);font-weight:700;">期待熱心歌迷回報歌單</div>`
+                    ? `<div class="ev-empty-report">
+                         <div>尚未收錄正式歌單，歡迎現場歌迷協助補充</div>
+                         <div class="ev-report-btn-row">
+                           <button type="button" class="ev-inline-report-btn primary" onclick="event.stopPropagation(); openReportModal('${evIdEsc}', 'setlist')">回報這場歌單</button>
+                           <button type="button" class="ev-inline-report-btn" onclick="event.stopPropagation(); openReportModal('${evIdEsc}', 'correction')">修正活動資訊</button>
+                           ${fanRepCount ? `<button type="button" class="ev-inline-report-btn" onclick="event.stopPropagation(); openFanReportsModal('${evIdEsc}')">查看 ${fanRepCount} 筆歌迷回報</button>` : ''}
+                         </div>
+                       </div>`
                     : setlist.map(s => `
                     <div class="song-line">
-                      <div>${escapeHtml(s.orderStr)}. <span onclick="openSongModal('${esc(s.songName)}')">${escapeHtml(s.songName)}</span></div>
+                      <div>${escapeHtml(s.orderStr)}. <span onclick="event.stopPropagation(); openSongModal('${esc(s.songName)}')">${escapeHtml(s.songName)}</span></div>
                       ${s.isEncore ? '<div class="encore-tag">安可</div>' : ''}
-                    </div>`).join('');
+                    </div>`).join('') + `
+                    <div class="ev-body-report-foot">
+                      ${fanRepCount ? `<button type="button" class="ev-foot-link" onclick="event.stopPropagation(); openFanReportsModal('${evIdEsc}')">查看 ${fanRepCount} 筆歌迷回報</button>` : ''}
+                      <button type="button" class="ev-foot-link" onclick="event.stopPropagation(); openReportModal('${evIdEsc}', 'correction')">歌單或資訊有誤？回報修正</button>
+                    </div>`;
 
                 const formattedNote = formatNoteWithLinks(ev.note);
                 const specialBadge = isSpecial ? '<span class="st-chip special">專場</span>' : '';
+                const fanBadgeHtml = fanRepCount
+                    ? `<button type="button" class="ev-fan-report-badge" onclick="event.stopPropagation(); openFanReportsModal('${evIdEsc}')">已有 ${fanRepCount} 筆回報</button>`
+                    : '';
                 card.innerHTML = `
                   <div class="chk-area"><input type="checkbox" class="ev-chk" data-id="${escapeHtml(ev.id)}" ${checked}></div>
                   <div class="ev-content">
@@ -384,7 +418,10 @@ export function renderEventsCards(eventsArray, container) {
                         ${ev.location ? `<div class="mj-meta">地點: ${escapeHtml(ev.location)} ${ev.mapLink ? `<a href="${encodeURI(ev.mapLink)}" target="_blank" rel="noopener noreferrer" class="upc-map-link" onclick="event.stopPropagation()">導航地圖</a>` : ''}</div>` : ''}
                         ${formattedNote ? `<div class="ev-note">備註：${formattedNote}</div>` : ''}
                       </div>
-                      <div class="mj-meta" style="text-align:right;white-space:nowrap;">${setlist.length ? `共 ${setlist.length} 首` : '待解鎖'}</div>
+                      <div class="ev-right-meta">
+                        <div class="mj-meta" style="text-align:right;white-space:nowrap;">${setlist.length ? `共 ${setlist.length} 首` : '待解鎖'}</div>
+                        ${fanBadgeHtml}
+                      </div>
                     </div>
                     <div class="ev-body">${bodyHtml}</div>
                   </div>`;
