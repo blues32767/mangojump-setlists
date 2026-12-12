@@ -47,7 +47,7 @@
         rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     <script src="https://www.youtube.com/iframe_api"></script>
-<link rel="stylesheet" href="style.css?v=20261212a">
+<link rel="stylesheet" href="style.css?v=20261212b">
 <link rel="stylesheet" href="wrapped.css?v=20261203">
 <link rel="stylesheet" href="skins/editorial.css?v=20261212a">
 <link rel="stylesheet" href="skins/live-ticketing.css?v=20261212a">
@@ -70,7 +70,7 @@
 <!-- #region toast -->
     <div id="toast"></div>
 
-    <button class="theme-fab-btn" id="theme-toggle-btn" title="切換風格" onclick="toggleTheme()">☀️</button>
+    <button class="theme-fab-btn" id="theme-toggle-btn" title="切換風格" onclick="toggleTheme()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
 
     <!-- ===== 歌曲詳情彈窗 ===== -->
 <!-- #endregion toast -->
@@ -211,7 +211,7 @@
                 <p style="color: var(--text-secondary); font-size: 1rem; font-weight: 600; margin-top: 0.75rem;">
                     即時掌握最新演出行程、參與場次足跡與各項金曲歌單分析！</p>
                 <div style="margin-top: 1.5rem; display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
-                    <button class="btn" onclick="switchTab('view-random')">🎲 隨機聽一首</button>
+                    <button class="btn" onclick="switchTab('view-random')">隨機聽一首</button>
                     <button class="btn btn-outline" onclick="switchTab('view-analysis')">查看歌單分析</button>
                     <button class="btn btn-outline" onclick="switchTab('view-events')">瀏覽詳細場次</button>
                 </div>
@@ -222,51 +222,46 @@
 <!-- #endregion view-home -->
 <!-- #region view-events -->
         <div id="view-events" class="view">
-            <div
-                style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem;">
-                <div>
+            <div class="events-header-compact">
+                <div class="events-header-top">
                     <h2>詳細場次紀錄</h2>
-                    <p style="color:var(--text-secondary);font-size:0.9rem;font-weight:600;">勾選參與過的精彩演出，記錄專屬音樂足跡</p>
-                </div>
-                <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
-                    <div id="events-login-status"
-                        style="font-size:0.85rem;font-weight:800;color:var(--accent);text-transform:uppercase;">未登入
+                    <div class="events-status-strip">
+                        <span id="events-login-status" class="events-login-chip">未登入</span>
+                        <button class="btn btn-sm" id="btn-save-events" style="display:none;">儲存場次紀錄</button>
                     </div>
-                    <button class="btn btn-sm" id="btn-save-events">儲存場次紀錄</button>
                 </div>
+                <p class="events-subtitle">勾選參與過的演出，自動記錄專屬音樂足跡</p>
             </div>
 
-            <div id="year-bar-events" class="year-bar"></div><div class="card" id="events-cal-widget" style="background: var(--bg-card); margin-bottom: 1.5rem;">
-                <div
-                    style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 8px;">
-                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <h3
-                            style="color: var(--text-main); margin-bottom: 0; font-size: 1rem; text-transform: uppercase;">
-                            📅 足跡
+            <div id="year-bar-events" class="year-bar"></div><div class="card" id="events-cal-widget" style="background: var(--bg-card); margin-bottom: 1.25rem;">
+                <div class="cal-widget-head">
+                    <div class="cal-widget-title-group">
+                        <h3 class="cal-widget-title">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                            足跡
                         </h3>
-                        <div style="display: flex; gap: 6px; align-items: center;">
-                            <span class="badge"
-                                style="background: var(--accent); color: #ffffff; border-color: var(--text-main);">🟠
-                                我去芒過</span>
-                            <span class="badge"
-                                style="background: var(--accent-light); color: var(--accent); border-color: var(--accent);">🟧
-                                演出場次</span>
+                        <div class="cal-mini-badges">
+                            <span class="cal-dot-badge is-att"><i class="cdb-dot"></i>我去芒過</span>
+                            <span class="cal-dot-badge is-ev"><i class="cdb-dot"></i>演出場次</span>
                         </div>
                     </div>
-
+                    <div class="cal-mode-switch" role="group" aria-label="切換月曆或年曆">
+                        <button type="button" id="btn-cal-mode-month" class="cal-mode-btn active" onclick="setEventsCalMode('month')">月曆</button>
+                        <button type="button" id="btn-cal-mode-year" class="cal-mode-btn" onclick="setEventsCalMode('year')">年曆</button>
+                    </div>
                 </div>
 
                 <div id="events-calendar-box" style="margin-top: 0.5rem;">
                     <div class="upcoming-cal-container">
                         <div class="cal-left-panel">
                             <div class="cal-header-bar">
-                                <button class="btn btn-outline btn-sm" onclick="changeEventsCalMonth(-1)">◀ 上個月</button>
+                                <button id="events-cal-prev-btn" class="btn btn-outline btn-sm" onclick="changeEventsCalMonth(-1)">‹ 上個月</button>
                                 <span id="events-cal-month-title"
                                     style="font-weight: 900; font-size: 0.95rem; color: var(--text-main);"></span>
-                                <button class="btn btn-outline btn-sm" onclick="changeEventsCalMonth(1)">下個月 ▶</button>
+                                <button id="events-cal-next-btn" class="btn btn-outline btn-sm" onclick="changeEventsCalMonth(1)">下個月 ›</button>
                             </div>
                             <div class="mj-legend" aria-label="日期配色說明"><span><i class="sw-up"></i>即將舉行</span><span><i class="sw-past"></i>已舉辦</span><span><i style="background:var(--accent)"></i>我去芒過</span><span><i style="border:2px solid var(--text-main)"></i>今天</span></div>
-                            <div class="cal-weekdays">
+                            <div class="cal-weekdays" id="events-cal-weekdays">
                                 <div>一</div>
                                 <div>二</div>
                                 <div>三</div>
@@ -578,7 +573,7 @@
     </footer>
 
 <div id="wrapped-modal-root"></div>
-<script type="module" src="app.js?v=20261212a"></script>
+<script type="module" src="app.js?v=20261212b"></script>
 </body>
 
 </html>

@@ -13,6 +13,9 @@ export function initTheme() {
             applyTheme(saved === 'live-ticketing' ? 'live-ticketing' : 'editorial');
         }
 
+const ICON_SUN_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+const ICON_MOON_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
 export function applyTheme(mode) {
             const next = mode === 'live-ticketing' ? 'live-ticketing' : 'editorial';
             const doc = document.documentElement;
@@ -22,10 +25,10 @@ export function applyTheme(mode) {
             const btn = document.getElementById('theme-toggle-btn');
             if (next === 'live-ticketing') {
                 doc.classList.add('theme-live-ticketing', 'dark');
-                if (btn) { btn.innerText = '🌙'; btn.title = '切換為 Editorial 淺色雜誌風'; }
+                if (btn) { btn.innerHTML = ICON_MOON_SVG; btn.title = '切換為 Editorial 淺色雜誌風'; }
             } else {
                 doc.classList.add('theme-editorial');
-                if (btn) { btn.innerText = '☀️'; btn.title = '切換為 Live Ticketing 深色票務風'; }
+                if (btn) { btn.innerHTML = ICON_SUN_SVG; btn.title = '切換為 Live Ticketing 深色票務風'; }
             }
             localStorage.setItem(LS_THEME, next);
             setPixelTheme(false);
@@ -37,7 +40,7 @@ export function toggleTheme() {
             const next = isDark ? 'editorial' : 'live-ticketing';
             try { localStorage.setItem('mango_ui_skin', next); } catch (e) { }
             applyTheme(next);
-            showToast(next === 'live-ticketing' ? '已切換至 Live Ticketing 深色票務風 🌙' : '已切換至 Editorial 淺色雜誌風 ☀️');
+            showToast(next === 'live-ticketing' ? '已切換至 Live Ticketing 深色票務風' : '已切換至 Editorial 淺色雜誌風');
             if (S.modalChartInst && S.currentSearchSong) drawModalChart(S.currentSearchSong);
         }
 
@@ -104,9 +107,22 @@ export function filterEventsListByDate(dateStr) {
 // #region year-filter
 export function setSelectedYear(y) {
             S.selectedYear = y;
+            S.mjSelectedDate = null;
             const evs = getYearEvents();
-            const d = evs.length ? String(evs[0].date || '') : '';
-            if (d.length === 8) S.eventsCalCurrentDate = new Date(parseInt(d.substring(0, 4), 10), parseInt(d.substring(4, 6), 10) - 1, 1);
+            if (y === 'ALL') {
+                const now = new Date();
+                S.calCurrentDate = new Date(now.getFullYear(), now.getMonth(), 1);
+            } else {
+                const firstFull = evs.find(e => String(e.date || '').length === 8);
+                if (firstFull) {
+                    const d = String(firstFull.date);
+                    S.calCurrentDate = new Date(parseInt(d.substring(0, 4), 10), parseInt(d.substring(4, 6), 10) - 1, 1);
+                } else {
+                    const yr = parseInt(y, 10) || new Date().getFullYear();
+                    S.calCurrentDate = new Date(yr, 0, 1);
+                }
+            }
+            S.eventsCalCurrentDate = new Date(S.calCurrentDate.getTime());
             S.globalSongStats = null;
             renderYearBars();
             if (S.isEventsLoaded) { renderEventsList(); renderEventsCalendar(); renderAnalysis(S.lastAnalysisN); }
@@ -115,18 +131,38 @@ export function setSelectedYear(y) {
 
 export function renderYearBars() {
             const years = getAvailableYears();
-            const hasEvents = y => (S.appData.events || []).some(e => String(e.date || '').substring(0, 4) === y);
-            let btns = years.map(y => `<button type="button" class="year-pill${S.selectedYear === y ? ' active' : ''}" onclick="setSelectedYear('${y}')">${y === SYS_YEAR ? '🌟 ' + y + ' 年度' : '⏪ ' + y + ' 年度回顧'}</button>`).join('');
-            btns += `<button type="button" class="year-pill${S.selectedYear === 'ALL' ? ' active' : ''}" onclick="setSelectedYear('ALL')">🏆 歷年總計 (不分年)</button>`;
-            const tag = S.selectedYear === 'ALL' ? '[歷年總計]' : `[${S.selectedYear} 年度結算]`;
+            const allEvs = S.appData.events || [];
+            const countOf = y => allEvs.filter(e => String(e.date || '').substring(0, 4) === y).length;
+            const hasEvents = y => countOf(y) > 0;
+
+            const opts = years.map(y => {
+                const cnt = countOf(y);
+                const label = y === SYS_YEAR
+                    ? `${y} 年度${cnt ? `（${cnt} 場）` : ''}`
+                    : `${y} 年度回顧${cnt ? `（${cnt} 場）` : ''}`;
+                return `<option value="${y}"${S.selectedYear === y ? ' selected' : ''}>${label}</option>`;
+            }).join('') + `<option value="ALL"${S.selectedYear === 'ALL' ? ' selected' : ''}>歷年總計（${allEvs.length} 場）</option>`;
+
+            const tag = S.selectedYear === 'ALL' ? '歷年總計' : `${S.selectedYear} 年度`;
             let emptyMsg = '';
             if (S.selectedYear !== 'ALL' && !hasEvents(S.selectedYear)) {
                 const prevY = years.find(y => y !== S.selectedYear && hasEvents(y));
-                emptyMsg = `<div class="year-empty">${S.selectedYear} 年度場次陸續解鎖中！您可以先點擊上方【${prevY ? prevY + ' 年度回顧' : '歷年總計'}】或【歷年總計】查看紀錄</div>`;
+                emptyMsg = `<div class="year-empty">${S.selectedYear} 年度場次陸續解鎖中，可先切換至 ${prevY ? prevY + ' 年度回顧' : '歷年總計'} 查看紀錄</div>`;
             }
+
+            const barHtml = `
+                <div class="year-bar-row">
+                    <div class="year-select-wrap">
+                        <svg class="year-select-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        <select class="year-select" aria-label="選擇演出年份" onchange="setSelectedYear(this.value)">${opts}</select>
+                        <svg class="year-select-caret" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                    <span class="year-tag">${tag}</span>
+                </div>${emptyMsg}`;
+
             ['year-bar-events', 'year-bar-analysis', 'year-bar-journey'].forEach(id => {
                 const el = document.getElementById(id);
-                if (el) el.innerHTML = btns + `<span class="year-tag">${tag}</span>` + emptyMsg;
+                if (el) el.innerHTML = barHtml;
             });
         }
 
@@ -291,12 +327,15 @@ export function renderUpcomingEvents() {
 // #endregion calendar-upcoming
 // #region events-cards
 // ----- 詳細場次列表：加上狀態標籤（即將舉行 / 已舉辦） -----
+const SPECIAL_SHOW_RE = /專場|年度大秀|亞洲大富翁|Asia Tour|心跳保衛戰|冬之胖子|小巨蛋特訓班|溫的芒果堡|跨年專場/i;
+
 export function renderEventsCards(eventsArray, container) {
             container.innerHTML = '';
             const today = mjTodayStr();
             eventsArray.forEach(ev => {
                 const card = document.createElement('div');
-                card.className = 'card event-card';
+                const isSpecial = SPECIAL_SHOW_RE.test(String(ev.name || ''));
+                card.className = 'card event-card' + (isSpecial ? ' is-special' : '');
                 const checked = S.currentUser && isEventAttended(ev, S.currentUser.attendedIds) ? 'checked' : '';
                 const setlist = Array.isArray(ev.setlist) ? ev.setlist : [];
                 const status = ev.date >= today ? 'upcoming' : 'past';
@@ -310,12 +349,13 @@ export function renderEventsCards(eventsArray, container) {
                     </div>`).join('');
 
                 const formattedNote = formatNoteWithLinks(ev.note);
+                const specialBadge = isSpecial ? '<span class="st-chip special">專場</span>' : '';
                 card.innerHTML = `
                   <div class="chk-area"><input type="checkbox" class="ev-chk" data-id="${escapeHtml(ev.id)}" ${checked}></div>
                   <div class="ev-content">
                     <div class="ev-header">
                       <div>
-                        <div class="ev-date">${escapeHtml(formatEventDate(ev.date))} ${mjStatusChip(status)}</div>
+                        <div class="ev-date">${escapeHtml(formatEventDate(ev.date))} ${mjStatusChip(status)} ${specialBadge}</div>
                         <div class="ev-title">${escapeHtml(ev.name)}</div>
                         ${ev.timeStr ? `<div class="mj-meta">時間: ${escapeHtml(ev.timeStr)}</div>` : ''}
                         ${ev.location ? `<div class="mj-meta">地點: ${escapeHtml(ev.location)} ${ev.mapLink ? `<a href="${encodeURI(ev.mapLink)}" target="_blank" rel="noopener noreferrer" class="upc-map-link" onclick="event.stopPropagation()">導航地圖</a>` : ''}</div>` : ''}
@@ -409,13 +449,12 @@ export function asEnsureBar() {
             let el = document.getElementById('autosave-status');
             const anchor = document.getElementById('events-login-status');
             if (!el && anchor) {
-                const headerRow = anchor.parentElement && anchor.parentElement.parentElement;
-                el = document.createElement('div');
+                el = document.createElement('span');
                 el.id = 'autosave-status';
                 el.className = 'autosave-status is-idle';
                 el.setAttribute('role', 'status');
                 el.setAttribute('aria-live', 'polite');
-                if (headerRow) headerRow.insertAdjacentElement('afterend', el);
+                anchor.insertAdjacentElement('afterend', el);
             }
             const oldBtn = document.getElementById('btn-save-events');
             if (oldBtn) oldBtn.style.display = 'none';
@@ -427,21 +466,22 @@ export function asRender(state, msg) {
             if (!el) return;
             let text, cls;
             if (state === 'saving') {
-                text = '⏳ 儲存中…';
+                text = '儲存中…';
                 cls = 'is-saving';
             } else if (state === 'error') {
-                text = '⚠ 儲存失敗：' + (msg || '未知錯誤') + '（請稍後再勾選一次）';
+                text = '儲存失敗：' + (msg || '未知錯誤');
                 cls = 'is-error';
             } else if (!S.currentUser) {
-                text = '未登入：勾選僅暫存在本頁，請先到「我去哪芒」建立或登入 ID，即可自動儲存';
+                text = '未登入（僅暫存）';
                 cls = 'is-idle';
             } else {
                 const last = localStorage.getItem(AS_LS_LAST + S.currentUser.userId);
-                text = '✓ 勾選即自動儲存　上次儲存：' + (last ? asFmt(last) : '本裝置尚無紀錄');
+                const shortTime = last ? asFmt(last).replace(/^\d{4}\//, '') : '尚未儲存';
+                text = '自動儲存 · ' + shortTime;
                 cls = 'is-ok';
             }
             el.className = 'autosave-status ' + cls;
-            el.innerText = text;
+            el.innerHTML = `<i class="as-dot" aria-hidden="true"></i>${escapeHtml(text)}`;
         }
 
 // #endregion autosave

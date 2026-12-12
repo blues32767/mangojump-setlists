@@ -3,7 +3,7 @@
 import { S } from './state.js';
 import { AS_LS_LAST, LS_AUTO, LS_HISTORY } from './state.js';
 import { buildAllSongStats, buildPlatformButtonsHtml, calcProbs, getAvailableYears, getChronologicalEvents, getCurrentlyCheckedEventIds, getGlobalSongStats, getSongStats, getValidEvents, getValidEventsForSong_, getYearEvents, secretBoxFor } from './data.js';
-import { changeCalMonth, changeEventsCalMonth, mjBuildDayMap, mjEventCard, mjRenderAll, mjRenderDetail, mjRenderGrid, mjSelectDate, mjStatusChip, mjUpcomingCard, renderEventsCalendar, renderUpcomingCalendar, setUpcomingView, showCalDateDetail, showEventsCalDateDetail } from './calendar.js';
+import { changeCalMonth, changeEventsCalMonth, jumpEventsCalMonth, mjBuildDayMap, mjEventCard, mjRenderAll, mjRenderDetail, mjRenderGrid, mjSelectDate, mjStatusChip, mjUpcomingCard, renderEventsCalendar, renderUpcomingCalendar, setEventsCalMode, setUpcomingView, showCalDateDetail, showEventsCalDateDetail } from './calendar.js';
 import { applyCustomN, closeSongModal, customNInput, drawModalChart, openSongModal, openSongModalFromRandom, openSongModalFromSearch, renderAnalysis, renderDropdown, setupAnalysisSearch, showProbabilities } from './analysis.js';
 import { applyTheme, asEnsureBar, asRender, closeAnnouncement, filterEventsListByDate, hideAnnouncement_, initTheme, refreshSecretViews_, renderAnnouncement, renderEventsCards, renderEventsList, renderHeardSongs, renderUpcomingEvents, renderYearBars, setEventsViewMode, setHeardSort, setSelectedYear, toggleAttendedEvents, toggleEventCheckedFromCal, toggleModalLyrics, toggleTheme, updateDashboard, updateNavProfileDisplay } from './ui.js';
 import { copyTextToClipboard, escapeHtml, extractYouTubeId, formatEventDate, isEventAttended, showToast, sortEventsDescending_ } from './utils.js';
@@ -673,6 +673,8 @@ Object.assign(window, {
   mjUpcomingCard,
   renderEventsCalendar,
   renderUpcomingCalendar,
+  setEventsCalMode,
+  jumpEventsCalMonth,
   setUpcomingView,
   showCalDateDetail,
   showEventsCalDateDetail,

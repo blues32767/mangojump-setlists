@@ -154,7 +154,7 @@ export function mjRenderDetail(boxId, dateStr) {
             }
             const items = mjBuildDayMap()[dateStr] || [];
             const checkedIds = getCurrentlyCheckedEventIds();
-            let html = `<div class="mj-detail-head">📅 ${escapeHtml(formatEventDate(dateStr))}｜${items.length ? '當日共 ' + items.length + ' 場' : '當日無演出'}</div>`;
+            let html = `<div class="mj-detail-head">${escapeHtml(formatEventDate(dateStr))} · ${items.length ? '當日共 ' + items.length + ' 場' : '當日無演出'}</div>`;
             items.forEach(it => {
                 html += it.kind === 'event' ? mjEventCard(it, checkedIds) : mjUpcomingCard(it);
             });
@@ -165,9 +165,88 @@ export function mjRenderDetail(boxId, dateStr) {
             });
         }
 
+export function renderEventsYearGrid() {
+            const grid = document.getElementById('events-calendar-grid');
+            const titleEl = document.getElementById('events-cal-month-title');
+            if (!grid) return;
+
+            const y = S.calCurrentDate.getFullYear();
+            if (titleEl) titleEl.innerText = `${y} 年`;
+
+            const map = mjBuildDayMap();
+            const checkedIds = getCurrentlyCheckedEventIds();
+            const now = new Date();
+            const curY = now.getFullYear();
+            const curM = now.getMonth();
+
+            // Count events & attended per month for year y
+            const counts = Array.from({ length: 12 }, () => ({ total: 0, attended: 0 }));
+            Object.entries(map).forEach(([dStr, items]) => {
+                if (dStr.substring(0, 4) !== String(y)) return;
+                const mIdx = parseInt(dStr.substring(4, 6), 10) - 1;
+                if (mIdx < 0 || mIdx > 11) return;
+                items.forEach(it => {
+                    counts[mIdx].total++;
+                    if (it.kind === 'event' && isEventAttended(it.ev, checkedIds)) {
+                        counts[mIdx].attended++;
+                    }
+                });
+            });
+
+            grid.innerHTML = '';
+            for (let m = 0; m < 12; m++) {
+                const c = counts[m];
+                const tile = document.createElement('button');
+                tile.type = 'button';
+                let cls = 'cal-year-month-tile';
+                if (c.total > 0) cls += ' has-events';
+                if (c.attended > 0) cls += ' has-attended';
+                if (y === curY && m === curM) cls += ' is-current';
+                tile.className = cls;
+                tile.innerHTML = `
+                    <span class="cym-label">${m + 1} 月</span>
+                    <span class="cym-count">${c.total > 0 ? `${c.total} 場` : '—'}</span>
+                    ${c.attended > 0 ? `<span class="cym-att">✓ ${c.attended}</span>` : ''}
+                `;
+                tile.onclick = () => jumpEventsCalMonth(y, m);
+                grid.appendChild(tile);
+            }
+        }
+
+export function setEventsCalMode(mode) {
+            S.eventsCalMode = mode === 'year' ? 'year' : 'month';
+            mjRenderAll();
+        }
+
+export function jumpEventsCalMonth(year, monthIdx) {
+            S.calCurrentDate = new Date(year, monthIdx, 1);
+            S.eventsCalCurrentDate = new Date(year, monthIdx, 1);
+            S.eventsCalMode = 'month';
+            mjRenderAll();
+        }
+
 export function mjRenderAll() {
             mjRenderGrid('calendar-grid', 'cal-month-title');
-            mjRenderGrid('events-calendar-grid', 'events-cal-month-title');
+            const evGrid = document.getElementById('events-calendar-grid');
+            const evWeekdays = document.getElementById('events-cal-weekdays');
+            const evPrev = document.getElementById('events-cal-prev-btn');
+            const evNext = document.getElementById('events-cal-next-btn');
+            const btnM = document.getElementById('btn-cal-mode-month');
+            const btnY = document.getElementById('btn-cal-mode-year');
+            const isYear = S.eventsCalMode === 'year';
+
+            if (btnM) btnM.classList.toggle('active', !isYear);
+            if (btnY) btnY.classList.toggle('active', isYear);
+            if (evWeekdays) evWeekdays.style.display = isYear ? 'none' : '';
+            if (evGrid) evGrid.classList.toggle('is-year-mode', isYear);
+            if (evPrev) evPrev.innerText = isYear ? '‹ 上一年' : '‹ 上個月';
+            if (evNext) evNext.innerText = isYear ? '下一年 ›' : '下個月 ›';
+
+            if (isYear) {
+                renderEventsYearGrid();
+            } else {
+                mjRenderGrid('events-calendar-grid', 'events-cal-month-title');
+            }
             mjRenderDetail('cal-selected-detail', S.mjSelectedDate);
             mjRenderDetail('events-cal-selected-detail', S.mjSelectedDate);
         }
@@ -184,7 +263,12 @@ export function changeCalMonth(step) {
         }
 
 export function changeEventsCalMonth(step) {
-            S.calCurrentDate = new Date(S.calCurrentDate.getFullYear(), S.calCurrentDate.getMonth() + step, 1);
+            if (S.eventsCalMode === 'year') {
+                S.calCurrentDate = new Date(S.calCurrentDate.getFullYear() + step, S.calCurrentDate.getMonth(), 1);
+            } else {
+                S.calCurrentDate = new Date(S.calCurrentDate.getFullYear(), S.calCurrentDate.getMonth() + step, 1);
+            }
+            S.eventsCalCurrentDate = new Date(S.calCurrentDate.getTime());
             mjRenderAll();
         }
 

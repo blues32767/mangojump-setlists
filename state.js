@@ -22,6 +22,7 @@ export const S = {
   calSelectedDateStr: null,
   eventsCalCurrentDate: new Date(),
   eventsCalSelectedDateStr: null,
+  eventsCalMode: 'month',
   eventsViewMode: 'all',
   isContinuousPlay: false,
   shuffleBag: [],
