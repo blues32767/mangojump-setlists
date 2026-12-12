@@ -84,7 +84,7 @@ export function formatNoteWithLinks(noteStr) {
             const renderVideoPill = (v, stripPrefix) => {
                 let text = v.label;
                 if (stripPrefix) {
-                    const inner = text.match(/^影片[（(](.+)[）)]$/);
+                    const inner = text.match(/^(?:影片|單曲|片段)[（(](.+)[）)]$/);
                     if (inner && inner[1]) text = inner[1].trim();
                 }
                 return `<a href="${encodeURI(v.url)}" target="_blank" rel="noopener noreferrer" class="note-link note-video-pill" onclick="event.stopPropagation()">${escapeHtml(text)}</a>`;
