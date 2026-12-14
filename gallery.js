@@ -214,7 +214,8 @@ function buildWallCardHtml(alb, matchedEvent, attended) {
 }
 
 /**
- * 選項 B：個人足跡（#view-journey）內的「我的追芒大合照」回憶牆
+ * 選項 B：個人足跡（#view-journey）內的精簡「我的追芒大合照」入口按鈕列
+ * 點擊後切換至「大合照」分頁並預設開啟「只看我去芒過」篩選狀態
  */
 export function renderJourneyPhotoWall() {
   const root = document.getElementById('journey-photo-wall-root');
@@ -222,50 +223,53 @@ export function renderJourneyPhotoWall() {
   const pw = S.photoWall;
 
   if (!pw.loaded && !pw.error) {
-    root.innerHTML = `<div class="pw-empty"><div class="spinner" style="margin:0 auto 0.6rem auto;"></div>正在同步雲端大合照牆...</div>`;
+    root.innerHTML = `
+      <div class="jpw-banner">
+        <div class="jpw-left">
+          <div class="jpw-text">
+            <div class="jpw-title">我的追芒大合照</div>
+            <div class="jpw-sub">正在同步雲端大合照紀錄...</div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-sm jpw-cta" onclick="openMyAttendedGallery()">查看我的大合照 →</button>
+      </div>`;
     loadPhotoWallIndex();
     return;
   }
 
-  if (pw.error && !pw.albums.length) {
-    root.innerHTML = `
-      <div class="pw-empty">
-        <div>尚無法讀取大合照清單（請確認接收器已更新並部署最新版本）。</div>
-        <button type="button" class="btn btn-outline btn-sm" style="margin-top:0.65rem;" onclick="refreshPhotoWall()">重新載入</button>
-      </div>`;
-    return;
-  }
-
   const user = S.currentUser;
-  const mode = pw.journeyMode || 'attended';
-  const enriched = pw.albums.map(alb => {
-    const matched = findEventForAlbum(alb);
-    const attended = Boolean(user && matched && isEventAttended(matched, user.attendedIds));
-    return { alb, matched, attended };
-  });
+  const attendedList = pw.albums
+    .map(alb => {
+      const matched = findEventForAlbum(alb);
+      const attended = Boolean(user && matched && isEventAttended(matched, user.attendedIds));
+      return { alb, attended };
+    })
+    .filter(x => x.attended);
 
-  const attendedCount = enriched.filter(x => x.attended).length;
-  const list = mode === 'attended' ? enriched.filter(x => x.attended) : enriched;
+  const attendedCount = attendedList.length;
+  const attendedPhotos = attendedList.reduce((sum, x) => sum + (x.alb.count || 0), 0);
+  const previewStack = attendedList.slice(0, 3).map(x => {
+    const cover = x.alb.files && x.alb.files[0];
+    return cover
+      ? `<img class="jpw-mini-img" src="${driveThumbUrl(cover.id, 160)}" alt="" loading="lazy" decoding="async">`
+      : '';
+  }).join('');
 
-  const toggleHtml = `
-    <div class="pw-toolbar">
-      <div class="pw-seg">
-        <button type="button" class="pw-seg-btn${mode === 'attended' ? ' active' : ''}" onclick="setJourneyPhotoMode('attended')">我去芒過（${attendedCount}）</button>
-        <button type="button" class="pw-seg-btn${mode === 'all' ? ' active' : ''}" onclick="setJourneyPhotoMode('all')">全部大合照（${enriched.length}）</button>
+  const subText = attendedCount
+    ? `已收錄 <strong>${attendedCount}</strong> 場・共 <strong>${attendedPhotos}</strong> 張你參與過的現場大合照`
+    : `尚無對應的大合照（全站共 ${pw.albums.length} 場大合照可瀏覽）`;
+
+  root.innerHTML = `
+    <div class="jpw-banner">
+      <div class="jpw-left">
+        ${previewStack ? `<div class="jpw-mini-stack" onclick="openMyAttendedGallery()" title="查看我去芒過的大合照">${previewStack}</div>` : ''}
+        <div class="jpw-text">
+          <div class="jpw-title">我的追芒大合照</div>
+          <div class="jpw-sub">${subText}</div>
+        </div>
       </div>
+      <button type="button" class="btn btn-sm jpw-cta" onclick="openMyAttendedGallery()">${attendedCount ? `查看我的大合照（${attendedCount} 場）→` : '前往大合照牆 →'}</button>
     </div>`;
-
-  if (!list.length) {
-    root.innerHTML = toggleHtml + `
-      <div class="pw-empty">
-        ${mode === 'attended'
-          ? '你勾選的參與場次目前尚未對應到大合照，可以先切換「全部大合照」逛逛，或在「詳細場次」勾選你去過的活動！'
-          : '目前雲端尚無大合照資料。'}
-      </div>`;
-    return;
-  }
-
-  root.innerHTML = toggleHtml + `<div class="pw-grid">${list.map(x => buildWallCardHtml(x.alb, x.matched, x.attended)).join('')}</div>`;
 }
 
 export function setJourneyPhotoMode(mode) {

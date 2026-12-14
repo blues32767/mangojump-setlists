@@ -48,7 +48,7 @@
         rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     <script src="https://www.youtube.com/iframe_api"></script>
-<link rel="stylesheet" href="style.css?v=20261214a">
+<link rel="stylesheet" href="style.css?v=20261214b">
 <link rel="stylesheet" href="wrapped.css?v=20261203">
 <link rel="stylesheet" href="skins/editorial.css?v=20261212a">
 <link rel="stylesheet" href="skins/live-ticketing.css?v=20261212a">
@@ -755,12 +755,7 @@
                         我的參與場次紀錄</h3>
                     <div id="dash-attended-events-list"></div>
                 </div>
-                <div class="card" id="journey-photo-wall-card" style="margin-bottom:1.25rem;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;">
-                        <h3 style="margin-bottom:0;font-size:0.95rem;text-transform:uppercase;color:var(--text-secondary);">
-                            我的追芒大合照</h3>
-                        <button type="button" class="btn btn-outline btn-sm" style="font-size:0.74rem;padding:0.25rem 0.6rem;" onclick="refreshPhotoWall()">重新同步</button>
-                    </div>
+                <div class="card jpw-card" id="journey-photo-wall-card" style="margin-bottom:1.25rem;padding:1rem 1.25rem;">
                     <div id="journey-photo-wall-root"></div>
                 </div>
                 <div class="card" style="margin-bottom:1.25rem;">
@@ -835,7 +830,7 @@
 <!-- #endregion photo-lightbox -->
 
 <div id="wrapped-modal-root"></div>
-<script type="module" src="app.js?v=20261214a"></script>
+<script type="module" src="app.js?v=20261214b"></script>
 </body>
 
 </html>

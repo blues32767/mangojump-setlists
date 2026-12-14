@@ -77,6 +77,13 @@ function jumpToChronicleYear(year) {
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
+function openMyAttendedGallery() {
+            S.photoWall.publicYear = 'ALL';
+            S.photoWall.publicOnlyAttended = Boolean(S.currentUser);
+            switchTab('view-gallery');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
 function toggleMobileMenu() { document.getElementById('mobile-menu-dropdown').classList.toggle('show'); }
 
 function handleMobileMenuClick(targetId) { switchTab(targetId); document.getElementById('mobile-menu-dropdown').classList.remove('show'); }
@@ -779,6 +786,7 @@ Object.assign(window, {
   closeFanReportsModal,
   toggleBandHistory,
   jumpToChronicleYear,
+  openMyAttendedGallery,
   openPhotoLightbox,
   closePhotoLightbox,
   stepPhotoLightbox,
