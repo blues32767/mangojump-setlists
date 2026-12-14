@@ -369,6 +369,66 @@ let touchStartY = 0;
 let lastTapTime = 0;
 let lightboxListenersBound = false;
 
+// 雙指縮放與單指拖曳狀態
+let lbScale = 1;
+let lbTx = 0;
+let lbTy = 0;
+let gestureMode = 'none'; // 'none' | 'swipe' | 'pan' | 'pinch'
+let pinchStartDist = 0;
+let pinchStartScale = 1;
+let pinchStartTx = 0;
+let pinchStartTy = 0;
+let pinchMidX = 0;
+let pinchMidY = 0;
+let panStartX = 0;
+let panStartY = 0;
+let panOriginTx = 0;
+let panOriginTy = 0;
+let isMouseDragging = false;
+
+function touchDist(t1, t2) {
+  return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+}
+
+function clampLbTransform(scale, tx, ty) {
+  const s = Math.max(1, Math.min(4.5, scale));
+  if (s <= 1.01) return { scale: 1, tx: 0, ty: 0 };
+  const img = document.getElementById('plb-img');
+  const stage = document.getElementById('plb-stage');
+  const baseW = (img && img.offsetWidth) || (stage && stage.clientWidth) || 320;
+  const baseH = (img && img.offsetHeight) || (stage && stage.clientHeight) || 320;
+  const maxX = Math.max(40, (baseW * (s - 1)) / 2 + 24);
+  const maxY = Math.max(40, (baseH * (s - 1)) / 2 + 24);
+  return {
+    scale: s,
+    tx: Math.max(-maxX, Math.min(maxX, tx)),
+    ty: Math.max(-maxY, Math.min(maxY, ty))
+  };
+}
+
+function applyLightboxTransform(animated = false) {
+  const img = document.getElementById('plb-img');
+  const clamped = clampLbTransform(lbScale, lbTx, lbTy);
+  lbScale = clamped.scale;
+  lbTx = clamped.tx;
+  lbTy = clamped.ty;
+  S.photoWall.lightbox.zoomed = lbScale > 1.02;
+  if (!img) return;
+  img.style.transition = animated ? 'transform 0.2s ease, opacity 0.18s ease' : 'opacity 0.18s ease';
+  img.style.transform = lbScale > 1.01
+    ? `translate3d(${lbTx}px, ${lbTy}px, 0) scale(${lbScale})`
+    : 'translate3d(0, 0, 0) scale(1)';
+  img.classList.toggle('zoomed', S.photoWall.lightbox.zoomed);
+}
+
+function resetLightboxTransform(animated = false) {
+  lbScale = 1;
+  lbTx = 0;
+  lbTy = 0;
+  gestureMode = 'none';
+  applyLightboxTransform(animated);
+}
+
 function bindLightboxEventsOnce() {
   if (lightboxListenersBound) return;
   lightboxListenersBound = true;
@@ -382,19 +442,108 @@ function bindLightboxEventsOnce() {
   }
   if (stage) {
     stage.addEventListener('touchstart', e => {
-      if (e.touches.length !== 1) return;
-      touchStartX = e.touches[0].clientX;
-      touchStartY = e.touches[0].clientY;
-    }, { passive: true });
-    stage.addEventListener('touchend', e => {
-      if (S.photoWall.lightbox.zoomed) return;
-      if (!e.changedTouches || !e.changedTouches.length) return;
-      const dx = e.changedTouches[0].clientX - touchStartX;
-      const dy = e.changedTouches[0].clientY - touchStartY;
-      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-        stepPhotoLightbox(dx < 0 ? 1 : -1);
+      if (!S.photoWall.lightbox.open) return;
+      if (e.touches.length === 2) {
+        gestureMode = 'pinch';
+        pinchStartDist = touchDist(e.touches[0], e.touches[1]) || 1;
+        pinchStartScale = lbScale;
+        pinchStartTx = lbTx;
+        pinchStartTy = lbTy;
+        const rect = stage.getBoundingClientRect();
+        pinchMidX = ((e.touches[0].clientX + e.touches[1].clientX) / 2) - (rect.left + rect.width / 2);
+        pinchMidY = ((e.touches[0].clientY + e.touches[1].clientY) / 2) - (rect.top + rect.height / 2);
+      } else if (e.touches.length === 1) {
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        if (lbScale > 1.02) {
+          gestureMode = 'pan';
+          panStartX = touchStartX;
+          panStartY = touchStartY;
+          panOriginTx = lbTx;
+          panOriginTy = lbTy;
+        } else {
+          gestureMode = 'swipe';
+        }
       }
     }, { passive: true });
+
+    stage.addEventListener('touchmove', e => {
+      if (!S.photoWall.lightbox.open) return;
+      if (e.touches.length === 2 && gestureMode === 'pinch') {
+        e.preventDefault();
+        const dist = touchDist(e.touches[0], e.touches[1]);
+        const ratio = dist / pinchStartDist;
+        const nextScale = Math.max(1, Math.min(4.5, pinchStartScale * ratio));
+        const scaleChange = nextScale / pinchStartScale;
+        const rect = stage.getBoundingClientRect();
+        const curMidX = ((e.touches[0].clientX + e.touches[1].clientX) / 2) - (rect.left + rect.width / 2);
+        const curMidY = ((e.touches[0].clientY + e.touches[1].clientY) / 2) - (rect.top + rect.height / 2);
+        lbScale = nextScale;
+        lbTx = curMidX - (pinchMidX - pinchStartTx) * scaleChange;
+        lbTy = curMidY - (pinchMidY - pinchStartTy) * scaleChange;
+        applyLightboxTransform(false);
+      } else if (e.touches.length === 1 && gestureMode === 'pan' && lbScale > 1.02) {
+        e.preventDefault();
+        lbTx = panOriginTx + (e.touches[0].clientX - panStartX);
+        lbTy = panOriginTy + (e.touches[0].clientY - panStartY);
+        applyLightboxTransform(false);
+      }
+    }, { passive: false });
+
+    stage.addEventListener('touchend', e => {
+      if (!S.photoWall.lightbox.open) return;
+      if (gestureMode === 'pinch') {
+        if (e.touches.length === 1 && lbScale > 1.02) {
+          gestureMode = 'pan';
+          panStartX = e.touches[0].clientX;
+          panStartY = e.touches[0].clientY;
+          panOriginTx = lbTx;
+          panOriginTy = lbTy;
+        } else {
+          gestureMode = 'none';
+          if (lbScale < 1.08) resetLightboxTransform(true);
+          else applyLightboxTransform(true);
+        }
+        return;
+      }
+      if (gestureMode === 'swipe' && lbScale <= 1.02 && e.changedTouches && e.changedTouches.length) {
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          stepPhotoLightbox(dx < 0 ? 1 : -1);
+        }
+      }
+      if (e.touches.length === 0) gestureMode = 'none';
+    }, { passive: true });
+
+    // 電腦版滾輪縮放 & 拖曳平移
+    stage.addEventListener('wheel', e => {
+      if (!S.photoWall.lightbox.open) return;
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.18 : 0.85;
+      lbScale = Math.max(1, Math.min(4.5, lbScale * factor));
+      if (lbScale <= 1.05) resetLightboxTransform(true);
+      else applyLightboxTransform(false);
+    }, { passive: false });
+
+    stage.addEventListener('mousedown', e => {
+      if (!S.photoWall.lightbox.open || lbScale <= 1.02 || e.button !== 0) return;
+      isMouseDragging = true;
+      panStartX = e.clientX;
+      panStartY = e.clientY;
+      panOriginTx = lbTx;
+      panOriginTy = lbTy;
+      e.preventDefault();
+    });
+    window.addEventListener('mousemove', e => {
+      if (!isMouseDragging) return;
+      lbTx = panOriginTx + (e.clientX - panStartX);
+      lbTy = panOriginTy + (e.clientY - panStartY);
+      applyLightboxTransform(false);
+    });
+    window.addEventListener('mouseup', () => {
+      isMouseDragging = false;
+    });
   }
   document.addEventListener('keydown', e => {
     if (!S.photoWall.lightbox.open) return;
@@ -419,7 +568,7 @@ function renderLightboxFrame() {
   if (!lb.files.length) return;
   const idx = ((lb.index % lb.files.length) + lb.files.length) % lb.files.length;
   lb.index = idx;
-  lb.zoomed = false;
+  resetLightboxTransform(false);
   const cur = lb.files[idx];
 
   if (titleEl) titleEl.textContent = lb.title || '現場大合照';
@@ -433,7 +582,6 @@ function renderLightboxFrame() {
   if (nextBtn) nextBtn.style.display = lb.files.length > 1 ? '' : 'none';
 
   if (img) {
-    img.classList.remove('zoomed');
     img.style.opacity = '0.35';
     if (loadingEl) loadingEl.style.display = 'flex';
     img.onload = () => {
@@ -475,7 +623,7 @@ export async function openPhotoLightbox(folderId, title = '現場大合照', sta
   lb.open = true;
   lb.title = title;
   lb.index = parseInt(startIdx, 10) || 0;
-  lb.zoomed = false;
+  resetLightboxTransform(false);
   modal.classList.add('open');
   document.body.style.overflow = 'hidden';
 
@@ -524,7 +672,7 @@ export async function openPhotoLightbox(folderId, title = '現場大合照', sta
 export function closePhotoLightbox() {
   const modal = document.getElementById('photo-lightbox');
   S.photoWall.lightbox.open = false;
-  S.photoWall.lightbox.zoomed = false;
+  resetLightboxTransform(false);
   if (modal) modal.classList.remove('open');
   document.body.style.overflow = '';
 }
@@ -544,13 +692,15 @@ export function jumpPhotoLightbox(idx) {
 }
 
 export function togglePhotoLightboxZoom() {
-  const img = document.getElementById('plb-img');
-  if (!img) return;
-  const now = Date.now();
-  // 支援單擊按鈕或雙擊圖片放大
-  S.photoWall.lightbox.zoomed = !S.photoWall.lightbox.zoomed;
-  img.classList.toggle('zoomed', S.photoWall.lightbox.zoomed);
-  lastTapTime = now;
+  if (lbScale > 1.05) {
+    resetLightboxTransform(true);
+  } else {
+    lbScale = 2.4;
+    lbTx = 0;
+    lbTy = 0;
+    applyLightboxTransform(true);
+  }
+  lastTapTime = Date.now();
 }
 
 export function handleLightboxImgClick() {

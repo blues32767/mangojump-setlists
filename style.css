@@ -3239,7 +3239,8 @@ html.pixel-playing .pixel-launch { display: none !important; }
     display: flex;
     align-items: center;
     justify-content: center;
-    overflow: auto;
+    overflow: hidden;
+    touch-action: none;
     padding: 0.75rem 2.75rem;
 }
 .plb-img {
@@ -3247,15 +3248,17 @@ html.pixel-playing .pixel-launch { display: none !important; }
     max-height: 100%;
     object-fit: contain;
     border-radius: 6px;
-    transition: opacity 0.18s ease, transform 0.2s ease;
+    will-change: transform;
+    transform-origin: center center;
     cursor: zoom-in;
     user-select: none;
+    -webkit-user-drag: none;
 }
 .plb-img.zoomed {
-    max-width: none;
-    max-height: none;
-    width: 185%;
-    cursor: zoom-out;
+    cursor: grab;
+}
+.plb-img.zoomed:active {
+    cursor: grabbing;
 }
 .plb-nav {
     position: fixed;
