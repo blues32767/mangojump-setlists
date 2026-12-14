@@ -27,11 +27,15 @@ window.addEventListener('mj:fan-reports-updated', () => {
             if (S.isEventsLoaded) renderEventsList();
         });
 
+function syncPublicPhotoWallIfActive() {
+            const galleryView = document.getElementById('view-gallery');
+            if (galleryView && galleryView.classList.contains('active')) renderPublicPhotoWall();
+        }
+
 window.addEventListener('mj:photo-wall-loaded', () => {
             if (S.isEventsLoaded) renderEventsList();
             if (S.currentUser) renderJourneyPhotoWall();
-            const galleryView = document.getElementById('view-gallery');
-            if (galleryView && galleryView.classList.contains('active')) renderPublicPhotoWall();
+            syncPublicPhotoWallIfActive();
         });
 
 applyGalleryTabVisibility();
@@ -256,6 +260,7 @@ function loadBackgroundEvents() {
                 renderEventsList();
                 renderEventsCalendar();
                 renderAnalysis(4);
+                syncPublicPhotoWallIfActive();
                 tryAutoLogin();
                 loadFanReports();
             };
@@ -298,9 +303,10 @@ function fallbackFullLoad() {
 
                         renderUpcomingEvents();
                         setupAnalysisSearch();
-                            renderEventsList();
+                        renderEventsList();
                         renderEventsCalendar();
                         renderAnalysis(4);
+                        syncPublicPhotoWallIfActive();
                         loadLoginHistory();
                         tryAutoLogin();
                         routeInitialTab();
@@ -612,17 +618,18 @@ function onLoginSuccessBase(silent) {
             document.getElementById('user-nickname-input').value = S.currentUser.nickname || '';
             renderEventsList();
             renderEventsCalendar();
-            updateDashboard();refreshSecretViews_();if (!silent) showToast(`歡迎回來！`);
+            updateDashboard();refreshSecretViews_();syncPublicPhotoWallIfActive();if (!silent) showToast(`歡迎回來！`);
         }
 
 document.getElementById('btn-logout').addEventListener('click', () => {
             localStorage.removeItem(LS_AUTO); S.currentUser = null;
+            S.photoWall.publicOnlyAttended = false;
             document.getElementById('events-login-status').innerText = '未登入';
             updateNavProfileDisplay();
             document.getElementById('journey-dashboard').style.display = 'none';
             document.getElementById('journey-auth').style.display = 'block';
             renderEventsList();
-            renderEventsCalendar();refreshSecretViews_();});
+            renderEventsCalendar();refreshSecretViews_();syncPublicPhotoWallIfActive();});
 
 document.getElementById('btn-edit-events').addEventListener('click', () => switchTab('view-events'));
 
