@@ -7,6 +7,7 @@ import { mjRenderAll, mjStatusChip, renderEventsCalendar } from './calendar.js';
 import { drawModalChart, renderAnalysis, renderDropdown } from './analysis.js';
 import { setPixelTheme } from './pixel-flight.js';
 import { renderWrappedEntryPoints } from './wrapped.js';
+import { buildEventPhotoStripHtml, renderJourneyPhotoWall } from './gallery.js';
 // #region nav-theme
 export function initTheme() {
             const saved = localStorage.getItem(LS_THEME);
@@ -261,6 +262,7 @@ export function renderEventsList() {
 export function updateNavProfileDisplay() {
             document.getElementById('nav-btn-label').innerText = S.currentUser && S.currentUser.nickname ? S.currentUser.nickname : (S.currentUser ? S.currentUser.userId : '我去哪芒');
             renderWrappedEntryPoints();
+            renderJourneyPhotoWall();
         }
 
 // #endregion login
@@ -345,6 +347,7 @@ export function updateDashboard() {
                   <div style="font-size:0.8rem;color:var(--text-main);font-weight:800;background:var(--bg-subtle);padding:3px 10px;border:1.5px solid var(--text-main);">${ev.setlist.length} 首金曲</div>
                 </div>`).join('');
             renderWrappedEntryPoints();
+            renderJourneyPhotoWall();
         }
 
 // #endregion journey-dashboard
@@ -421,6 +424,7 @@ export function renderEventsCards(eventsArray, container) {
                     </div>`;
 
                 const formattedNote = formatNoteWithLinks(ev.note);
+                const photoStripHtml = buildEventPhotoStripHtml(ev);
                 const specialBadge = isSpecial ? '<span class="st-chip special">專場</span>' : '';
                 const fanBadgeHtml = fanRepCount
                     ? `<button type="button" class="ev-fan-report-badge" onclick="event.stopPropagation(); openFanReportsModal('${evIdEsc}')">已有 ${fanRepCount} 筆回報</button>`
@@ -435,6 +439,7 @@ export function renderEventsCards(eventsArray, container) {
                         ${ev.timeStr ? `<div class="mj-meta">時間: ${escapeHtml(ev.timeStr)}</div>` : ''}
                         ${ev.location ? `<div class="mj-meta">地點: ${escapeHtml(ev.location)} ${ev.mapLink ? `<a href="${encodeURI(ev.mapLink)}" target="_blank" rel="noopener noreferrer" class="upc-map-link" onclick="event.stopPropagation()">導航地圖</a>` : ''}</div>` : ''}
                         ${formattedNote ? `<div class="ev-note">備註：${formattedNote}</div>` : ''}
+                        ${photoStripHtml}
                       </div>
                       <div class="ev-right-meta">
                         <div class="mj-meta" style="text-align:right;white-space:nowrap;">${setlist.length ? `共 ${setlist.length} 首` : '待解鎖'}</div>

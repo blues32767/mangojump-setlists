@@ -12,6 +12,7 @@ import { initLayout, setLayout, toggleLayoutPicker } from './layouts.js';
 import { renderTaiwanMap } from './taiwan-map.js';
 import { closeWrapped, openWrapped } from './wrapped.js';
 import { appendEncoreMarker, appendSongToReport, clearReportSetlistText, closeFanReportsModal, closeReportModal, loadFanReports, openFanReportsModal, openReportModal, renderReportSongChips, submitFanReportForm, switchReportMode, updateReportSetlistPreview } from './report.js';
+import { applyGalleryTabVisibility, closePhotoLightbox, handleLightboxImgClick, jumpPhotoLightbox, loadPhotoWallIndex, openPhotoLightbox, refreshPhotoWall, renderJourneyPhotoWall, renderPublicPhotoWall, setJourneyPhotoMode, setPublicPhotoYear, stepPhotoLightbox, togglePhotoLightboxZoom, togglePublicOnlyAttended } from './gallery.js';
 
 // #region bootstrap
 window.onYouTubeIframeAPIReady = function () {
@@ -25,6 +26,16 @@ window.addEventListener('mj:events-month-filter', () => {
 window.addEventListener('mj:fan-reports-updated', () => {
             if (S.isEventsLoaded) renderEventsList();
         });
+
+window.addEventListener('mj:photo-wall-loaded', () => {
+            if (S.isEventsLoaded) renderEventsList();
+            if (S.currentUser) renderJourneyPhotoWall();
+            const galleryView = document.getElementById('view-gallery');
+            if (galleryView && galleryView.classList.contains('active')) renderPublicPhotoWall();
+        });
+
+applyGalleryTabVisibility();
+setTimeout(() => loadPhotoWallIndex(), 600);
 
 ['report-modal', 'fan-reports-modal'].forEach(mid => {
             const el = document.getElementById(mid);
@@ -93,6 +104,7 @@ function switchTab(id) {
 
             if (id === 'view-events') renderEventsCalendar();
             if (id === 'view-map') renderTaiwanMap({ mode: 'footprints', selectedCity: '' });
+            if (id === 'view-gallery') renderPublicPhotoWall();
             if (id === 'view-journey' && S.currentUser) updateDashboard();
             if (id === 'view-random') {
                 if (!S.currentRandomSong) {
@@ -767,5 +779,15 @@ Object.assign(window, {
   closeFanReportsModal,
   toggleBandHistory,
   jumpToChronicleYear,
+  openPhotoLightbox,
+  closePhotoLightbox,
+  stepPhotoLightbox,
+  jumpPhotoLightbox,
+  togglePhotoLightboxZoom,
+  handleLightboxImgClick,
+  setJourneyPhotoMode,
+  setPublicPhotoYear,
+  togglePublicOnlyAttended,
+  refreshPhotoWall,
 });
 // #endregion global-exposure

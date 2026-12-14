@@ -48,7 +48,7 @@
         rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     <script src="https://www.youtube.com/iframe_api"></script>
-<link rel="stylesheet" href="style.css?v=20261213e">
+<link rel="stylesheet" href="style.css?v=20261214a">
 <link rel="stylesheet" href="wrapped.css?v=20261203">
 <link rel="stylesheet" href="skins/editorial.css?v=20261212a">
 <link rel="stylesheet" href="skins/live-ticketing.css?v=20261212a">
@@ -226,6 +226,7 @@
             <div class="nav-item" data-target="view-events">詳細場次</div>
             <div class="nav-item" data-target="view-analysis">歌單分析</div>
             <div class="nav-item" data-target="view-map">現場版圖</div>
+            <div class="nav-item" data-target="view-gallery" data-feature="gallery-tab">大合照</div>
             <div class="nav-item" data-target="view-random">隨機聆聽</div>
         </div>
         <div class="mobile-menu-dropdown" id="mobile-menu-dropdown">
@@ -244,6 +245,7 @@
             <div class="mobile-menu-item" data-target="view-analysis" onclick="handleMobileMenuClick('view-analysis')">
                 歌單分析</div>
             <div class="mobile-menu-item" data-target="view-map" onclick="handleMobileMenuClick('view-map')">現場版圖</div>
+            <div class="mobile-menu-item" data-target="view-gallery" data-feature="gallery-tab" onclick="handleMobileMenuClick('view-gallery')">大合照</div>
             <div class="mobile-menu-item" data-target="view-random" onclick="handleMobileMenuClick('view-random')">隨機聆聽
                 🎲</div>
         </div>
@@ -568,6 +570,20 @@
             <div id="map-root"></div>
         </div>
 <!-- #endregion view-map -->
+<!-- #region view-gallery -->
+        <div id="view-gallery" class="view" data-feature="gallery-tab">
+            <div class="card" style="margin-bottom:1.25rem;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+                    <div>
+                        <h2 style="margin-bottom:0.2rem;">現場大合照牆</h2>
+                        <p style="color:var(--text-secondary);font-size:0.88rem;font-weight:600;margin:0;">點擊任一場次即可全螢幕瀏覽、雙擊放大找自己，或直接下載原圖</p>
+                    </div>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="refreshPhotoWall()">重新整理相簿</button>
+                </div>
+            </div>
+            <div id="public-photo-wall-root"></div>
+        </div>
+<!-- #endregion view-gallery -->
         <!-- 5. 隨機聆聽 -->
 <!-- #region view-random -->
         <div id="view-random" class="view">
@@ -739,6 +755,14 @@
                         我的參與場次紀錄</h3>
                     <div id="dash-attended-events-list"></div>
                 </div>
+                <div class="card" id="journey-photo-wall-card" style="margin-bottom:1.25rem;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;">
+                        <h3 style="margin-bottom:0;font-size:0.95rem;text-transform:uppercase;color:var(--text-secondary);">
+                            我的追芒大合照</h3>
+                        <button type="button" class="btn btn-outline btn-sm" style="font-size:0.74rem;padding:0.25rem 0.6rem;" onclick="refreshPhotoWall()">重新同步</button>
+                    </div>
+                    <div id="journey-photo-wall-root"></div>
+                </div>
                 <div class="card" style="margin-bottom:1.25rem;">
                     <h3
                         style="margin-bottom:1rem;font-size:0.95rem;text-transform:uppercase;color:var(--text-secondary);">
@@ -779,13 +803,39 @@
             <span class="footer-sep">·</span>
             <a href="https://portaly.cc/mangojumptheband" target="_blank" rel="noopener noreferrer">官方行程總覽（Portaly）↗</a>
         </div>
-        <div style="margin-bottom: 0.3rem;">改版時間：20261213</div>
+        <div style="margin-bottom: 0.3rem;">改版時間：20261214</div>
         <div>Developer: <a href="https://www.threads.com/@blues_.g" target="_blank"
                 style="color: var(--accent); text-decoration: none;">blues</a></div>
     </footer>
 
+<!-- #region photo-lightbox -->
+<div id="photo-lightbox" class="plb-backdrop" role="dialog" aria-modal="true" aria-label="現場大合照檢視器">
+    <div class="plb-topbar">
+        <div class="plb-head-text">
+            <div id="plb-title" class="plb-title">現場大合照</div>
+            <div id="plb-counter" class="plb-counter">1 / 1</div>
+        </div>
+        <div class="plb-head-actions">
+            <button type="button" class="plb-icon-btn" onclick="togglePhotoLightboxZoom()" title="放大 / 還原">🔍</button>
+            <a id="plb-download" class="plb-action-btn" href="#" target="_blank" rel="noopener noreferrer">下載原圖</a>
+            <a id="plb-drive" class="plb-action-btn secondary" href="#" target="_blank" rel="noopener noreferrer">雲端資料夾 ↗</a>
+            <button type="button" class="plb-close-btn" onclick="closePhotoLightbox()" aria-label="關閉">✕</button>
+        </div>
+    </div>
+    <div id="plb-stage" class="plb-stage">
+        <button type="button" id="plb-prev" class="plb-nav prev" onclick="stepPhotoLightbox(-1)" aria-label="上一張">‹</button>
+        <div id="plb-loading" class="plb-loading" style="display:none;"><div class="spinner"></div></div>
+        <div id="plb-error" class="plb-error" style="display:none;"></div>
+        <img id="plb-img" class="plb-img" alt="現場大合照" onclick="handleLightboxImgClick()">
+        <button type="button" id="plb-next" class="plb-nav next" onclick="stepPhotoLightbox(1)" aria-label="下一張">›</button>
+    </div>
+    <div class="plb-hint">手機可左右滑動切換、雙擊圖片放大找自己；電腦支援 ← / → 與 Esc</div>
+    <div id="plb-thumbs" class="plb-thumbs"></div>
+</div>
+<!-- #endregion photo-lightbox -->
+
 <div id="wrapped-modal-root"></div>
-<script type="module" src="app.js?v=20261213f"></script>
+<script type="module" src="app.js?v=20261214a"></script>
 </body>
 
 </html>

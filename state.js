@@ -44,5 +44,18 @@ export const S = {
   fanReportsLoaded: false,
   reportTargetEvent: null,
   reportMode: 'setlist',
+  photoWall: {
+    loaded: false,
+    loading: false,
+    error: '',
+    albums: [],
+    byFolderId: {},
+    byDate: {},
+    folderCache: {},
+    publicYear: 'ALL',
+    publicOnlyAttended: false,
+    journeyMode: 'attended',
+    lightbox: { open: false, files: [], index: 0, title: '', folderUrl: '', zoomed: false }
+  },
 };
 // #endregion state
