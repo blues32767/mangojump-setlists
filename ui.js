@@ -439,13 +439,13 @@ export function renderEventsCards(eventsArray, container) {
                         ${ev.timeStr ? `<div class="mj-meta">時間: ${escapeHtml(ev.timeStr)}</div>` : ''}
                         ${ev.location ? `<div class="mj-meta">地點: ${escapeHtml(ev.location)} ${ev.mapLink ? `<a href="${encodeURI(ev.mapLink)}" target="_blank" rel="noopener noreferrer" class="upc-map-link" onclick="event.stopPropagation()">導航地圖</a>` : ''}</div>` : ''}
                         ${formattedNote ? `<div class="ev-note">備註：${formattedNote}</div>` : ''}
-                        ${photoStripHtml}
                       </div>
                       <div class="ev-right-meta">
                         <div class="mj-meta" style="text-align:right;white-space:nowrap;">${setlist.length ? `共 ${setlist.length} 首` : '待解鎖'}</div>
                         ${fanBadgeHtml}
                       </div>
                     </div>
+                    ${photoStripHtml}
                     <div class="ev-body">${bodyHtml}</div>
                   </div>`;
 

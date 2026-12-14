@@ -2910,6 +2910,27 @@ html.pixel-playing .pixel-launch { display: none !important; }
 /* #endregion band-chronicle-ui */
 
 /* #region photo-gallery */
+/* 防止詳細場次卡片與 flex 子元素撐爆手機螢幕寬度 */
+html, body {
+    overflow-x: clip;
+    max-width: 100%;
+}
+.event-card,
+.event-card .ev-content,
+.event-card .ev-header,
+.event-card .ev-header > div:first-child {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+.event-card .ev-header > div:first-child {
+    flex: 1 1 auto;
+    overflow-wrap: anywhere;
+}
+.event-card .ev-right-meta {
+    flex-shrink: 0;
+}
+
 /* 方案一：詳細場次卡片內的大合照縮圖預覽列 */
 .ev-photo-strip {
     margin-top: 0.55rem;
@@ -2917,6 +2938,9 @@ html.pixel-playing .pixel-launch { display: none !important; }
     border-radius: 10px;
     background: var(--bg-subtle);
     border: 1px solid var(--border);
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
 }
 .ev-photo-strip.compact {
     padding: 0;
@@ -3162,6 +3186,12 @@ html.pixel-playing .pixel-launch { display: none !important; }
 .plb-backdrop {
     position: fixed;
     inset: 0;
+    width: 100vw;
+    max-width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    box-sizing: border-box;
+    overflow: hidden;
     z-index: 9999;
     display: none;
     flex-direction: column;
@@ -3176,13 +3206,17 @@ html.pixel-playing .pixel-launch { display: none !important; }
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.75rem 1rem;
+    gap: 0.5rem;
+    padding: 0.65rem 0.85rem;
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
     flex-shrink: 0;
+    width: 100%;
+    box-sizing: border-box;
 }
 .plb-head-text {
+    flex: 1 1 auto;
     min-width: 0;
+    overflow: hidden;
 }
 .plb-title {
     font-size: 0.92rem;
@@ -3338,11 +3372,27 @@ html.pixel-playing .pixel-launch { display: none !important; }
         gap: 0.65rem;
     }
     .plb-topbar {
-        flex-wrap: wrap;
-        padding: 0.6rem 0.75rem;
+        flex-wrap: nowrap;
+        padding: 0.55rem 0.65rem;
+        gap: 0.4rem;
+    }
+    .plb-title {
+        font-size: 0.84rem;
+    }
+    .plb-action-btn {
+        padding: 0.3rem 0.58rem;
+        font-size: 0.72rem;
+    }
+    .plb-icon-btn,
+    .plb-close-btn {
+        width: 32px;
+        height: 32px;
+        font-size: 0.9rem;
     }
     .plb-stage {
-        padding: 0.5rem 0.4rem;
+        padding: 0.45rem 0.35rem;
+        width: 100%;
+        box-sizing: border-box;
     }
     .plb-nav {
         width: 34px;
