@@ -9,6 +9,7 @@ export const BAND_CHRONICLE_YEARS = [
     headline: '3/22 圓夢登上大港開唱「南霸天」主舞台・6/30〈團長〉重錄版 MV',
     summary: '1/21〈敢有人愛我〉獲第 3 屆街聲年度十大單曲；3/22 圓夢站上大港開唱最大「南霸天」主舞台；4/6 成團九週年；6/30 推出〈團長〉重錄人聲版 Official MV；12/3 官方預告 2027 年新專輯。',
     items: [
+      { date: '12/31', cat: 'milestone', tag: '里程碑', title: 'Legacy Taipei【再見小肉舖】歲末沒有烤肉趴（蛤）跨年專場', note: '黑鮪魚大腹場／A5 和牛場雙場演出，告別成名前地下室創作基地「小肉舖」', src: '' },
       { date: '12/03', cat: 'milestone', tag: '里程碑', title: '官方預告 2027 年新專輯', note: '2026 年無新單曲／專輯（僅〈團長〉重錄版 MV），官方貼文預告明年新專輯', src: 'https://www.instagram.com/p/Dge3YI0IFGL/' },
       { date: '06/30', cat: 'mv', tag: 'MV', title: '〈團長 Meliodas〉Official MV（2026 重錄版）', note: '首專曲目重錄人聲新版本，呼應歌詞「六月三十日」上架', src: 'https://www.youtube.com/watch?v=_PAbZ6OZenY' },
       { date: '04/06', cat: 'milestone', tag: '里程碑', title: '成團九週年', note: '雙北大縱走快閃慶生', src: 'https://www.instagram.com/p/DW08jg5k9TB/' },
