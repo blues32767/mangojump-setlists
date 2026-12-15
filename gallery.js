@@ -97,21 +97,59 @@ export async function loadPhotoWallIndex(forceRefresh = false) {
   }
 }
 
+function cleanFolderKeywords(folderName) {
+  return String(folderName || '')
+    .replace(/^\d{8}(?:\([^)]*\))?\s*/, '')
+    .replace(/[｜|]\s*大合照.*$/, '')
+    .trim();
+}
+
+function scoreNameSimilarity(a, b) {
+  const s1 = String(a || '').toLowerCase().replace(/[\s「」『』《》〈〉（）()【】\[\]・·\-—–_,，.。!！?？:：]/g, '');
+  const s2 = String(b || '').toLowerCase().replace(/[\s「」『』《》〈〉（）()【】\[\]・·\-—–_,，.。!！?？:：]/g, '');
+  if (!s1 || !s2) return 0;
+  if (s1 === s2) return 1000;
+  if (s1.includes(s2) || s2.includes(s1)) return 500 + Math.min(s1.length, s2.length);
+  // 2-gram (bigram) 重疊分數，精準區分同日雙場（如「苗栗仁德醫專」vs「苗栗仁德醫護管理專科學校」）
+  let score = 0;
+  const grams = new Set();
+  for (let i = 0; i < s1.length - 1; i++) grams.add(s1.slice(i, i + 2));
+  grams.forEach(g => { if (s2.includes(g)) score += 10; });
+  // 單字重疊微加權
+  const chars = new Set([...s1]);
+  chars.forEach(ch => { if (s2.includes(ch)) score += 1; });
+  return score;
+}
+
 export function findAlbumForEvent(ev) {
   if (!ev) return null;
   const pw = S.photoWall;
   const fid = extractDriveFolderId(ev.note);
-  if (fid && pw.byFolderId[fid]) return pw.byFolderId[fid];
   const d = String(ev.date || '').trim();
-  if (d && pw.byDate[d] && pw.byDate[d].length) {
-    if (pw.byDate[d].length === 1) return pw.byDate[d][0];
+  const sameDayAlbums = (d && pw.byDate[d]) ? pw.byDate[d] : [];
+
+  // 若同日有多個重複資料夾都對應到這場，優先選張數最多的那一個
+  if (sameDayAlbums.length) {
     const evName = String(ev.name || '');
-    const best = pw.byDate[d].find(a => {
-      const clean = String(a.folderName || '').replace(/^\d{8}\([^)]*\)\s*/, '').replace(/[｜|]大合照.*$/, '').trim();
-      return clean && (evName.includes(clean) || clean.includes(evName));
-    });
-    return best || pw.byDate[d][0];
+    const scored = sameDayAlbums
+      .map(a => {
+        const clean = cleanFolderKeywords(a.folderName);
+        const sim = scoreNameSimilarity(clean, evName);
+        const idBonus = (fid && a.folderId === fid) ? 15 : 0;
+        return { alb: a, sim: sim + idBonus, count: a.count || 0 };
+      })
+      .filter(x => x.sim >= 12 || (sameDayAlbums.length === 1 && !fid));
+    if (scored.length) {
+      scored.sort((a, b) => {
+        // 先看是否明顯匹配（分數差很大時看相似度；若兩者都匹配同一場，保留張數較多的資料夾）
+        if (Math.abs(a.sim - b.sim) > 30 && Math.min(a.sim, b.sim) < 30) return b.sim - a.sim;
+        if (b.count !== a.count) return b.count - a.count;
+        return b.sim - a.sim;
+      });
+      return scored[0].alb;
+    }
   }
+  if (fid && pw.byFolderId[fid]) return pw.byFolderId[fid];
   return null;
 }
 
@@ -124,15 +162,41 @@ function findEventForAlbum(alb) {
     const sameDay = evs.filter(e => String(e.date || '') === alb.date);
     if (sameDay.length === 1) return sameDay[0];
     if (sameDay.length > 1) {
-      const clean = String(alb.folderName || '').replace(/^\d{8}\([^)]*\)\s*/, '').replace(/[｜|]大合照.*$/, '').trim();
-      const matched = sameDay.find(e => {
-        const n = String(e.name || '');
-        return clean && (n.includes(clean) || clean.includes(n));
-      });
-      return matched || sameDay[0];
+      const clean = cleanFolderKeywords(alb.folderName);
+      let best = null;
+      let bestScore = -1;
+      for (const e of sameDay) {
+        const sc = scoreNameSimilarity(clean, e.name);
+        if (sc > bestScore) { bestScore = sc; best = e; }
+      }
+      if (best && bestScore >= 12) return best;
+      return null; // 未達門檻時寧可顯示資料夾原名，絕不亂套成同日另一場活動名稱
     }
   }
   return null;
+}
+
+/**
+ * 若同一個活動場次在雲端不小心存在多個重複資料夾，自動只保留張數最多的那一個
+ */
+function dedupeEnrichedAlbums(enrichedList) {
+  const seenByEvent = new Map();
+  const result = [];
+  for (const item of enrichedList) {
+    const key = (item.matched && item.matched.id) ? ('ev:' + item.matched.id) : ('fid:' + item.alb.folderId);
+    if (!seenByEvent.has(key)) {
+      seenByEvent.set(key, item);
+      result.push(item);
+    } else {
+      const prev = seenByEvent.get(key);
+      if ((item.alb.count || 0) > (prev.alb.count || 0)) {
+        const idx = result.indexOf(prev);
+        if (idx >= 0) result[idx] = item;
+        seenByEvent.set(key, item);
+      }
+    }
+  }
+  return result;
 }
 
 function cleanAlbumTitle(alb, matchedEvent) {
@@ -238,12 +302,11 @@ export function renderJourneyPhotoWall() {
   }
 
   const user = S.currentUser;
-  const attendedList = pw.albums
-    .map(alb => {
+  const attendedList = dedupeEnrichedAlbums(pw.albums.map(alb => {
       const matched = findEventForAlbum(alb);
       const attended = Boolean(user && matched && isEventAttended(matched, user.attendedIds));
-      return { alb, attended };
-    })
+      return { alb, matched, attended };
+    }))
     .filter(x => x.attended);
 
   const attendedCount = attendedList.length;
@@ -302,12 +365,12 @@ export function renderPublicPhotoWall() {
   }
 
   const user = S.currentUser;
-  const enriched = pw.albums.map(alb => {
+  const enriched = dedupeEnrichedAlbums(pw.albums.map(alb => {
     const matched = findEventForAlbum(alb);
     const attended = Boolean(user && matched && isEventAttended(matched, user.attendedIds));
     const year = alb.date ? alb.date.substring(0, 4) : '其他';
     return { alb, matched, attended, year };
-  });
+  }));
 
   const years = [...new Set(enriched.map(x => x.year))].sort((a, b) => b.localeCompare(a));
   const curYear = pw.publicYear || 'ALL';
