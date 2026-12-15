@@ -6,10 +6,11 @@ import { escapeHtml } from './utils.js';
 export const BAND_CHRONICLE_YEARS = [
   {
     year: '2026',
-    headline: '3/22 圓夢登上大港開唱「南霸天」主舞台・街聲年度十大單曲',
-    summary: '1/21〈敢有人愛我〉獲第 3 屆街聲年度十大單曲；3/22 圓夢站上大港開唱最大「南霸天」主舞台；4/6 成團九週年；12/3 官方預告 2027 年新專輯。',
+    headline: '3/22 圓夢登上大港開唱「南霸天」主舞台・6/30〈團長〉重錄版 MV',
+    summary: '1/21〈敢有人愛我〉獲第 3 屆街聲年度十大單曲；3/22 圓夢站上大港開唱最大「南霸天」主舞台；4/6 成團九週年；6/30 推出〈團長〉重錄人聲版 Official MV；12/3 官方預告 2027 年新專輯。',
     items: [
-      { date: '12/03', cat: 'milestone', tag: '里程碑', title: '官方預告 2027 年新專輯', note: '2026 年無新作品發行，官方貼文正式預告明年新專輯', src: 'https://www.instagram.com/p/Dge3YI0IFGL/' },
+      { date: '12/03', cat: 'milestone', tag: '里程碑', title: '官方預告 2027 年新專輯', note: '2026 年無新單曲／專輯（僅〈團長〉重錄版 MV），官方貼文預告明年新專輯', src: 'https://www.instagram.com/p/Dge3YI0IFGL/' },
+      { date: '06/30', cat: 'mv', tag: 'MV', title: '〈團長 Meliodas〉Official MV（2026 重錄版）', note: '首專曲目重錄人聲新版本，呼應歌詞「六月三十日」上架', src: 'https://www.youtube.com/watch?v=_PAbZ6OZenY' },
       { date: '04/06', cat: 'milestone', tag: '里程碑', title: '成團九週年', note: '雙北大縱走快閃慶生', src: 'https://www.instagram.com/p/DW08jg5k9TB/' },
       { date: '03/22', cat: 'milestone', tag: '里程碑', title: '大港開唱「南霸天」主舞台首登', note: '圓夢登南霸天，戴彩色假髮兌現變身承諾', src: 'https://www.instagram.com/p/DWLrYa-kY6F/' },
       { date: '01/21', cat: 'award', tag: '獎項', title: '第 3 屆街聲年度音樂趨勢大獎・年度十大單曲〈敢有人愛我〉', note: '官方 IG 1/22 發文致謝', src: 'https://www.instagram.com/reel/DTz0DayEjkQ/' }
@@ -33,7 +34,8 @@ export const BAND_CHRONICLE_YEARS = [
       { date: '03/21', cat: 'release', tag: '單曲', title: '〈早安 WAKE UP!!〉Unplugged 版先行上線', note: '亞巡啟程日於 StreetVoice 上線', src: 'https://www.instagram.com/reel/DHdFMhETrGZ/' },
       { date: '02/20', cat: 'milestone', tag: '里程碑', title: '宣布《亞洲大富翁》17 站亞洲巡迴', note: '台灣 6 場 2/24 光速秒殺', src: 'https://www.instagram.com/p/DGU7CLszXsr/' },
       { date: '01/15', cat: 'award', tag: '獎項', title: '第 2 屆街聲年度音樂趨勢大獎・年度二十大單曲〈我喜歡你〉', note: '於 Legacy TERA 頒獎', src: 'https://ysolife.com/streetvoice-award-2025/' },
-      { date: '01/12', cat: 'milestone', tag: '里程碑', title: '首次簽唱會（Legacy Taipei）', note: '《核核核 B-Side》EP 實體 2,000 張當日完售', src: 'https://www.instagram.com/reel/DEuDWZkTo4O/' }
+      { date: '01/12', cat: 'milestone', tag: '里程碑', title: '首次簽唱會（Legacy Taipei）', note: '《核核核 B-Side》EP 實體 2,000 張當日完售', src: 'https://www.instagram.com/reel/DEuDWZkTo4O/' },
+      { date: '01/11', cat: 'mv', tag: 'MV', title: '〈月亮 Tengil aku〉Acoustic 歌詞版 MV', note: '收錄於 EP 的 Acoustic 版本影像', src: 'https://www.youtube.com/watch?v=-4Uxffegg4o' }
     ]
   },
   {
@@ -43,13 +45,16 @@ export const BAND_CHRONICLE_YEARS = [
     items: [
       { date: '12/30', cat: 'release', tag: 'EP', title: '首張 EP《核核核 B-Side》發行', note: '收錄 7 首（月亮／敢有人愛我／飛去長灘島＋伴奏版＋Acoustic）', src: 'https://www.instagram.com/p/DEOlIOmTLIB/' },
       { date: '12/24', cat: 'release', tag: '單曲/MV', title: '〈飛去長灘島 aka 馬上買機票〉上架＋MV', note: '串流 00:00、MV 20:00 給樂 YouTube 首播', src: 'https://www.instagram.com/reel/DD_LYZWTkKu/' },
+      { date: '12/10', cat: 'mv', tag: 'MV', title: '〈我喜歡你〉漫畫版 MV（MOJOIN 合作）', note: '與 MOJOIN 合作推出漫畫視覺版 MV', src: 'https://www.youtube.com/watch?v=0ZovJQwB8l0' },
+      { date: '11/11', cat: 'mv', tag: 'MV', title: '〈敢有人愛我 Hanabi〉歌詞版 MV', note: '與單曲同日光棍節發布', src: 'https://www.youtube.com/watch?v=ra6FtwuNMVU' },
       { date: '11/11', cat: 'release', tag: '單曲', title: '〈敢有人愛我 Hanabi〉串流上架', note: 'EP 先行單曲，光棍節 00:00 上架', src: 'https://www.instagram.com/reel/DCMIq9fykJG/' },
       { date: '10/26', cat: 'milestone', tag: '里程碑', title: '首登搖滾台中主舞台（能量舞台／圓滿戶外劇場）', note: '', src: 'https://www.instagram.com/p/DBlyKmnzqh5/' },
+      { date: '09/17', cat: 'mv', tag: 'MV', title: '〈月亮 Tengil aku〉歌詞版 MV', note: '與單曲同日中秋發布', src: 'https://www.youtube.com/watch?v=Zy6HieZgCFM' },
       { date: '09/17', cat: 'release', tag: '單曲', title: '〈月亮 Tengil aku〉串流上架', note: 'EP 先行單曲，中秋節 00:00 上架、台東錄音', src: 'https://www.instagram.com/reel/C_2nfwgSZay/' },
       { date: '08/25', cat: 'milestone', tag: '里程碑', title: '首登台北小巨蛋（超犀利趴 13 SUPER STAGE）', note: '「小巨蛋首演，達陣！」', src: 'https://www.instagram.com/p/C_ImfgAP3pn/' },
       { date: '07/18', cat: 'mv', tag: 'MV', title: '〈我不想工作 aka 我會中樂透〉Official MV', note: '與哈哈台合作拍攝', src: 'https://www.instagram.com/reel/C9cUveUP54L/' },
       { date: '03/30', cat: 'milestone', tag: '里程碑', title: '大港開唱海龍王舞台首次壓軸', note: '', src: 'https://www.instagram.com/p/C5Lv7jkvVli/' },
-      { date: '02/29', cat: 'release', tag: '合作', title: '〈大麥克之歌〉麥當勞合作曲', note: '完整版上架 StreetVoice', src: 'https://www.instagram.com/reel/C39mQRAvKS2/' },
+      { date: '03/01', cat: 'release', tag: '合作', title: '〈超級大麥克 aka 無敵蘋果派〉麥當勞合作曲', note: '麥當勞「2024 全民麥克瘋」活動歌，StreetVoice 限定完整版', src: 'https://www.instagram.com/reel/C39mQRAvKS2/' },
       { date: '01/25', cat: 'mv', tag: 'MV', title: '〈再見電影院〉Live MV 上架', note: 'Zepp 演唱會實錄拍攝', src: 'https://www.youtube.com/watch?v=0jWzr6M8Ero' },
       { date: '01/06', cat: 'milestone', tag: '里程碑', title: 'Zepp New Taipei 年度大秀完售', note: '自辦專場 2,200 人完售，「史無前例的巨大」', src: '' }
     ]
@@ -64,6 +69,7 @@ export const BAND_CHRONICLE_YEARS = [
       { date: '12/03', cat: 'milestone', tag: '里程碑', title: '台北簡單生活節・雲舞台', note: '', src: '' },
       { date: '11/25', cat: 'milestone', tag: '里程碑', title: '火球祭・火舞台初登', note: '', src: '' },
       { date: '11/20', cat: 'mv', tag: 'MV', title: '〈阿基里斯（All ICE 8-bit Remix）〉MV', note: 'YouTube 首播，收錄於二專', src: 'https://www.instagram.com/reel/Cz3mcI_vNWc/' },
+      { date: '10/28', cat: 'mv', tag: 'MV', title: '〈再見電影院 sayounara〉Acoustic Version 影像', note: '官方 IG 11/4 發布', src: 'https://www.instagram.com/reel/CzOS2RpPdeC/' },
       { date: '10/26', cat: 'release', tag: '單曲', title: '〈再見電影院 sayounara〉串流上架', note: '二專先行單曲，10/15 浪人祭首唱', src: 'https://www.instagram.com/reel/Cyay4GbPKB-/' },
       { date: '09/22', cat: 'release', tag: '單曲', title: '〈飛吧萊特 Light〉串流上架', note: '二專先行單曲', src: 'https://www.instagram.com/reel/Cxfkmr1v5E2/' },
       { date: '09/09', cat: 'milestone', tag: '里程碑', title: '首次香港專場', note: '', src: '' },
@@ -122,6 +128,7 @@ export const BAND_CHRONICLE_YEARS = [
     items: [
       { date: '11/30', cat: 'mv', tag: 'Demo/MV', title: '〈陳小魚〉Demo MV 上架', note: '2021 年 1 月點閱破萬', src: 'https://www.instagram.com/tv/CIPqgDMBJ6v/' },
       { date: '09/08', cat: 'mv', tag: 'Demo', title: '〈夏夜晚風〉Demo 上架', note: '', src: 'https://www.instagram.com/tv/CE6CnLhhWtG/' },
+      { date: '06/30', cat: 'mv', tag: 'Demo/MV', title: '〈團長〉Demo MV（七大罪插畫動畫版）', note: '後收錄首專，2026 年同日推出重錄版 Official MV', src: 'https://www.youtube.com/watch?v=dWghL3qlpy0' },
       { date: '05/31', cat: 'mv', tag: 'Demo', title: '〈Bitter Sweet〉Full Band ver. Demo 首播', note: '', src: 'https://www.instagram.com/tv/CA4maV2l5nl/' },
       { date: '03/14', cat: 'mv', tag: 'Demo/MV', title: '〈阿基里斯〉初版 Demo MV 上架', note: '樂團以 3/14 為週年日；官方 IG 第一篇於 3/15 發布', src: 'https://www.instagram.com/tv/B9yKdV2pnrb/' }
     ]
@@ -140,7 +147,8 @@ export const BAND_CHRONICLE_YEARS = [
     summary: '成團滿一週年，〈青春〉獲選淡江大學 107 級畢業歌並推出 MV；樂團由不插電編制開始學習電吉他與爵士鼓，打磨現場默契。',
     items: [
       { date: '06/11', cat: 'mv', tag: 'MV', title: '〈青春〉MV 上架', note: '淡江畢聯會頻道發布', src: 'https://www.youtube.com/watch?v=qUTxEM7pzGA' },
-      { date: '03/26', cat: 'release', tag: '發行', title: '〈青春〉獲選淡江大學 107 級畢業歌', note: '淡江時報報導票選揭曉', src: 'https://tkutimes.az.tku.edu.tw/fpdf/48011.pdf' }
+      { date: '03/26', cat: 'release', tag: '發行', title: '〈青春〉獲選淡江大學 107 級畢業歌', note: '淡江時報報導票選揭曉', src: 'https://tkutimes.az.tku.edu.tw/fpdf/48011.pdf' },
+      { date: '2018', cat: 'milestone', tag: '里程碑', title: '〈Bitter Sweet〉擔任第 30 屆淡江金韶獎主題曲', note: '早期代表作，後收錄於首張專輯', src: 'https://www.youtube.com/watch?v=0yBL1WWc89c' }
     ]
   },
   {
