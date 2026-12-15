@@ -7,10 +7,9 @@ export const BAND_CHRONICLE_YEARS = [
   {
     year: '2026',
     headline: '3/22 大港「南霸天」主舞台・6/30〈團長〉MV・11/11 首登北美洲溫哥華',
-    summary: '1/21〈敢有人愛我〉獲街聲年度十大單曲；3/22 圓夢登上大港「南霸天」主舞台；6/30 推出〈團長〉重錄版 MV；7 月《心跳保衛戰》首赴港澳專場；11/11 首登北美洲溫哥華；12/31 Legacy 跨年專場【再見小肉舖】雙場秒殺，預告 2027 新專輯。',
+    summary: '1/21〈敢有人愛我〉獲街聲年度十大單曲；3/22 圓夢登上大港「南霸天」主舞台；6/30 推出〈團長〉重錄版 MV；7 月《心跳保衛戰》首赴港澳專場；11/11 首登北美洲溫哥華；12/31 Legacy 跨年專場【再見小肉舖】雙場秒殺。',
     items: [
       { date: '12/31', cat: 'milestone', tag: '里程碑', title: 'Legacy Taipei【再見小肉舖】歲末沒有烤肉趴（蛤）雙場跨年專場', note: '黑鮪魚大腹場（19:30）／A5 和牛場（23:00）雙場秒殺完售——不是 Say Goodbye，而是與 2019–2022 創作基地「小肉舖」再次相見', src: 'https://www.instagram.com/p/DfloYdqIKJ-/' },
-      { date: '12/03', cat: 'milestone', tag: '里程碑', title: '官方預告 2027 年新專輯', note: '2026 年無新單曲／專輯（僅〈團長〉重錄版 MV），官方貼文預告明年新專輯', src: 'https://www.instagram.com/p/Dge3YI0IFGL/' },
       { date: '11/11', cat: 'milestone', tag: '里程碑', title: '首次登陸北美洲！加拿大溫哥華《Jade Music Festival》', note: '橫跨 9,600 公里解鎖北美洲演出里程碑', src: 'https://www.instagram.com/p/DfmN6RuoCgp/' },
       { date: '07/06', cat: 'milestone', tag: '里程碑', title: '《心跳保衛戰〈搶救你個心〉》首度移師香港、澳門專場', note: '首度將完整專場編制帶往香港 TIDES 與澳門銀河', src: 'https://www.instagram.com/p/DaeoZu3EVI-/' },
       { date: '06/30', cat: 'mv', tag: 'MV', title: '〈團長 Meliodas〉Official MV（2026 重錄版）', note: '首專曲目重錄人聲新版本，呼應歌詞「六月三十日」上架', src: 'https://www.youtube.com/watch?v=_PAbZ6OZenY' },
