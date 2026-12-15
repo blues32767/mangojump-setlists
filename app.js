@@ -13,6 +13,7 @@ import { renderTaiwanMap } from './taiwan-map.js';
 import { closeWrapped, openWrapped } from './wrapped.js';
 import { appendEncoreMarker, appendSongToReport, clearReportSetlistText, closeFanReportsModal, closeReportModal, loadFanReports, openFanReportsModal, openReportModal, renderReportSongChips, submitFanReportForm, switchReportMode, updateReportSetlistPreview } from './report.js';
 import { applyGalleryTabVisibility, closePhotoLightbox, handleLightboxImgClick, jumpPhotoLightbox, loadPhotoWallIndex, openPhotoLightbox, refreshPhotoWall, renderJourneyPhotoWall, renderPublicPhotoWall, setJourneyPhotoMode, setPublicPhotoYear, stepPhotoLightbox, togglePhotoLightboxZoom, togglePublicOnlyAttended } from './gallery.js';
+import { renderBandChronicle, setChronicleFilter, toggleAllChronicleYears, toggleChronicleYear } from './chronicle.js';
 
 // #region bootstrap
 window.onYouTubeIframeAPIReady = function () {
@@ -39,6 +40,7 @@ window.addEventListener('mj:photo-wall-loaded', () => {
         });
 
 applyGalleryTabVisibility();
+renderBandChronicle();
 setTimeout(() => loadPhotoWallIndex(), 600);
 
 ['report-modal', 'fan-reports-modal'].forEach(mid => {
@@ -793,6 +795,9 @@ Object.assign(window, {
   closeFanReportsModal,
   toggleBandHistory,
   jumpToChronicleYear,
+  toggleChronicleYear,
+  setChronicleFilter,
+  toggleAllChronicleYears,
   openMyAttendedGallery,
   openPhotoLightbox,
   closePhotoLightbox,
