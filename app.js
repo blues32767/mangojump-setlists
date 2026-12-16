@@ -132,42 +132,171 @@ function switchTab(id) {
 
 document.getElementById('song-modal').addEventListener('click', function (e) { if (e.target === this) closeSongModal(); });
 
+const SWR_INITIAL_KEY = 'mj_swr_initial_v1';
+const RESUME_REFRESH_MS = 3 * 60 * 1000; // 背景切回超過 3 分鐘自動靜默同步
+
+function calcInitialSig(data) {
+            try {
+                return JSON.stringify({
+                    u: data && data.upcoming || [],
+                    a: data && data.announcement || null,
+                    s: data && data.songs ? data.songs.length : 0
+                });
+            } catch (e) { return ''; }
+        }
+
+function calcEventsSig(events) {
+            try {
+                const list = Array.isArray(events) ? events : [];
+                return `${list.length}|${list.slice(0, 8).map(e => `${e.id}:${e.date}:${e.timeStr || ''}:${(e.note || '').length}:${(e.setlist || []).length}`).join(',')}`;
+            } catch (e) { return ''; }
+        }
+
+function saveSwrInitialCache(data) {
+            try {
+                localStorage.setItem(SWR_INITIAL_KEY, JSON.stringify({
+                    upcoming: data.upcoming || [],
+                    songLinks: data.songLinks || {},
+                    announcement: data.announcement || null,
+                    songs: data.songs || []
+                }));
+            } catch (e) { }
+        }
+
+function silentRefreshFromFirestore(force = false) {
+            const meta = S.syncMeta;
+            if (meta.refreshing) return;
+            const elapsed = Date.now() - (meta.lastLiveTs || 0);
+            if (!force && elapsed < RESUME_REFRESH_MS) return;
+
+            meta.refreshing = true;
+            Promise.allSettled([
+                fetchFirestoreDoc('initial', 4000),
+                fetchFirestoreDoc('events', 4000)
+            ]).then(([initRes, evRes]) => {
+                let anyOk = false;
+                if (initRes.status === 'fulfilled' && initRes.value && (Array.isArray(initRes.value.upcoming) || initRes.value.songLinks)) {
+                    anyOk = true;
+                    const data = initRes.value;
+                    const sortedUpc = (data.upcoming || []).slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+                    const normalized = Object.assign({}, data, { upcoming: sortedUpc });
+                    const sig = calcInitialSig(normalized);
+                    saveSwrInitialCache(normalized);
+                    if (sig !== meta.initialSig) {
+                        meta.initialSig = sig;
+                        S.appData.upcoming = sortedUpc;
+                        S.appData.songLinks = data.songLinks || {};
+                        S.appData.announcement = data.announcement || null;
+                        if (data.songs && data.songs.length) S.appData.songs = data.songs;
+                        renderUpcomingEvents();
+                        mjRenderAll();
+                    }
+                }
+                if (evRes.status === 'fulfilled' && evRes.value && Array.isArray(evRes.value.events)) {
+                    anyOk = true;
+                    const evData = evRes.value;
+                    const sortedEvs = sortEventsDescending_(evData.events);
+                    const sig = calcEventsSig(sortedEvs);
+                    if (sig !== meta.eventsSig) {
+                        meta.eventsSig = sig;
+                        S.appData.events = sortedEvs;
+                        S.appData.totalEvents = evData.totalEvents || sortedEvs.length;
+                        if (evData.songs && evData.songs.length) S.appData.songs = evData.songs;
+                        S.isEventsLoaded = true;
+                        S.globalSongStats = null;
+                        renderYearBars();
+                        renderEventsList();
+                        renderEventsCalendar();
+                        renderAnalysis(S.lastAnalysisN || 4);
+                        if (S.currentUser) updateDashboard();
+                        syncPublicPhotoWallIfActive();
+                    }
+                }
+                if (anyOk) meta.lastLiveTs = Date.now();
+            }).finally(() => {
+                meta.refreshing = false;
+            });
+        }
+
+document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                silentRefreshFromFirestore(false);
+            }
+        });
+
+window.addEventListener('pageshow', e => {
+            if (e && e.persisted) {
+                silentRefreshFromFirestore(true);
+            }
+        });
+
 document.addEventListener('DOMContentLoaded', () => {
             initTheme();
             initLayout();
             const loader = document.getElementById('local-loader');
+            const meta = S.syncMeta;
 
-            const applyInitialPayload = data => {
-                S.appData.upcoming = (data.upcoming || []).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
-                S.appData.songLinks = data.songLinks || {};
-                S.appData.announcement = data.announcement || null;
-                S.appData.songs = data.songs || [];
-                if (loader) loader.style.display = 'none';
-                renderUpcomingEvents();
-                setupAnalysisSearch();
-                loadLoginHistory();
-                routeInitialTab();
-                loadBackgroundEvents();
+            const applyInitialPayload = (data, isLive = true) => {
+                const sortedUpc = (data.upcoming || []).slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+                const normalized = Object.assign({}, data, { upcoming: sortedUpc });
+                const sig = calcInitialSig(normalized);
+                const changed = !meta.bootstrapped || sig !== meta.initialSig;
+
+                if (changed) {
+                    meta.initialSig = sig;
+                    S.appData.upcoming = sortedUpc;
+                    S.appData.songLinks = data.songLinks || {};
+                    S.appData.announcement = data.announcement || null;
+                    S.appData.songs = data.songs || [];
+                    if (loader) loader.style.display = 'none';
+                    renderUpcomingEvents();
+                    mjRenderAll();
+                }
+
+                if (isLive) {
+                    meta.lastLiveTs = Date.now();
+                    saveSwrInitialCache(normalized);
+                }
+
+                if (!meta.bootstrapped) {
+                    meta.bootstrapped = true;
+                    setupAnalysisSearch();
+                    loadLoginHistory();
+                    routeInitialTab();
+                    loadBackgroundEvents();
+                }
             };
 
+            // 1. SWR 瞬間首屏：先用上次快取 0ms 畫出畫面，背景立刻向 Firestore 抓取最新資料
+            try {
+                const cachedRaw = localStorage.getItem(SWR_INITIAL_KEY);
+                if (cachedRaw) {
+                    const cached = JSON.parse(cachedRaw);
+                    if (cached && Array.isArray(cached.upcoming) && cached.upcoming.length) {
+                        applyInitialPayload(cached, false);
+                    }
+                }
+            } catch (e) { }
+
             const fallbackFromUpcomingOrGas = () => {
-                fetch('./upcoming.json?t=' + Date.now())
+                fetch('./upcoming.json?t=' + Date.now(), { cache: 'no-store' })
                     .then(res => { if (!res.ok) throw new Error('upcoming.json ' + res.status); return res.json(); })
-                    .then(applyInitialPayload)
+                    .then(d => applyInitialPayload(d, true))
                     .catch(() => {
                         apiCall('getInitialData')
                             .then(data => {
-                                if (data && data.success) applyInitialPayload(data);
-                                else fallbackFullLoad();
+                                if (data && data.success) applyInitialPayload(data, true);
+                                else if (!meta.bootstrapped) fallbackFullLoad();
                             })
-                            .catch(() => fallbackFullLoad());
+                            .catch(() => { if (!meta.bootstrapped) fallbackFullLoad(); });
                     });
             };
 
+            // 2. 總是向 Firestore 抓取最新資料（cache: 'no-store'）無縫覆蓋
             fetchFirestoreDoc('initial', 3000)
                 .then(data => {
                     if (data && (Array.isArray(data.upcoming) || data.songLinks)) {
-                        applyInitialPayload(data);
+                        applyInitialPayload(data, true);
                     } else {
                         fallbackFromUpcomingOrGas();
                     }
@@ -245,6 +374,7 @@ function shareCurrentSongResult() {
 function loadBackgroundEvents() {
             const applyEventsPayload = data => {
                 S.appData.events = sortEventsDescending_(data.events);
+                S.syncMeta.eventsSig = calcEventsSig(S.appData.events);
                 S.appData.totalEvents = data.totalEvents || (data.events ? data.events.length : 0);
                 if (data.songs && data.songs.length) S.appData.songs = data.songs;
                 S.isEventsLoaded = true;

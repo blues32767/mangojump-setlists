@@ -57,5 +57,12 @@ export const S = {
     journeyMode: 'attended',
     lightbox: { open: false, files: [], index: 0, title: '', folderUrl: '', zoomed: false }
   },
+  syncMeta: {
+    lastLiveTs: 0,
+    refreshing: false,
+    bootstrapped: false,
+    initialSig: '',
+    eventsSig: ''
+  },
 };
 // #endregion state

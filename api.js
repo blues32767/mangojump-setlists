@@ -12,6 +12,7 @@ export function fetchFirestoreDoc(docId, timeoutMs = 3000) {
             const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
             return fetch(`${FIRESTORE_BASE_URL}/${encodeURIComponent(docId)}`, {
                 method: 'GET',
+                cache: 'no-store',
                 signal: controller ? controller.signal : undefined
             })
                 .then(res => {
@@ -59,7 +60,7 @@ export function apiCall(action, payload) {
                         for (let k in payload) {
                             if (payload.hasOwnProperty(k)) q += '&' + encodeURIComponent(k) + '=' + encodeURIComponent(payload[k]);
                         }
-                        fetch(GAS_API_URL + q)
+                        fetch(GAS_API_URL + q, { cache: 'no-store' })
                             .then(res => res.json()).then(resolve).catch(reject);
                     }
                 }
