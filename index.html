@@ -228,6 +228,7 @@
             <div class="nav-item" data-target="view-map">現場版圖</div>
             <div class="nav-item" data-target="view-gallery" data-feature="gallery-tab">大合照</div>
             <div class="nav-item" data-target="view-random">隨機聆聽</div>
+            <a class="nav-item" id="nav-beta-arcade" href="arcade.html" style="display:none;text-decoration:none;color:var(--accent);">🧪 遊樂場</a>
         </div>
         <div class="mobile-menu-dropdown" id="mobile-menu-dropdown">
             <div class="mobile-menu-item" data-target="view-journey" onclick="handleMobileMenuClick('view-journey')">
@@ -248,6 +249,7 @@
             <div class="mobile-menu-item" data-target="view-gallery" data-feature="gallery-tab" onclick="handleMobileMenuClick('view-gallery')">大合照</div>
             <div class="mobile-menu-item" data-target="view-random" onclick="handleMobileMenuClick('view-random')">隨機聆聽
                 🎲</div>
+            <a class="mobile-menu-item" id="mobile-beta-arcade" href="arcade.html" style="display:none;text-decoration:none;color:var(--accent);font-weight:800;">🧪 芒果遊樂場（Beta）</a>
         </div>
     </nav>
 
@@ -708,10 +710,28 @@
                     </div>
                     <div id="dash-heard-songs"></div>
                 </div>
-                <div style="display:flex;gap:1rem;justify-content:center;margin-bottom:2rem;">
+                <div style="display:flex;gap:1rem;justify-content:center;margin-bottom:1.5rem;">
                     <button class="btn btn-outline" id="btn-edit-events" style="flex:1;">編輯場次</button>
                     <button class="btn btn-ghost" id="btn-logout"
                         style="flex:1;color:var(--dn);font-weight:800;">登出</button>
+                </div>
+                <div class="card" id="beta-lab-card" style="margin-bottom:2rem;padding:1rem 1.25rem;border-style:dashed;background:var(--bg-subtle);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;">
+                        <div>
+                            <div style="font-weight:900;font-size:0.9rem;color:var(--text-main);">🧪 實驗室測試功能（Beta）</div>
+                            <div style="font-size:0.76rem;color:var(--text-secondary);margin-top:2px;">開啟後解鎖獨立「芒果遊樂場」：電子寵物、公平血條猜拳、今彩539、台股50與90秒開圈倖存者（預設關閉，不影響主站瀏覽）</div>
+                        </div>
+                        <label style="display:inline-flex;align-items:center;cursor:pointer;flex-shrink:0;">
+                            <input type="checkbox" id="beta-arcade-toggle" onchange="toggleBetaArcade(this.checked)" style="width:20px;height:20px;accent-color:var(--accent);cursor:pointer;">
+                        </label>
+                    </div>
+                    <div id="beta-lab-expanded" style="display:none;margin-top:0.85rem;padding-top:0.85rem;border-top:1px solid var(--border);">
+                        <a href="arcade.html" class="btn" style="width:100%;text-align:center;display:block;text-decoration:none;margin-bottom:0.65rem;">🕹️ 進入芒果遊樂場（Beta）→</a>
+                        <label style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;font-size:0.8rem;color:var(--text-secondary);cursor:pointer;">
+                            <span>🐣 在主站左下角顯示迷你散步芒獸（點它可進遊樂場）</span>
+                            <input type="checkbox" id="beta-pet-float-toggle" onchange="toggleBetaPetFloat(this.checked)" style="width:18px;height:18px;accent-color:var(--accent);cursor:pointer;">
+                        </label>
+                    </div>
                 </div>
             </div>
         </div>
@@ -760,7 +780,7 @@
 <!-- #endregion photo-lightbox -->
 
 <div id="wrapped-modal-root"></div>
-<script type="module" src="app.js?v=20261216a"></script></script>
+<script type="module" src="app.js?v=20261216b"></script>
 </body>
 
 </html>

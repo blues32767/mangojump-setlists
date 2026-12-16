@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🥭 芒果遊樂場 Beta｜MANGO JUMP 活動資訊站</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261213">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@500;700;900&family=Red+Hat+Mono:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="arcade.css?v=20261216a">
+</head>
+<body>
+  <header class="arc-topbar">
+    <a href="index.html" class="arc-back-btn">← 返回資訊站</a>
+    <div class="arc-brand-mid">
+      <span>🥭 芒果遊樂場</span>
+      <span class="arc-beta-pill">BETA</span>
+    </div>
+    <div class="arc-top-right">
+      <span id="arc-coin-display" class="arc-coin-pill pixel-font">🪙 200</span>
+      <button type="button" id="arc-sfx-btn" class="arc-sfx-btn" onclick="toggleArcadeSfx()" title="音效開關">🔊</button>
+    </div>
+  </header>
+
+  <main class="arc-main">
+    <div id="arc-login-banner" class="arc-card" style="display:none;border-color:rgba(255,107,0,0.45);background:rgba(255,107,0,0.08);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+        <div style="font-size:0.84rem;line-height:1.5;">
+          <strong>尚未登入專屬 ID</strong>：目前以試玩模式體驗，回到主站「我去哪芒」登入專屬 ID 即可雲端存檔與參加對戰！
+        </div>
+        <a href="index.html?tab=journey" class="arc-btn sm">前往登入 →</a>
+      </div>
+    </div>
+
+    <!-- 1. 🐣 電子寵物（復古怪獸對打機） -->
+    <section id="panel-pet" class="arc-panel active"></section>
+
+    <!-- 2. ✌️ 公平血條剪刀石頭布（單機AI + 4碼連線開房） -->
+    <section id="panel-rps" class="arc-panel"></section>
+
+    <!-- 3. 🎟️ 我會中樂透（擬真台灣彩券今彩539畫卡） -->
+    <section id="panel-lottery" class="arc-panel"></section>
+
+    <!-- 4. 📈 芒果股神（擬真台股前50紅漲綠跌看盤） -->
+    <section id="panel-stock" class="arc-panel"></section>
+
+    <!-- 5. 🌍 世界地圖與今日活動現場頻道 -->
+    <section id="panel-world" class="arc-panel"></section>
+
+    <!-- 6. 🔥 90 秒開圈倖存者（單手割草） -->
+    <section id="panel-survivor" class="arc-panel"></section>
+  </main>
+
+  <nav class="arc-bottom-nav" aria-label="芒果遊樂場功能選單">
+    <button type="button" class="arc-nav-btn active" data-tab="pet" onclick="switchArcadeTab('pet')"><span class="ico">🐣</span><span>芒獸</span></button>
+    <button type="button" class="arc-nav-btn" data-tab="rps" onclick="switchArcadeTab('rps')"><span class="ico">✌️</span><span>對打</span></button>
+    <button type="button" class="arc-nav-btn" data-tab="lottery" onclick="switchArcadeTab('lottery')"><span class="ico">🎟️</span><span>539樂透</span></button>
+    <button type="button" class="arc-nav-btn" data-tab="stock" onclick="switchArcadeTab('stock')"><span class="ico">📈</span><span>台股50</span></button>
+    <button type="button" class="arc-nav-btn" data-tab="world" onclick="switchArcadeTab('world')"><span class="ico">🌍</span><span>頻道</span></button>
+    <button type="button" class="arc-nav-btn" data-tab="survivor" onclick="switchArcadeTab('survivor')"><span class="ico">🔥</span><span>倖存者</span></button>
+  </nav>
+
+  <div id="arc-toast"></div>
+  <script type="module" src="arcade-main.js?v=20261216a"></script>
+</body>
+</html>

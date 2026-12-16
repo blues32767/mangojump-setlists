@@ -1,0 +1,243 @@
+/* =====================================================================
+   芒果遊樂場 (arcade.html) 獨立樣式 — 零影響主站 index.html
+   各模組採用專屬擬真風格：復古對打機 / 台灣彩券539畫卡 / 台股看盤App / 像素街機
+   ===================================================================== */
+:root {
+  --arc-bg: #111216;
+  --arc-card: #1A1B21;
+  --arc-border: rgba(255, 255, 255, 0.1);
+  --arc-text: #F4F4F6;
+  --arc-muted: #9CA3AF;
+  --arc-accent: #FF6B00;
+  --arc-gold: #FFD166;
+  --tw-up: #EF4444;    /* 台股紅漲 */
+  --tw-down: #22C55E;  /* 台股綠跌 */
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0;
+  background: var(--arc-bg);
+  color: var(--arc-text);
+  font-family: 'Instrument Sans', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+  min-height: 100dvh;
+  overflow-x: clip;
+}
+
+.pixel-font { font-family: 'Red Hat Mono', ui-monospace, 'Courier New', monospace; }
+
+/* 頂部列 */
+.arc-topbar {
+  position: sticky; top: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  padding: 0.65rem 0.9rem;
+  background: rgba(17, 18, 22, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--arc-border);
+}
+.arc-back-btn {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  padding: 0.35rem 0.7rem; border-radius: 9999px;
+  border: 1px solid var(--arc-border); background: rgba(255,255,255,0.06);
+  color: var(--arc-text); font-size: 0.78rem; font-weight: 700; text-decoration: none;
+}
+.arc-brand-mid {
+  font-size: 0.86rem; font-weight: 800; letter-spacing: 0.02em;
+  display: flex; align-items: center; gap: 0.35rem;
+}
+.arc-beta-pill {
+  font-size: 0.65rem; font-weight: 800; padding: 1px 6px; border-radius: 999px;
+  background: rgba(255, 107, 0, 0.2); color: var(--arc-accent);
+  border: 1px solid rgba(255, 107, 0, 0.45);
+}
+.arc-top-right { display: flex; align-items: center; gap: 0.4rem; }
+.arc-coin-pill {
+  padding: 0.28rem 0.65rem; border-radius: 9999px;
+  background: rgba(255, 209, 102, 0.14); border: 1px solid rgba(255, 209, 102, 0.35);
+  color: var(--arc-gold); font-size: 0.78rem; font-weight: 800;
+}
+.arc-sfx-btn {
+  width: 30px; height: 30px; border-radius: 9999px;
+  border: 1px solid var(--arc-border); background: rgba(255,255,255,0.06);
+  color: #fff; cursor: pointer; font-size: 0.85rem;
+}
+
+/* 主內容容器 */
+.arc-main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0.9rem 0.85rem 5.4rem;
+}
+.arc-panel { display: none; }
+.arc-panel.active { display: block; }
+
+/* 底部 6 格導覽列 */
+.arc-bottom-nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
+  display: grid; grid-template-columns: repeat(6, 1fr);
+  background: rgba(20, 21, 26, 0.96);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid var(--arc-border);
+  padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom));
+}
+.arc-nav-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.15rem; padding: 0.32rem 0.15rem;
+  border: none; background: transparent; color: var(--arc-muted);
+  font-size: 0.66rem; font-weight: 700; cursor: pointer; border-radius: 10px;
+}
+.arc-nav-btn .ico { font-size: 1.15rem; line-height: 1; }
+.arc-nav-btn.active {
+  color: #fff;
+  background: rgba(255, 107, 0, 0.2);
+}
+
+/* 通用按鈕與卡片 */
+.arc-card {
+  background: var(--arc-card);
+  border: 1px solid var(--arc-border);
+  border-radius: 16px;
+  padding: 1rem;
+  margin-bottom: 0.9rem;
+}
+.arc-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
+  padding: 0.55rem 0.95rem; border-radius: 10px; border: none;
+  background: var(--arc-accent); color: #fff; font-weight: 800; font-size: 0.82rem; cursor: pointer;
+}
+.arc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.arc-btn.outline {
+  background: transparent; color: var(--arc-text); border: 1px solid var(--arc-border);
+}
+.arc-btn.sm { padding: 0.35rem 0.68rem; font-size: 0.75rem; border-radius: 8px; }
+
+/* ===== 1. 復古芒果怪獸對打機 (Digivice) ===== */
+.digivice-shell {
+  max-width: 430px; margin: 0 auto 1rem;
+  background: linear-gradient(155deg, #FF8A2B 0%, #F25C05 55%, #C94400 100%);
+  border-radius: 28px; padding: 14px; border: 2px solid #7C2D12;
+  box-shadow: 0 14px 34px rgba(0,0,0,0.45), inset 0 2px 3px rgba(255,255,255,0.4);
+}
+.digivice-bezel {
+  background: #17171B; border-radius: 18px; padding: 10px;
+  box-shadow: inset 0 2px 8px rgba(0,0,0,0.75);
+}
+.lcd-screen {
+  background: #C9D7B2;
+  background-image:
+    linear-gradient(rgba(30,45,25,0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(30,45,25,0.06) 1px, transparent 1px);
+  background-size: 4px 4px;
+  color: #1D2B1A; border-radius: 12px; padding: 10px;
+  min-height: 255px; display: flex; flex-direction: column; justify-content: space-between;
+  position: relative; overflow: hidden; user-select: none;
+  box-shadow: inset 0 4px 12px rgba(20,35,18,0.28);
+}
+.lcd-screen.lights-off { background: #1A261A; color: #A7C4A0; }
+.pet-stage {
+  position: relative; flex: 1; min-height: 122px;
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px;
+}
+.pet-bubble {
+  position: absolute; top: 4px; left: 50%; transform: translateX(-50%);
+  background: #1D2B1A; color: #C9D7B2; font-size: 0.72rem; font-weight: 800;
+  padding: 3px 10px; border-radius: 999px; white-space: nowrap;
+  opacity: 0; transition: opacity 0.18s; pointer-events: none; z-index: 4;
+}
+.pet-bubble.show { opacity: 1; }
+.pet-controls-grid {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 12px;
+}
+.vbtn {
+  background: #232329; color: #FAF8F5; border: 2px solid #101014;
+  border-radius: 12px; padding: 8px 2px; font-size: 0.7rem; font-weight: 800;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer;
+  box-shadow: 0 3px 0 #101014;
+}
+.vbtn:active { transform: translateY(2px); box-shadow: 0 1px 0 #101014; }
+.vbtn.accent { background: #FFD166; color: #1C1C1E; border-color: #9A3412; box-shadow: 0 3px 0 #9A3412; }
+
+@keyframes petHop { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes eggWobble { 0%,68%,100%{transform:rotate(0)} 75%{transform:rotate(-9deg)} 83%{transform:rotate(9deg)} 91%{transform:rotate(-5deg)} }
+@keyframes evolveFlash { 0%,100%{filter:brightness(1);transform:scale(1)} 30%,70%{filter:brightness(2.5);transform:scale(1.2)} }
+@keyframes hitShake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-7px)} 50%{transform:translateX(7px)} 75%{transform:translateX(-4px)} }
+.sprite-hop { animation: petHop 0.9s steps(2, end) infinite; image-rendering: pixelated; }
+.sprite-egg { animation: eggWobble 2s ease-in-out infinite; transform-origin: 50% 85%; image-rendering: pixelated; }
+.sprite-evolve { animation: evolveFlash 0.85s ease-in-out; }
+.hit-shake { animation: hitShake 0.35s ease; }
+
+/* ===== 2. 擬真台灣彩券「今彩 539」畫卡風 ===== */
+.lotto-slip {
+  background: #FFFDF5; color: #1F2937;
+  border: 2px solid #DC2626; border-radius: 14px; padding: 1rem;
+  box-shadow: 0 10px 26px rgba(0,0,0,0.3);
+}
+.lotto-header {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem;
+  border-bottom: 2px solid #DC2626; padding-bottom: 0.55rem; margin-bottom: 0.75rem;
+}
+.lotto-title { font-size: 1.05rem; font-weight: 900; color: #B91C1C; letter-spacing: 0.04em; }
+.lotto-grid {
+  display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; margin: 0.75rem 0;
+}
+@media (max-width: 480px) { .lotto-grid { grid-template-columns: repeat(8, 1fr); } }
+.lotto-num {
+  aspect-ratio: 1; border-radius: 7px; border: 1.5px solid #FCA5A5;
+  background: #FFF; color: #B91C1C; font-weight: 800; font-size: 0.82rem;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: all 0.12s;
+}
+.lotto-num.picked {
+  background: #DC2626; color: #FFF; border-color: #991B1B; transform: scale(1.06);
+  box-shadow: 0 2px 6px rgba(220,38,38,0.4);
+}
+.lotto-ball {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border-radius: 999px;
+  background: linear-gradient(145deg, #FBBF24, #D97706); color: #1F2937;
+  font-weight: 900; font-size: 0.82rem; box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+}
+.lotto-ticket-stub {
+  background: #FEF3C7; border: 1.5px dashed #B45309; border-radius: 10px;
+  padding: 0.65rem 0.75rem; margin-top: 0.5rem; color: #1F2937; font-size: 0.78rem;
+}
+
+/* ===== 3. 擬真台股看盤 App 風（紅漲綠跌） ===== */
+.stk-quote-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.stk-quote-table th {
+  text-align: left; font-size: 0.72rem; color: var(--arc-muted);
+  padding: 0.45rem 0.4rem; border-bottom: 1px solid var(--arc-border);
+}
+.stk-quote-table td {
+  padding: 0.55rem 0.4rem; border-bottom: 1px solid rgba(255,255,255,0.06);
+  vertical-align: middle;
+}
+.stk-up { color: var(--tw-up); font-weight: 800; }
+.stk-down { color: var(--tw-down); font-weight: 800; }
+.stk-flat { color: #D1D5DB; font-weight: 700; }
+.stk-badge-up { background: rgba(239,68,68,0.16); color: #F87171; padding: 2px 6px; border-radius: 6px; font-weight: 800; font-size: 0.74rem; }
+.stk-badge-down { background: rgba(34,197,94,0.16); color: #4ADE80; padding: 2px 6px; border-radius: 6px; font-weight: 800; font-size: 0.74rem; }
+
+/* ===== 4. 公平血條剪刀石頭布 ===== */
+.rps-hp-pips { display: flex; gap: 4px; margin-top: 4px; justify-content: center; flex-wrap: wrap; }
+.rps-pip { width: 16px; height: 10px; border-radius: 3px; background: #22C55E; border: 1px solid rgba(0,0,0,0.4); }
+.rps-pip.enemy { background: #EF4444; }
+.rps-pip.lost { background: rgba(255,255,255,0.12); }
+
+/* ===== 5. 90 秒開圈倖存者 Canvas ===== */
+.surv-canvas-wrap {
+  position: relative; width: 100%; max-width: 440px; margin: 0 auto;
+  border-radius: 16px; overflow: hidden; border: 2px solid var(--arc-border);
+  background: #14181F; touch-action: none;
+}
+#surv-canvas { display: block; width: 100%; height: auto; }
+
+/* Toast */
+#arc-toast {
+  position: fixed; left: 50%; bottom: 4.8rem; transform: translate(-50%, 16px);
+  background: #FF6B00; color: #fff; font-size: 0.8rem; font-weight: 800;
+  padding: 0.5rem 1rem; border-radius: 9999px; opacity: 0; pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s; z-index: 99;
+  box-shadow: 0 6px 20px rgba(255,107,0,0.4); white-space: nowrap;
+}
+#arc-toast.show { opacity: 1; transform: translate(-50%, 0); }

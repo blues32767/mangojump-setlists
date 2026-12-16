@@ -233,6 +233,7 @@ window.addEventListener('pageshow', e => {
 document.addEventListener('DOMContentLoaded', () => {
             initTheme();
             initLayout();
+            initBetaLabUI();
             const loader = document.getElementById('local-loader');
             const meta = S.syncMeta;
 
@@ -939,5 +940,50 @@ Object.assign(window, {
   setPublicPhotoYear,
   togglePublicOnlyAttended,
   refreshPhotoWall,
+  toggleBetaArcade,
+  toggleBetaPetFloat,
 });
 // #endregion global-exposure
+
+// ===== 🧪 實驗室測試功能（Beta）開關（預設關閉；開啟時才動態載入迷你散步寵物，一般訪客 0 負擔） =====
+const LS_BETA_ARCADE = 'mango_beta_arcade';
+const LS_BETA_PET_FLOAT = 'mango_beta_pet_float';
+
+function applyBetaLabState() {
+  const on = localStorage.getItem(LS_BETA_ARCADE) === '1';
+  const floatOn = localStorage.getItem(LS_BETA_PET_FLOAT) !== '0';
+  const chk = document.getElementById('beta-arcade-toggle');
+  const floatChk = document.getElementById('beta-pet-float-toggle');
+  const exp = document.getElementById('beta-lab-expanded');
+  const navLink = document.getElementById('nav-beta-arcade');
+  const mobLink = document.getElementById('mobile-beta-arcade');
+  if (chk) chk.checked = on;
+  if (floatChk) floatChk.checked = floatOn;
+  if (exp) exp.style.display = on ? 'block' : 'none';
+  if (navLink) navLink.style.display = on ? 'inline-flex' : 'none';
+  if (mobLink) mobLink.style.display = on ? 'flex' : 'none';
+
+  if (on && floatOn) {
+    import('./beta-pet-float.js?v=20261216a').then(m => m.mountBetaFloatingPet()).catch(() => {});
+  } else {
+    const existing = document.getElementById('mango-beta-pet-float-host');
+    if (existing) {
+      if (existing._walkTimer) clearInterval(existing._walkTimer);
+      existing.remove();
+    }
+  }
+}
+
+function initBetaLabUI() {
+  applyBetaLabState();
+}
+
+function toggleBetaArcade(checked) {
+  localStorage.setItem(LS_BETA_ARCADE, checked ? '1' : '0');
+  applyBetaLabState();
+}
+
+function toggleBetaPetFloat(checked) {
+  localStorage.setItem(LS_BETA_PET_FLOAT, checked ? '1' : '0');
+  applyBetaLabState();
+}
