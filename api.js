@@ -7,7 +7,7 @@ export const FIRESTORE_BASE_URL = 'https://firestore.googleapis.com/v1/projects/
 export const isGAS = typeof google !== 'undefined' && Boolean(google.script) && Boolean(google.script.run);
 // #endregion api-isGAS
 // #region api-fetchFirestoreDoc
-export function fetchFirestoreDoc(docId, timeoutMs = 3000) {
+export function fetchFirestoreDoc(docId, timeoutMs = 7000) {
             const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
             const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
             return fetch(`${FIRESTORE_BASE_URL}/${encodeURIComponent(docId)}`, {
@@ -56,7 +56,7 @@ export function apiCall(action, payload) {
                         })
                             .then(res => res.json()).then(resolve).catch(reject);
                     } else {
-                        let q = '?action=' + encodeURIComponent(action);
+                        let q = '?action=' + encodeURIComponent(action) + '&_t=' + Date.now();
                         for (let k in payload) {
                             if (payload.hasOwnProperty(k)) q += '&' + encodeURIComponent(k) + '=' + encodeURIComponent(payload[k]);
                         }

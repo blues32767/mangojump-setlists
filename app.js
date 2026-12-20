@@ -7,7 +7,7 @@ import { changeCalMonth, changeEventsCalMonth, jumpEventsCalMonth, mjBuildDayMap
 import { applyCustomN, closeSongModal, customNInput, drawModalChart, openSongModal, openSongModalFromRandom, openSongModalFromSearch, renderAnalysis, renderDropdown, setupAnalysisSearch, showProbabilities } from './analysis.js';
 import { applyTheme, asEnsureBar, asRender, clearEventsMonthFilter, closeAnnouncement, filterEventsListByDate, hideAnnouncement_, initTheme, refreshSecretViews_, renderAnnouncement, renderEventsCards, renderEventsList, renderHeardSongs, renderUpcomingEvents, renderYearBars, setEventsViewMode, setHeardSort, setSelectedYear, toggleAttendedEvents, toggleEventCheckedFromCal, toggleModalLyrics, toggleTheme, updateDashboard, updateNavProfileDisplay } from './ui.js';
 import { copyTextToClipboard, escapeHtml, extractYouTubeId, formatEventDate, isEventAttended, showToast, sortEventsDescending_ } from './utils.js';
-import { apiCall, fetchFirestoreDoc } from './api.js';
+import { apiCall, fetchFirestoreDoc } from './api.js?v=20261220a';
 import { initLayout, setLayout, toggleLayoutPicker } from './layouts.js';
 import { renderTaiwanMap } from './taiwan-map.js';
 import { closeWrapped, openWrapped } from './wrapped.js';
@@ -115,7 +115,11 @@ function switchTab(id) {
             if (targetView) targetView.classList.add('active');
             window.scrollTo(0, 0);
 
-            if (id === 'view-events') renderEventsCalendar();
+            if (id === 'view-events') {
+                renderEventsCalendar();
+                silentRefreshFromFirestore(false);
+            }
+            if (id === 'view-home') silentRefreshFromFirestore(false);
             if (id === 'view-map') renderTaiwanMap({ mode: 'footprints', selectedCity: '' });
             if (id === 'view-gallery') renderPublicPhotoWall();
             if (id === 'view-journey' && S.currentUser) updateDashboard();
@@ -133,7 +137,7 @@ function switchTab(id) {
 document.getElementById('song-modal').addEventListener('click', function (e) { if (e.target === this) closeSongModal(); });
 
 const SWR_INITIAL_KEY = 'mj_swr_initial_v1';
-const RESUME_REFRESH_MS = 3 * 60 * 1000; // 背景切回超過 3 分鐘自動靜默同步
+const RESUME_REFRESH_MS = 15 * 1000; // 背景切回或切換分頁超過 15 秒自動靜默同步
 
 function calcInitialSig(data) {
             try {
@@ -171,8 +175,8 @@ function silentRefreshFromFirestore(force = false) {
 
             meta.refreshing = true;
             Promise.allSettled([
-                fetchFirestoreDoc('initial', 4000),
-                fetchFirestoreDoc('events', 4000)
+                fetchFirestoreDoc('initial', 5000),
+                fetchFirestoreDoc('events', 7000)
             ]).then(([initRes, evRes]) => {
                 let anyOk = false;
                 if (initRes.status === 'fulfilled' && initRes.value && (Array.isArray(initRes.value.upcoming) || initRes.value.songLinks)) {
@@ -228,6 +232,10 @@ window.addEventListener('pageshow', e => {
             if (e && e.persisted) {
                 silentRefreshFromFirestore(true);
             }
+        });
+
+window.addEventListener('focus', () => {
+            silentRefreshFromFirestore(false);
         });
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -406,7 +414,7 @@ function loadBackgroundEvents() {
                     .catch(() => { });
             };
 
-            fetchFirestoreDoc('events', 3000)
+            fetchFirestoreDoc('events', 7000)
                 .then(data => {
                     if (data && Array.isArray(data.events)) applyEventsPayload(data);
                     else fallbackEventsGas();
