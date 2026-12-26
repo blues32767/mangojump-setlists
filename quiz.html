@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <title>芒果醬百題大考驗｜MANGO JUMP 活動資訊站</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261213">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Red+Hat+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="quiz.css?v=20261226a">
+</head>
+<body>
+  <header class="qz-topbar">
+    <div class="qz-topbar-inner">
+      <a href="index.html" class="qz-brand">
+        <span class="qz-dot"></span>
+        <span>MANGO JUMP 百題大考驗</span>
+      </a>
+      <a href="index.html" class="qz-back-link">返回資訊站 ↗</a>
+    </div>
+  </header>
+
+  <main class="qz-container">
+    <!-- 分頁切換：作答區 / 放榜查分與排行 -->
+    <div class="qz-tabs" role="tablist" aria-label="考卷分頁">
+      <button type="button" class="qz-tab active" id="tab-exam" onclick="switchQuizMode('exam')">線上作答</button>
+      <button type="button" class="qz-tab" id="tab-result" onclick="switchQuizMode('result')">成績與排行</button>
+    </div>
+
+    <!-- ===== 模式一：作答區 ===== -->
+    <section id="pane-exam" class="qz-pane active">
+      <!-- 1A. 填答前報到表單 -->
+      <div id="view-setup" class="qz-section">
+        <div class="qz-hero-card">
+          <div class="qz-eyebrow">MANGO JUMP 100-QUESTION CHALLENGE</div>
+          <h1 class="qz-title">芒果醬常識百題大考驗</h1>
+          <p class="qz-lead">共 100 題單選，不限作答時間、支援自動儲存進度。每次開啟皆隨機排列題目與選項順序。</p>
+          <div class="qz-meta-strip">
+            <div class="qz-meta-item">
+              <span class="qz-meta-label">作答截止</span>
+              <span class="qz-meta-val mono">2026/12/28 23:59</span>
+            </div>
+            <div class="qz-meta-item">
+              <span class="qz-meta-label">公布成績與詳解</span>
+              <span class="qz-meta-val mono" id="hero-announce-label">2026/12/29 12:00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 偵測到上次作答進度提示卡 -->
+        <div id="resume-card" class="qz-card qz-resume-card" style="display:none;">
+          <div class="qz-resume-head">
+            <div>
+              <div class="qz-card-title">偵測到上次尚未交卷的作答進度</div>
+              <div class="qz-sub" id="resume-desc">已作答 0 / 100 題</div>
+            </div>
+          </div>
+          <div class="qz-btn-row" style="margin-top:0.75rem;">
+            <button type="button" class="qz-btn primary" onclick="resumeSavedExam()">繼續上次作答</button>
+            <button type="button" class="qz-btn outline" onclick="discardSavedExam()">重新填寫資料</button>
+          </div>
+        </div>
+
+        <!-- 填答前基本資料 -->
+        <div class="qz-card">
+          <div class="qz-card-title">考前資料填寫</div>
+          <p class="qz-sub">交卷後將核發專屬「考卷編號」，請妥善截圖保存，12/29 中午放榜後可憑編號查詢分數與全部 100 題詳解。</p>
+
+          <div class="qz-field">
+            <label for="inp-social">IG / Threads ID <span class="qz-req" id="req-social">必填</span></label>
+            <input type="text" id="inp-social" placeholder="例如：@blues_.g（不含空白）" autocomplete="username">
+            <label class="qz-check-row">
+              <input type="checkbox" id="chk-show-social" checked>
+              <span>成績公布時於排行榜顯示我的 IG / Threads ID（取消勾選則僅顯示暱稱）</span>
+            </label>
+          </div>
+
+          <div class="qz-field">
+            <label for="inp-nickname">顯示暱稱 <span class="qz-req" id="req-nick">必填</span></label>
+            <input type="text" id="inp-nickname" maxlength="24" placeholder="成績排行榜上顯示的名稱">
+          </div>
+
+          <div class="qz-field">
+            <label for="inp-site-id">芒果醬資訊站 ID <span class="qz-opt">選填</span></label>
+            <input type="text" id="inp-site-id" maxlength="32" placeholder="若有「我去哪芒」專屬 ID 可填寫">
+          </div>
+
+          <!-- 截止前顯示：原價讓票意願二選一 -->
+          <div id="group-selector-wrap" class="qz-field">
+            <label>參加意願選擇 <span class="qz-req">必填</span></label>
+            <div class="qz-group-grid">
+              <button type="button" class="qz-group-opt" id="opt-group-ticket" onclick="selectQuizGroup('ticket')">
+                <span class="qz-group-radio"></span>
+                <div class="qz-group-body">
+                  <strong>我需要原價讓票</strong>
+                  <span>列入原價讓票資格與正式排行（同分依交卷時間先後排序；同帳號以最後一次交卷為準）</span>
+                </div>
+              </button>
+              <button type="button" class="qz-group-opt" id="opt-group-fun" onclick="selectQuizGroup('fun')">
+                <span class="qz-group-radio"></span>
+                <div class="qz-group-body">
+                  <strong>我只是好玩的，沒有要票</strong>
+                  <span>列入正式成績排行同樂，不佔用原價讓票名額</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- 截止後自動取代上方選擇器：成績公告與繼續遊玩說明 -->
+          <div id="post-deadline-notice" class="qz-notice-box" style="display:none;">
+            <div class="qz-notice-badge">作答已截止</div>
+            <div class="qz-notice-title" id="pd-title">正式作答已截止・成績公告說明</div>
+            <p class="qz-notice-text" id="pd-text">
+              本次原價讓票與正式排行作答已於 2026/12/28 23:59 截止。主辦方核對名單後將於 2026/12/29 中午 12:00 正式放榜，屆時可憑「考卷編號」查詢個人成績、排名與全 100 題詳解。想單純挑戰的小果子仍可繼續體驗作答（不列入讓票與正式排行）。
+            </p>
+          </div>
+
+          <div id="setup-error" class="qz-error" style="display:none;"></div>
+
+          <button type="button" id="btn-start-exam" class="qz-btn primary full" onclick="startNewExam()">開始作答（共 100 題）</button>
+        </div>
+
+        <!-- 本機曾提交過的考卷編號紀錄 -->
+        <div id="history-codes-card" class="qz-card" style="display:none;">
+          <div class="qz-card-title">此裝置已交卷編號紀錄</div>
+          <div id="history-codes-list" class="qz-history-list"></div>
+        </div>
+      </div>
+
+      <!-- 1B. 作答進行畫面（單題專注＋底部固定導覽） -->
+      <div id="view-taking" class="qz-section" style="display:none;">
+        <div class="qz-exam-sticky-top">
+          <div class="qz-prog-row">
+            <span class="qz-prog-text">第 <strong id="q-pos">1</strong> / <span id="q-total">100</span> 題</span>
+            <span class="qz-prog-answered">已作答 <strong id="q-answered-cnt">0</strong> / 100</span>
+            <button type="button" class="qz-chip-btn" onclick="openQuestionDrawer()">題號卡</button>
+          </div>
+          <div class="qz-prog-track"><div id="q-prog-fill" class="qz-prog-fill"></div></div>
+        </div>
+
+        <article class="qz-card qz-question-card no-copy">
+          <div class="qz-q-meta">
+            <span class="qz-q-num mono" id="q-badge-num">Q01</span>
+            <span class="qz-q-diff" id="q-badge-diff">中等</span>
+          </div>
+          <h2 class="qz-q-text" id="q-text">載入題目中...</h2>
+          <div id="q-options" class="qz-options-list"></div>
+        </article>
+
+        <div class="qz-autosave-hint">作答進度已即時自動存檔，可隨時安心離開稍後繼續。</div>
+
+        <!-- 手機底部固定操作列 -->
+        <div class="qz-bottom-bar">
+          <button type="button" class="qz-btn outline" id="btn-prev" onclick="stepQuestion(-1)">‹ 上一題</button>
+          <button type="button" class="qz-btn ghost" onclick="openQuestionDrawer()">總覽 <span id="drawer-cnt">0/100</span></button>
+          <button type="button" class="qz-btn primary" id="btn-next" onclick="stepQuestion(1)">下一題 ›</button>
+        </div>
+      </div>
+
+      <!-- 1C. 交卷完成回執（盲考不顯示分數，只給考卷編號） -->
+      <div id="view-receipt" class="qz-section" style="display:none;">
+        <div class="qz-card qz-receipt-card">
+          <div class="qz-receipt-tag">已封存提交</div>
+          <h2 class="qz-receipt-title">考卷已成功送出</h2>
+          <p class="qz-sub" id="receipt-sub">感謝參與！為維持公平性，正式放榜前不公開分數與正解。請務必截圖或複製下方考卷編號，於 2026/12/29 中午 12:00 放榜後回來對成績與看每題詳解。</p>
+
+          <div class="qz-code-box">
+            <div class="qz-code-label">你的專屬考卷編號</div>
+            <div class="qz-code-value mono" id="receipt-code">MJ26-0000-XXXX</div>
+            <button type="button" class="qz-btn outline sm" onclick="copyReceiptCode()">複製考卷編號</button>
+          </div>
+
+          <div class="qz-receipt-meta" id="receipt-meta"></div>
+
+          <div id="receipt-practice-score" class="qz-practice-score" style="display:none;"></div>
+
+          <div class="qz-btn-row" style="margin-top:1rem;">
+            <button type="button" class="qz-btn primary" onclick="switchQuizMode('result')">前往查榜專區</button>
+            <button type="button" class="qz-btn outline" onclick="backToSetup()">返回考前頁面</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 模式二：成績查詢與排行榜（12/29 12:00 放榜） ===== -->
+    <section id="pane-result" class="qz-pane">
+      <div class="qz-card">
+        <div class="qz-card-title">以考卷編號查詢成績與每題詳解</div>
+        <p class="qz-sub" id="lookup-sub">2026/12/29 中午 12:00 正式放榜後，輸入你的考卷編號即可查看分數、排名與全部 100 題詳解。</p>
+        <div class="qz-lookup-row">
+          <input type="text" id="inp-lookup-code" placeholder="輸入考卷編號（例：MJ26-0001-XXXX）" style="text-transform:uppercase;">
+          <button type="button" class="qz-btn primary" id="btn-lookup" onclick="lookupExamResult()">查詢</button>
+        </div>
+        <div id="lookup-quick-chips" class="qz-quick-chips"></div>
+        <div id="lookup-status" class="qz-status-msg" style="display:none;"></div>
+      </div>
+
+      <!-- 個人成績與 100 題詳解結果區 -->
+      <div id="lookup-result-root" style="display:none;"></div>
+
+      <!-- 總成績排行榜 -->
+      <div class="qz-card">
+        <div class="qz-lb-head">
+          <div>
+            <div class="qz-card-title" style="margin:0;">正式成績排行榜</div>
+            <div class="qz-sub" style="margin:2px 0 0;" id="lb-subtitle">同分依交卷時間先後排序；同 IG/Threads ID 以最後一次截止前交卷採計。</div>
+          </div>
+          <button type="button" class="qz-chip-btn" onclick="loadLeaderboard()">重新整理</button>
+        </div>
+        <div id="lb-filter-row" class="qz-filter-pills" style="display:none;">
+          <button type="button" class="qz-fpill active" data-lb="all" onclick="setLeaderboardFilter('all')">全部</button>
+          <button type="button" class="qz-fpill" data-lb="ticket" onclick="setLeaderboardFilter('ticket')">原價讓票組</button>
+          <button type="button" class="qz-fpill" data-lb="fun" onclick="setLeaderboardFilter('fun')">純粹好玩組</button>
+        </div>
+        <div id="leaderboard-root" class="qz-lb-body">載入狀態中...</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 100 題題號總覽抽屜（手機上滑式） -->
+  <div id="drawer-backdrop" class="qz-drawer-backdrop" onclick="if(event.target===this) closeQuestionDrawer()">
+    <div class="qz-drawer">
+      <div class="qz-drawer-head">
+        <div>
+          <strong>題號總覽與交卷檢查</strong>
+          <div class="qz-sub" id="drawer-summary" style="margin:2px 0 0;">已作答 0 / 100 題</div>
+        </div>
+        <button type="button" class="qz-close-btn" onclick="closeQuestionDrawer()" aria-label="關閉">✕</button>
+      </div>
+      <div class="qz-drawer-legend">
+        <span><i class="lg-done"></i>已作答</span>
+        <span><i class="lg-todo"></i>未作答</span>
+        <span><i class="lg-cur"></i>目前題目</span>
+        <button type="button" class="qz-chip-btn" id="btn-jump-unanswered" onclick="jumpNextUnanswered()">跳至下一未答</button>
+      </div>
+      <div id="drawer-grid" class="qz-drawer-grid"></div>
+      <div class="qz-drawer-foot">
+        <button type="button" class="qz-btn primary full" id="btn-submit-exam" onclick="confirmSubmitExam()">確認交卷</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="qz-toast" class="qz-toast"></div>
+  <script type="module" src="quiz.js?v=20261226a"></script>
+</body>
+</html>
