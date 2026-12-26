@@ -74,28 +74,9 @@
         <!-- 填答前基本資料 -->
         <div class="qz-card">
           <div class="qz-card-title">考前資料填寫</div>
-          <p class="qz-sub">交卷後將核發專屬「考卷編號」，請妥善截圖保存，12/29 中午放榜後可憑編號查詢分數與全部 100 題詳解。</p>
+          <p class="qz-sub">資料僅需填寫一次，下次開啟將由本機自動帶入。交卷後將核發專屬「考卷編號」，12/29 中午放榜後可憑編號查詢分數與全部 100 題詳解。</p>
 
-          <div class="qz-field">
-            <label for="inp-social">IG / Threads ID <span class="qz-req" id="req-social">必填</span></label>
-            <input type="text" id="inp-social" placeholder="例如：@blues_.g（不含空白）" autocomplete="username">
-            <label class="qz-check-row">
-              <input type="checkbox" id="chk-show-social">
-              <span>成績公布時於排行榜顯示我的 IG / Threads ID（未勾選則僅顯示暱稱）</span>
-            </label>
-          </div>
-
-          <div class="qz-field">
-            <label for="inp-nickname">顯示暱稱 <span class="qz-req" id="req-nick">必填</span></label>
-            <input type="text" id="inp-nickname" maxlength="24" placeholder="成績排行榜上顯示的名稱">
-          </div>
-
-          <div class="qz-field">
-            <label for="inp-site-id">芒果醬資訊站 ID <span class="qz-opt">選填</span></label>
-            <input type="text" id="inp-site-id" maxlength="32" placeholder="若有「我去哪芒」專屬 ID 可填寫">
-          </div>
-
-          <!-- 截止前顯示：原價讓票意願二選一 -->
+          <!-- 1. 讓票意願（最上面；截止後自動取代為成績公告說明） -->
           <div id="group-selector-wrap" class="qz-field">
             <label>參加意願選擇 <span class="qz-req">必填</span></label>
             <div class="qz-group-grid">
@@ -123,6 +104,29 @@
             <p class="qz-notice-text" id="pd-text">
               本次原價讓票與正式排行作答已於 2026/12/28 23:59 截止。主辦方核對名單後將於 2026/12/29 中午 12:00 正式放榜，屆時可憑「考卷編號」查詢個人成績、排名與全 100 題詳解。想單純挑戰的小果子仍可繼續體驗作答（不列入讓票與正式排行）。
             </p>
+          </div>
+
+          <!-- 2. 顯示暱稱 -->
+          <div class="qz-field">
+            <label for="inp-nickname">顯示暱稱 <span class="qz-req" id="req-nick">必填</span></label>
+            <input type="text" id="inp-nickname" maxlength="24" placeholder="成績排行榜上顯示的名稱">
+          </div>
+
+          <!-- 3. IG / Threads ID（選填，原價讓票聯繫用） -->
+          <div class="qz-field">
+            <label for="inp-social">IG / Threads ID <span class="qz-opt">選填</span></label>
+            <input type="text" id="inp-social" placeholder="原價讓票聯繫用（例如：@blues_.g），未填寫不列入原價讓票" autocomplete="username">
+            <div style="font-size:0.75rem;color:var(--muted);margin-top:0.35rem;">原價讓票聯繫用；若未填寫將不會列入原價讓票名單。</div>
+            <label class="qz-check-row">
+              <input type="checkbox" id="chk-show-social">
+              <span>成績公布時於排行榜顯示我的 IG / Threads ID（未勾選則僅顯示暱稱）</span>
+            </label>
+          </div>
+
+          <!-- 4. 芒果醬資訊站 ID -->
+          <div class="qz-field">
+            <label for="inp-site-id">芒果醬資訊站 ID <span class="qz-opt">選填</span></label>
+            <input type="text" id="inp-site-id" maxlength="32" placeholder="若有「我去哪芒」專屬 ID 可填寫">
           </div>
 
           <div id="setup-error" class="qz-error" style="display:none;"></div>
@@ -273,6 +277,6 @@
   </div>
 
   <div id="qz-toast" class="qz-toast"></div>
-  <script type="module" src="quiz.js?v=20261226c"></script>
+  <script type="module" src="quiz.js?v=20261226d"></script>
 </body>
 </html>

@@ -4,6 +4,7 @@ import { LS_AUTO } from './state.js';
 
 const LS_QUIZ_DRAFT = 'mj_quiz_2026_draft_v1';
 const LS_QUIZ_CODES = 'mj_quiz_2026_codes_v1';
+const LS_QUIZ_PROFILE = 'mj_quiz_2026_profile_v1';
 const FALLBACK_DEADLINE_ISO = '2026-12-28T23:59:59+08:00';
 
 const Q = {
@@ -75,6 +76,17 @@ function getSavedCodes() {
     const arr = raw ? JSON.parse(raw) : [];
     return Array.isArray(arr) ? arr : [];
   } catch (e) { return []; }
+}
+
+function saveLocalProfile(p) {
+  try { localStorage.setItem(LS_QUIZ_PROFILE, JSON.stringify(p)); } catch (e) {}
+}
+
+function loadLocalProfile() {
+  try {
+    const raw = localStorage.getItem(LS_QUIZ_PROFILE);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
 }
 
 function addSavedCode(entry) {
@@ -252,10 +264,23 @@ export function startNewExam() {
   const siteId = (document.getElementById('inp-site-id').value || '').trim().toUpperCase();
 
   if (!Q.status.isClosed) {
-    if (!socialId) return showErr('請填寫 IG 或 Threads ID。');
-    if (!nickname) return showErr('請填寫排行榜顯示暱稱。');
-    if (!Q.selectedGroup) return showErr('請先選擇參加意願（需要原價讓票／只是好玩的）。');
+    if (!Q.selectedGroup) return showErr('請先選擇參加意願（我需要原價讓票／我只是好玩的）。');
+    if (!nickname) return showErr('請填寫顯示暱稱。');
+    if (Q.selectedGroup === 'ticket' && !socialId) {
+      return showErr('選擇「我需要原價讓票」請填寫 IG / Threads ID（原價讓票聯繫用）；若不方便填寫請改選「我只是好玩的，沒有要票」。');
+    }
   }
+
+  const effectiveGroup = Q.status.isClosed ? 'practice' : (Q.selectedGroup === 'ticket' && socialId ? 'ticket' : 'fun');
+
+  // 儲存使用者本機考前資料，下次開啟自動帶入免重填
+  saveLocalProfile({
+    group: Q.selectedGroup,
+    nickname,
+    socialId,
+    showSocial,
+    siteId
+  });
 
   // 每次開新考卷皆隨機打亂 100 題順序與每題 4 個選項順序
   const order = shuffle(Q.bank.map(q => q.id));
@@ -270,7 +295,7 @@ export function startNewExam() {
       showSocial,
       nickname: nickname || '練習小果子',
       siteId,
-      group: Q.status.isClosed ? 'practice' : Q.selectedGroup
+      group: effectiveGroup
     },
     order,
     optMaps,
@@ -916,7 +941,21 @@ async function initQuizPage() {
   window.setLeaderboardFilter = setLeaderboardFilter;
   window.quickLookupCode = quickLookupCode;
 
-  // 自動帶入主站已登入的芒果醬資訊站 ID
+  // 帶入本機記憶的考前資料（只要填過一次，下次自動帶入）
+  const savedProfile = loadLocalProfile();
+  if (savedProfile) {
+    const nickInp = document.getElementById('inp-nickname');
+    const socInp = document.getElementById('inp-social');
+    const showSocChk = document.getElementById('chk-show-social');
+    const siteInp = document.getElementById('inp-site-id');
+    if (nickInp && savedProfile.nickname) nickInp.value = savedProfile.nickname;
+    if (socInp && savedProfile.socialId) socInp.value = savedProfile.socialId;
+    if (showSocChk && typeof savedProfile.showSocial === 'boolean') showSocChk.checked = savedProfile.showSocial;
+    if (siteInp && savedProfile.siteId) siteInp.value = savedProfile.siteId;
+    if (savedProfile.group === 'ticket' || savedProfile.group === 'fun') selectQuizGroup(savedProfile.group);
+  }
+
+  // 自動帶入主站已登入的芒果醬資訊站 ID（若本機尚無紀錄）
   try {
     const autoId = (localStorage.getItem(LS_AUTO) || '').trim().toUpperCase();
     const siteInp = document.getElementById('inp-site-id');
