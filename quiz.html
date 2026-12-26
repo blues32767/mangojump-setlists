@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Red+Hat+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="quiz.css?v=20261226a">
+  <link rel="stylesheet" href="quiz.css?v=20261226b">
 </head>
 <body>
   <header class="qz-topbar">
@@ -137,32 +137,51 @@
         </div>
       </div>
 
-      <!-- 1B. 作答進行畫面（單題專注＋底部固定導覽） -->
+      <!-- 1B. 作答進行畫面（支援：預設一次列出 100 題 / 切換一題一題自動跳題 ＋ 保留反黃） -->
       <div id="view-taking" class="qz-section" style="display:none;">
         <div class="qz-exam-sticky-top">
           <div class="qz-prog-row">
-            <span class="qz-prog-text">第 <strong id="q-pos">1</strong> / <span id="q-total">100</span> 題</span>
-            <span class="qz-prog-answered">已作答 <strong id="q-answered-cnt">0</strong> / 100</span>
-            <button type="button" class="qz-chip-btn" onclick="openQuestionDrawer()">題號卡</button>
+            <span class="qz-prog-text">已作答 <strong id="q-answered-cnt">0</strong> / <span id="q-total">100</span></span>
+            <span class="qz-prog-flagged" id="q-flagged-pill" style="display:none;">保留 <strong id="q-flagged-cnt">0</strong></span>
+            <div class="qz-view-switch" role="group" aria-label="作答顯示方式">
+              <button type="button" class="qz-vs-btn active" id="btn-mode-list" onclick="setExamDisplayMode('list')">全部列出</button>
+              <button type="button" class="qz-vs-btn" id="btn-mode-single" onclick="setExamDisplayMode('single')">一題一題</button>
+            </div>
           </div>
           <div class="qz-prog-track"><div id="q-prog-fill" class="qz-prog-fill"></div></div>
         </div>
 
-        <article class="qz-card qz-question-card no-copy">
-          <div class="qz-q-meta">
-            <span class="qz-q-num mono" id="q-badge-num">Q01</span>
-            <span class="qz-q-diff" id="q-badge-diff">中等</span>
+        <!-- 一次列出 100 題容器（預設） -->
+        <div id="exam-list-wrap" class="no-copy">
+          <div id="q-all-list"></div>
+          <div class="qz-card" style="text-align:center;margin-top:0.5rem;">
+            <div class="qz-sub" id="list-bottom-summary" style="margin-bottom:0.65rem;">請確認所有題目皆已完成作答</div>
+            <button type="button" class="qz-btn primary full" onclick="openQuestionDrawer()">檢查題號總覽並交卷</button>
           </div>
-          <h2 class="qz-q-text" id="q-text">載入題目中...</h2>
-          <div id="q-options" class="qz-options-list"></div>
-        </article>
+        </div>
 
-        <div class="qz-autosave-hint">作答進度已即時自動存檔，可隨時安心離開稍後繼續。</div>
+        <!-- 一題一題作答容器 -->
+        <div id="exam-single-wrap" style="display:none;">
+          <article class="qz-card qz-question-card no-copy" id="q-single-card">
+            <div class="qz-q-meta">
+              <div style="display:flex;align-items:center;gap:0.45rem;">
+                <span class="qz-q-num mono" id="q-badge-num">Q01</span>
+                <span class="qz-q-diff" id="q-badge-diff">中等</span>
+                <span class="qz-q-pos-sub mono" id="q-pos-sub">1 / 100</span>
+              </div>
+              <button type="button" class="qz-flag-btn" id="btn-single-flag" onclick="toggleCurrentFlag()">保留</button>
+            </div>
+            <h2 class="qz-q-text" id="q-text">載入題目中...</h2>
+            <div id="q-options" class="qz-options-list"></div>
+            <div id="q-autonext-bar" class="qz-autonext-bar" style="display:none;">已選擇，即將前往下一題...</div>
+          </article>
+          <div class="qz-autosave-hint">單題模式選完答案停頓 1 秒自動跳下一題；不確定可先點右上角「保留」（反黃）。</div>
+        </div>
 
         <!-- 手機底部固定操作列 -->
-        <div class="qz-bottom-bar">
+        <div class="qz-bottom-bar" id="exam-bottom-bar">
           <button type="button" class="qz-btn outline" id="btn-prev" onclick="stepQuestion(-1)">‹ 上一題</button>
-          <button type="button" class="qz-btn ghost" onclick="openQuestionDrawer()">總覽 <span id="drawer-cnt">0/100</span></button>
+          <button type="button" class="qz-btn ghost" onclick="openQuestionDrawer()">題號卡 <span id="drawer-cnt">0/100</span></button>
           <button type="button" class="qz-btn primary" id="btn-next" onclick="stepQuestion(1)">下一題 ›</button>
         </div>
       </div>
@@ -239,9 +258,11 @@
       </div>
       <div class="qz-drawer-legend">
         <span><i class="lg-done"></i>已作答</span>
+        <span><i class="lg-flag"></i>保留</span>
         <span><i class="lg-todo"></i>未作答</span>
-        <span><i class="lg-cur"></i>目前題目</span>
-        <button type="button" class="qz-chip-btn" id="btn-jump-unanswered" onclick="jumpNextUnanswered()">跳至下一未答</button>
+        <span><i class="lg-cur"></i>目前</span>
+        <button type="button" class="qz-chip-btn" onclick="jumpNextFlagged()">下個保留</button>
+        <button type="button" class="qz-chip-btn" id="btn-jump-unanswered" onclick="jumpNextUnanswered()">下個未答</button>
       </div>
       <div id="drawer-grid" class="qz-drawer-grid"></div>
       <div class="qz-drawer-foot">
@@ -251,6 +272,6 @@
   </div>
 
   <div id="qz-toast" class="qz-toast"></div>
-  <script type="module" src="quiz.js?v=20261226a"></script>
+  <script type="module" src="quiz.js?v=20261226b"></script>
 </body>
 </html>

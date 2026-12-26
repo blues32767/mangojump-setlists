@@ -18,7 +18,8 @@ const Q = {
     postDeadlineText: '本次原價讓票與正式排行作答已於 2026/12/28 23:59 截止。主辦方核對名單後將於 2026/12/29 中午 12:00 正式放榜，屆時可憑「考卷編號」查詢個人成績、排名與全 100 題詳解。想單純挑戰的小果子仍可繼續體驗作答（不列入讓票與正式排行）。'
   },
   selectedGroup: '',
-  session: null, // { profile, order:[qid...], optMaps:{qid:['C','A','D','B']}, answers:{qid:'A'}, curIdx:0, startedAt }
+  session: null, // { profile, order:[qid...], optMaps:{qid:['C','A','D','B']}, answers:{qid:'A'}, flagged:{qid:true}, displayMode:'list'|'single', curIdx:0, startedAt }
+  autoNextTimer: null,
   leaderboard: null,
   lbFilter: 'all',
   reviewData: null,
@@ -228,20 +229,24 @@ export function startNewExam() {
     order,
     optMaps,
     answers: {},
+    flagged: {},
+    displayMode: 'list', // 預設一次往下列出 100 題
     curIdx: 0,
     startedAt: Date.now()
   };
   saveDraft();
   showExamSubView('taking');
-  renderCurrentQuestion();
+  renderExamView();
 }
 
 export function resumeSavedExam() {
   const draft = loadDraft();
   if (!draft) return showToast('找不到上次進度');
+  if (!draft.flagged) draft.flagged = {};
+  if (!draft.displayMode) draft.displayMode = 'list';
   Q.session = draft;
   showExamSubView('taking');
-  renderCurrentQuestion();
+  renderExamView();
 }
 
 export function discardSavedExam() {
@@ -252,7 +257,110 @@ export function discardSavedExam() {
   showToast('已清除暫存進度');
 }
 
-// ===== 單題渲染與作答 =====
+// ===== 顯示模式切換（預設全部列出 100 題 / 一題一題自動跳題） =====
+function cancelAutoNext() {
+  if (Q.autoNextTimer) {
+    clearTimeout(Q.autoNextTimer);
+    Q.autoNextTimer = null;
+  }
+  const bar = document.getElementById('q-autonext-bar');
+  if (bar) bar.style.display = 'none';
+}
+
+export function setExamDisplayMode(mode) {
+  if (!Q.session) return;
+  cancelAutoNext();
+  Q.session.displayMode = mode === 'single' ? 'single' : 'list';
+  saveDraft();
+  renderExamView();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function updateProgressHeader() {
+  const s = Q.session;
+  if (!s) return;
+  const total = s.order.length;
+  const answeredCnt = Object.keys(s.answers || {}).length;
+  const flaggedCnt = Object.keys(s.flagged || {}).filter(k => s.flagged[k]).length;
+
+  document.getElementById('q-total').textContent = total;
+  document.getElementById('q-answered-cnt').textContent = answeredCnt;
+  document.getElementById('drawer-cnt').textContent = `${answeredCnt}/${total}`;
+  document.getElementById('q-prog-fill').style.width = `${Math.round((answeredCnt / total) * 100)}%`;
+
+  const flagPill = document.getElementById('q-flagged-pill');
+  const flagCntEl = document.getElementById('q-flagged-cnt');
+  if (flagPill && flagCntEl) {
+    flagCntEl.textContent = flaggedCnt;
+    flagPill.style.display = flaggedCnt > 0 ? 'inline-block' : 'none';
+  }
+
+  const listSum = document.getElementById('list-bottom-summary');
+  if (listSum) {
+    listSum.textContent = `目前已作答 ${answeredCnt} / ${total} 題${flaggedCnt > 0 ? `（另有 ${flaggedCnt} 題標記保留）` : ''}`;
+  }
+
+  const isSingle = s.displayMode === 'single';
+  document.getElementById('btn-mode-list').classList.toggle('active', !isSingle);
+  document.getElementById('btn-mode-single').classList.toggle('active', isSingle);
+}
+
+function renderExamView() {
+  const s = Q.session;
+  if (!s) return;
+  const isSingle = s.displayMode === 'single';
+  document.getElementById('exam-list-wrap').style.display = isSingle ? 'none' : 'block';
+  document.getElementById('exam-single-wrap').style.display = isSingle ? 'block' : 'none';
+
+  const prevBtn = document.getElementById('btn-prev');
+  const nextBtn = document.getElementById('btn-next');
+  if (isSingle) {
+    prevBtn.style.display = 'inline-flex';
+    nextBtn.style.display = 'inline-flex';
+    renderCurrentQuestion();
+  } else {
+    prevBtn.style.display = 'none';
+    nextBtn.style.display = 'inline-flex';
+    nextBtn.textContent = '檢查並交卷';
+    renderAllQuestionsList();
+  }
+  updateProgressHeader();
+}
+
+function renderAllQuestionsList() {
+  const s = Q.session;
+  const root = document.getElementById('q-all-list');
+  if (!s || !root) return;
+  const displayLabels = ['A', 'B', 'C', 'D'];
+
+  root.innerHTML = s.order.map((qid, i) => {
+    const item = Q.byId[qid];
+    if (!item) return '';
+    const optOrder = s.optMaps[qid] || ['A', 'B', 'C', 'D'];
+    const pickedOrigKey = s.answers[qid] || '';
+    const isFlagged = Boolean(s.flagged && s.flagged[qid]);
+    return `
+      <article class="qz-card qz-question-card ${isFlagged ? 'is-flagged' : ''}" id="q-card-${i}">
+        <div class="qz-q-meta">
+          <div style="display:flex;align-items:center;gap:0.45rem;">
+            <span class="qz-q-num mono">Q${String(i + 1).padStart(2, '0')}</span>
+            <span class="qz-q-diff">${esc(item.diff || '中等')}</span>
+          </div>
+          <button type="button" class="qz-flag-btn ${isFlagged ? 'flagged' : ''}" id="flag-btn-${qid}" onclick="toggleQuestionFlag(${qid}, ${i})">${isFlagged ? '已保留' : '保留'}</button>
+        </div>
+        <h2 class="qz-q-text">${esc(item.q)}</h2>
+        <div class="qz-options-list" id="opts-list-${qid}">
+          ${optOrder.map((origKey, oi) => `
+            <button type="button" class="qz-opt-btn ${pickedOrigKey === origKey ? 'selected' : ''}" onclick="pickAnswer(${qid}, '${origKey}', ${i})">
+              <span class="qz-opt-letter">${displayLabels[oi]}</span>
+              <span>${esc(item.options[origKey] || '')}</span>
+            </button>
+          `).join('')}
+        </div>
+      </article>`;
+  }).join('');
+}
+
 function renderCurrentQuestion() {
   const s = Q.session;
   if (!s) return;
@@ -263,15 +371,18 @@ function renderCurrentQuestion() {
   const item = Q.byId[qid];
   if (!item) return;
 
-  const answeredCnt = Object.keys(s.answers || {}).length;
-  document.getElementById('q-pos').textContent = idx + 1;
-  document.getElementById('q-total').textContent = total;
-  document.getElementById('q-answered-cnt').textContent = answeredCnt;
-  document.getElementById('drawer-cnt').textContent = `${answeredCnt}/${total}`;
-  document.getElementById('q-prog-fill').style.width = `${Math.round((answeredCnt / total) * 100)}%`;
+  const isFlagged = Boolean(s.flagged && s.flagged[qid]);
+  const card = document.getElementById('q-single-card');
+  if (card) card.classList.toggle('is-flagged', isFlagged);
+  const fBtn = document.getElementById('btn-single-flag');
+  if (fBtn) {
+    fBtn.classList.toggle('flagged', isFlagged);
+    fBtn.textContent = isFlagged ? '已保留' : '保留';
+  }
 
   document.getElementById('q-badge-num').textContent = `Q${String(idx + 1).padStart(2, '0')}`;
   document.getElementById('q-badge-diff').textContent = item.diff || '中等';
+  document.getElementById('q-pos-sub').textContent = `${idx + 1} / ${total}`;
   document.getElementById('q-text').textContent = item.q;
 
   const optOrder = s.optMaps[qid] || ['A', 'B', 'C', 'D'];
@@ -281,7 +392,7 @@ function renderCurrentQuestion() {
   document.getElementById('q-options').innerHTML = optOrder.map((origKey, i) => {
     const selected = pickedOrigKey === origKey;
     return `
-      <button type="button" class="qz-opt-btn ${selected ? 'selected' : ''}" onclick="pickAnswer(${qid}, '${origKey}')">
+      <button type="button" class="qz-opt-btn ${selected ? 'selected' : ''}" onclick="pickAnswer(${qid}, '${origKey}', ${idx})">
         <span class="qz-opt-letter">${displayLabels[i]}</span>
         <span>${esc(item.options[origKey] || '')}</span>
       </button>`;
@@ -290,22 +401,92 @@ function renderCurrentQuestion() {
   const prevBtn = document.getElementById('btn-prev');
   const nextBtn = document.getElementById('btn-next');
   prevBtn.disabled = idx === 0;
-  if (idx === total - 1) {
-    nextBtn.textContent = '檢查並交卷';
+  nextBtn.textContent = idx === total - 1 ? '檢查並交卷' : '下一題 ›';
+  updateProgressHeader();
+}
+
+export function pickAnswer(qid, origKey, listIdx = -1) {
+  const s = Q.session;
+  if (!s) return;
+  cancelAutoNext();
+  s.answers[qid] = origKey;
+  if (listIdx >= 0) s.curIdx = listIdx;
+  saveDraft();
+
+  if (s.displayMode === 'single') {
+    renderCurrentQuestion();
+    // 單題模式：選完答案停 1 秒讀取後自動跳下一題
+    const total = s.order.length;
+    if (s.curIdx < total - 1) {
+      const bar = document.getElementById('q-autonext-bar');
+      if (bar) {
+        bar.textContent = '已選擇，1 秒後自動前往下一題...';
+        bar.style.display = 'block';
+      }
+      const targetIdx = s.curIdx + 1;
+      Q.autoNextTimer = setTimeout(() => {
+        Q.autoNextTimer = null;
+        if (!Q.session || Q.session.displayMode !== 'single') return;
+        Q.session.curIdx = targetIdx;
+        saveDraft();
+        const b = document.getElementById('q-autonext-bar');
+        if (b) b.style.display = 'none';
+        renderCurrentQuestion();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }, 1000);
+    } else {
+      showToast('已答完最後一題，可點擊右下角「檢查並交卷」');
+    }
   } else {
-    nextBtn.textContent = '下一題 ›';
+    // 列表模式：僅原地更新該題按鈕選取狀態（零跳動、零重繪 100 題）
+    const box = document.getElementById(`opts-list-${qid}`);
+    if (box) {
+      const optOrder = s.optMaps[qid] || ['A', 'B', 'C', 'D'];
+      Array.from(box.children).forEach((btn, i) => {
+        btn.classList.toggle('selected', optOrder[i] === origKey);
+      });
+    }
+    updateProgressHeader();
   }
 }
 
-export function pickAnswer(qid, origKey) {
-  if (!Q.session) return;
-  Q.session.answers[qid] = origKey;
+export function toggleQuestionFlag(qid, listIdx = -1) {
+  const s = Q.session;
+  if (!s) return;
+  if (!s.flagged) s.flagged = {};
+  const nextVal = !s.flagged[qid];
+  if (nextVal) s.flagged[qid] = true;
+  else delete s.flagged[qid];
   saveDraft();
-  renderCurrentQuestion();
+
+  if (s.displayMode === 'single') {
+    renderCurrentQuestion();
+  } else {
+    const card = document.getElementById(`q-card-${listIdx}`);
+    if (card) card.classList.toggle('is-flagged', nextVal);
+    const btn = document.getElementById(`flag-btn-${qid}`);
+    if (btn) {
+      btn.classList.toggle('flagged', nextVal);
+      btn.textContent = nextVal ? '已保留' : '保留';
+    }
+    updateProgressHeader();
+  }
+  showToast(nextVal ? '已標記保留（題號卡反黃），查完可再回來填寫' : '已取消保留標記');
+}
+
+export function toggleCurrentFlag() {
+  if (!Q.session) return;
+  const qid = Q.session.order[Q.session.curIdx];
+  toggleQuestionFlag(qid, Q.session.curIdx);
 }
 
 export function stepQuestion(delta) {
   if (!Q.session) return;
+  cancelAutoNext();
+  if (Q.session.displayMode !== 'single') {
+    openQuestionDrawer();
+    return;
+  }
   const total = Q.session.order.length;
   const next = Q.session.curIdx + delta;
   if (next >= total) {
@@ -323,15 +504,19 @@ export function stepQuestion(delta) {
 export function openQuestionDrawer() {
   const s = Q.session;
   if (!s) return;
+  cancelAutoNext();
   const total = s.order.length;
   const answeredCnt = Object.keys(s.answers || {}).length;
-  document.getElementById('drawer-summary').textContent = `已作答 ${answeredCnt} / ${total} 題（尚餘 ${total - answeredCnt} 題未答）`;
+  const flaggedCnt = Object.keys(s.flagged || {}).filter(k => s.flagged[k]).length;
+  document.getElementById('drawer-summary').textContent = `已作答 ${answeredCnt} / ${total} 題 · 保留 ${flaggedCnt} 題 · 未答 ${total - answeredCnt} 題`;
 
   const grid = document.getElementById('drawer-grid');
   grid.innerHTML = s.order.map((qid, i) => {
     const isCur = i === s.curIdx;
     const isDone = Boolean(s.answers[qid]);
-    return `<button type="button" class="qz-grid-cell ${isCur ? 'cur' : (isDone ? 'done' : '')}" onclick="jumpToQuestion(${i})">${i + 1}</button>`;
+    const isFlagged = Boolean(s.flagged && s.flagged[qid]);
+    const cls = [isCur ? 'cur' : '', isDone ? 'done' : '', isFlagged ? 'flagged' : ''].filter(Boolean).join(' ');
+    return `<button type="button" class="qz-grid-cell ${cls}" onclick="jumpToQuestion(${i})">${i + 1}</button>`;
   }).join('');
 
   document.getElementById('drawer-backdrop').classList.add('show');
@@ -343,11 +528,31 @@ export function closeQuestionDrawer() {
 
 export function jumpToQuestion(idx) {
   if (!Q.session) return;
+  cancelAutoNext();
   Q.session.curIdx = idx;
   saveDraft();
   closeQuestionDrawer();
-  renderCurrentQuestion();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (Q.session.displayMode === 'single') {
+    renderCurrentQuestion();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else {
+    const el = document.getElementById(`q-card-${idx}`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+export function jumpNextFlagged() {
+  const s = Q.session;
+  if (!s) return;
+  const total = s.order.length;
+  for (let offset = 1; offset <= total; offset++) {
+    const idx = (s.curIdx + offset) % total;
+    if (s.flagged && s.flagged[s.order[idx]]) {
+      jumpToQuestion(idx);
+      return;
+    }
+  }
+  showToast('目前沒有標記「保留」的題目');
 }
 
 export function jumpNextUnanswered() {
@@ -640,6 +845,10 @@ async function initQuizPage() {
   window.resumeSavedExam = resumeSavedExam;
   window.discardSavedExam = discardSavedExam;
   window.pickAnswer = pickAnswer;
+  window.setExamDisplayMode = setExamDisplayMode;
+  window.toggleQuestionFlag = toggleQuestionFlag;
+  window.toggleCurrentFlag = toggleCurrentFlag;
+  window.jumpNextFlagged = jumpNextFlagged;
   window.stepQuestion = stepQuestion;
   window.openQuestionDrawer = openQuestionDrawer;
   window.closeQuestionDrawer = closeQuestionDrawer;
