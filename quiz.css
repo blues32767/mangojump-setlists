@@ -444,6 +444,15 @@ html, body {
   background: #FEF08A;
   color: #854D0E;
 }
+.qz-timer-pill {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--subtle);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
 .qz-flag-btn {
   border: 1px solid var(--border-strong);
   background: var(--surface);

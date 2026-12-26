@@ -18,8 +18,9 @@ const Q = {
     postDeadlineText: '本次原價讓票與正式排行作答已於 2026/12/28 23:59 截止。主辦方核對名單後將於 2026/12/29 中午 12:00 正式放榜，屆時可憑「考卷編號」查詢個人成績、排名與全 100 題詳解。想單純挑戰的小果子仍可繼續體驗作答（不列入讓票與正式排行）。'
   },
   selectedGroup: '',
-  session: null, // { profile, order:[qid...], optMaps:{qid:['C','A','D','B']}, answers:{qid:'A'}, flagged:{qid:true}, displayMode:'list'|'single', curIdx:0, startedAt }
+  session: null, // { profile, order:[qid...], optMaps:{qid:['C','A','D','B']}, answers:{qid:'A'}, flagged:{qid:true}, displayMode:'list'|'single', curIdx:0, startedAt, elapsedSec:0 }
   autoNextTimer: null,
+  timerInterval: null,
   leaderboard: null,
   lbFilter: 'all',
   reviewData: null,
@@ -113,7 +114,52 @@ function showExamSubView(name) {
   document.getElementById('view-setup').style.display = name === 'setup' ? 'block' : 'none';
   document.getElementById('view-taking').style.display = name === 'taking' ? 'block' : 'none';
   document.getElementById('view-receipt').style.display = name === 'receipt' ? 'block' : 'none';
+  if (name === 'taking') startExamTimer();
+  else stopExamTimer();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function fmtDuration(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  const mm = String(mins).padStart(2, '0');
+  const ss = String(rem).padStart(2, '0');
+  return hrs > 0 ? `${hrs}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+function fmtDurationZh(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  if (hrs > 0) return `${hrs} 小時 ${mins} 分 ${rem} 秒`;
+  if (mins > 0) return `${mins} 分 ${rem} 秒`;
+  return `${rem} 秒`;
+}
+
+function updateTimerUI() {
+  const el = document.getElementById('q-timer-display');
+  if (el && Q.session) el.textContent = fmtDuration(Q.session.elapsedSec || 0);
+}
+
+function startExamTimer() {
+  stopExamTimer();
+  updateTimerUI();
+  Q.timerInterval = setInterval(() => {
+    if (!Q.session || document.hidden) return;
+    Q.session.elapsedSec = (Number(Q.session.elapsedSec) || 0) + 1;
+    updateTimerUI();
+    if (Q.session.elapsedSec % 5 === 0) saveDraft();
+  }, 1000);
+}
+
+function stopExamTimer() {
+  if (Q.timerInterval) {
+    clearInterval(Q.timerInterval);
+    Q.timerInterval = null;
+  }
 }
 
 export function selectQuizGroup(g) {
@@ -232,7 +278,8 @@ export function startNewExam() {
     flagged: {},
     displayMode: 'list', // 預設一次往下列出 100 題
     curIdx: 0,
-    startedAt: Date.now()
+    startedAt: Date.now(),
+    elapsedSec: 0
   };
   saveDraft();
   showExamSubView('taking');
@@ -244,6 +291,7 @@ export function resumeSavedExam() {
   if (!draft) return showToast('找不到上次進度');
   if (!draft.flagged) draft.flagged = {};
   if (!draft.displayMode) draft.displayMode = 'list';
+  if (typeof draft.elapsedSec !== 'number') draft.elapsedSec = 0;
   Q.session = draft;
   showExamSubView('taking');
   renderExamView();
@@ -584,6 +632,7 @@ export async function confirmSubmitExam() {
   const btn = document.getElementById('btn-submit-exam');
   if (btn) { btn.disabled = true; btn.textContent = '交卷封存中...'; }
 
+  const elapsedSec = Math.max(0, Math.floor(Number(s.elapsedSec) || 0));
   try {
     const res = await callQuizGas('quizSubmit', {
       socialId: s.profile.socialId,
@@ -591,6 +640,7 @@ export async function confirmSubmitExam() {
       nickname: s.profile.nickname,
       siteId: s.profile.siteId,
       group: s.profile.group,
+      elapsedSec,
       answers: s.answers
     });
     if (!res || !res.success) {
@@ -599,6 +649,7 @@ export async function confirmSubmitExam() {
     }
 
     closeQuestionDrawer();
+    stopExamTimer();
     clearDraft();
     Q.session = null;
 
@@ -606,6 +657,7 @@ export async function confirmSubmitExam() {
       code: res.examCode,
       nickname: s.profile.nickname,
       submittedAt: res.submittedAt,
+      elapsedSec,
       isPractice: Boolean(res.isPractice)
     });
 
@@ -614,6 +666,7 @@ export async function confirmSubmitExam() {
       <div>暱稱：<strong>${esc(s.profile.nickname)}</strong></div>
       ${s.profile.socialId ? `<div>IG / Threads ID：<strong>${esc(s.profile.socialId)}</strong>（排行榜${s.profile.showSocial ? '公開顯示' : '隱藏'}）</div>` : ''}
       <div>參加組別：<strong>${res.isPractice ? '截止後練習' : (s.profile.group === 'ticket' ? '需要原價讓票' : '純粹好玩')}</strong></div>
+      <div>作答時間：<strong class="mono">${esc(fmtDurationZh(elapsedSec))}</strong></div>
       <div>交卷時間：<span class="mono">${esc(res.submittedAt)}</span></div>
     `;
 

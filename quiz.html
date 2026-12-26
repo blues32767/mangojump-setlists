@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Red+Hat+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="quiz.css?v=20261226b">
+  <link rel="stylesheet" href="quiz.css?v=20261226c">
 </head>
 <body>
   <header class="qz-topbar">
@@ -142,6 +142,7 @@
         <div class="qz-exam-sticky-top">
           <div class="qz-prog-row">
             <span class="qz-prog-text">已作答 <strong id="q-answered-cnt">0</strong> / <span id="q-total">100</span></span>
+            <span class="qz-timer-pill mono" id="q-timer-display">00:00</span>
             <span class="qz-prog-flagged" id="q-flagged-pill" style="display:none;">保留 <strong id="q-flagged-cnt">0</strong></span>
             <div class="qz-view-switch" role="group" aria-label="作答顯示方式">
               <button type="button" class="qz-vs-btn active" id="btn-mode-list" onclick="setExamDisplayMode('list')">全部列出</button>
@@ -272,6 +273,6 @@
   </div>
 
   <div id="qz-toast" class="qz-toast"></div>
-  <script type="module" src="quiz.js?v=20261226b"></script>
+  <script type="module" src="quiz.js?v=20261226c"></script>
 </body>
 </html>
