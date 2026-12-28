@@ -967,7 +967,7 @@ async function initQuizPage() {
 
   // 載入純題目公開題庫（零答案）與 GAS 即時狀態
   const [bankRes, statusRes] = await Promise.allSettled([
-    fetch('./quiz-bank-public.json?v=20261226a', { cache: 'no-store' }).then(r => r.json()),
+    fetch('./quiz-bank-public.json?v=20261228a', { cache: 'no-store' }).then(r => r.json()),
     callQuizGas('quizStatus')
   ]);
 
