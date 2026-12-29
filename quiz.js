@@ -187,25 +187,45 @@ function applyStatusUI() {
   const heroAnn = document.getElementById('hero-announce-label');
   if (heroAnn) heroAnn.textContent = st.announceLabel;
 
+  const heroLead = document.getElementById('hero-lead');
+  const setupTitle = document.getElementById('setup-card-title');
+  const setupSub = document.getElementById('setup-card-sub');
   const groupWrap = document.getElementById('group-selector-wrap');
-  const pdBox = document.getElementById('post-deadline-notice');
+  const optIds = document.getElementById('optional-ids-wrap');
   const startBtn = document.getElementById('btn-start-exam');
   const reqSocial = document.getElementById('req-social');
   const reqNick = document.getElementById('req-nick');
+  const archiveBadge = document.getElementById('archive-badge');
+  const archiveResTitle = document.getElementById('archive-result-title');
+  const archiveResDesc = document.getElementById('archive-result-desc');
 
   if (st.isClosed) {
     if (groupWrap) groupWrap.style.display = 'none';
-    if (pdBox) pdBox.style.display = 'block';
-    const pdTitle = document.getElementById('pd-title');
-    const pdText = document.getElementById('pd-text');
-    if (pdTitle) pdTitle.textContent = st.postDeadlineTitle;
-    if (pdText) pdText.textContent = st.postDeadlineText;
-    if (startBtn) startBtn.textContent = '仍想挑戰練習作答（共 100 題）';
+    if (optIds) optIds.open = false;
     if (reqSocial) { reqSocial.textContent = '選填'; reqSocial.className = 'qz-opt'; }
     if (reqNick) { reqNick.textContent = '選填'; reqNick.className = 'qz-opt'; }
+
+    if (st.released) {
+      if (heroLead) heroLead.textContent = '共 100 題芒果醬常識單選，涵蓋團史、歌詞、MV 彩蛋與冷知識！不限時間、支援自動存檔、每次隨機出題，交卷後立即揭曉成績與全 100 題詳解。';
+      if (setupTitle) setupTitle.textContent = '開始百題挑戰';
+      if (setupSub) setupSub.textContent = '輸入暱稱即可開考（下次由本機自動帶入）。交卷後當場顯示分數、答對／答錯題目與完整詳解，並收錄於「截止後練習組」。';
+      if (startBtn) startBtn.textContent = '開始挑戰（共 100 題）';
+      if (archiveBadge) { archiveBadge.textContent = '已放榜'; archiveBadge.classList.add('released'); }
+      if (archiveResTitle) archiveResTitle.textContent = '已公布：正式成績與排行（2026/12/28 23:59 前）';
+      if (archiveResDesc) archiveResDesc.textContent = '原價讓票活動已圓滿截止並正式放榜，可前往「成績與排行」查看完整榜單或輸入考卷編號看詳解。';
+    } else {
+      if (heroLead) heroLead.textContent = '共 100 題芒果醬常識單選，涵蓋團史、歌詞、MV 彩蛋與冷知識！不限作答時間、支援自動存檔，每次開考皆隨機出題。';
+      if (setupTitle) setupTitle.textContent = '挑戰練習作答';
+      if (setupSub) setupSub.textContent = `原價讓票活動已於 2026/12/28 23:59 截止，將於 ${st.announceLabel} 放榜。想單純挑戰的小果子仍可輸入暱稱開考（列入「截止後練習組」）。`;
+      if (startBtn) startBtn.textContent = '開始練習挑戰（共 100 題）';
+      if (archiveBadge) { archiveBadge.textContent = '已截止'; archiveBadge.classList.remove('released'); }
+      if (archiveResTitle) archiveResTitle.textContent = '正式成績與排行（2026/12/28 23:59 前）';
+      if (archiveResDesc) archiveResDesc.textContent = `主辦方核對名單中，將於 ${st.announceLabel} 正式公布榜單與全 100 題詳解。`;
+    }
   } else {
     if (groupWrap) groupWrap.style.display = 'block';
-    if (pdBox) pdBox.style.display = 'none';
+    if (optIds) optIds.open = true;
+    if (setupTitle) setupTitle.textContent = '考前資料填寫';
     if (startBtn) startBtn.textContent = '開始作答（共 100 題）';
   }
 }

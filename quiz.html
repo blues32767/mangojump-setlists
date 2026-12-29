@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Red+Hat+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="quiz.css?v=20261226c">
+  <link rel="stylesheet" href="quiz.css?v=20261229a">
 </head>
 <body>
   <header class="qz-topbar">
@@ -37,16 +37,7 @@
         <div class="qz-hero-card">
           <div class="qz-eyebrow">MANGO JUMP 100-QUESTION CHALLENGE</div>
           <h1 class="qz-title">芒果醬百題大考驗</h1>
-          <p class="qz-lead">共 100 題單選，不限作答時間、支援自動儲存進度，隨時都能開考挑戰！每次開啟皆隨機排列題目與選項順序。</p>
-          <div class="qz-rule-box" style="margin-top:0.85rem;padding:0.8rem 0.95rem;border-radius:10px;background:var(--subtle);font-size:0.8rem;color:var(--muted);line-height:1.65;">
-            <div style="font-weight:800;color:var(--text);margin-bottom:0.3rem;">原價讓票與計分規則</div>
-            <div>・正式作答截止：<strong class="mono">2026/12/28 23:59</strong>（截止後仍可隨時繼續遊玩挑戰，僅不列入原價讓票與正式排行）。</div>
-            <div>・公布成績與詳解：<strong class="mono" id="hero-announce-label">2026/12/29 中午 12:00</strong>。</div>
-            <div>・公布成績後，將主動透過 IG 或 Threads 私訊「原價讓票組」前兩名（前兩名，每人各一張）。</div>
-            <div>・若私訊後 <strong>6 小時內未回覆</strong>，將依序遞補下一位。</div>
-            <div>・面交時間地點：<strong>2026/12/31 台北松江南京站 09:00–15:00</strong>。</div>
-            <div>・成績採計：同一 IG / Threads ID 以<strong>最後一次交卷成績</strong>為主；同分依交卷時間先後排序。</div>
-          </div>
+          <p class="qz-lead" id="hero-lead">共 100 題芒果醬常識單選，涵蓋團史、歌詞、MV 彩蛋與冷知識！不限作答時間、支援自動存檔，每次開考皆隨機出題。</p>
         </div>
 
         <!-- 偵測到上次作答進度提示卡 -->
@@ -65,10 +56,10 @@
 
         <!-- 填答前基本資料 -->
         <div class="qz-card">
-          <div class="qz-card-title">考前資料填寫</div>
-          <p class="qz-sub">資料僅需填寫一次，下次開啟將由本機自動帶入。交卷後將核發專屬「考卷編號」，12/29 中午放榜後可憑編號查詢分數與全部 100 題詳解。</p>
+          <div class="qz-card-title" id="setup-card-title">開始百題挑戰</div>
+          <p class="qz-sub" id="setup-card-sub">填寫暱稱即可開考（下次開啟將由本機自動帶入）。交卷後將核發專屬「考卷編號」，可查詢分數與全部 100 題詳解。</p>
 
-          <!-- 1. 讓票意願（最上面；截止後自動取代為成績公告說明） -->
+          <!-- 1. 讓票意願（僅截止前顯示） -->
           <div id="group-selector-wrap" class="qz-field">
             <label>參加意願選擇 <span class="qz-req">必填</span></label>
             <div class="qz-group-grid">
@@ -89,41 +80,34 @@
             </div>
           </div>
 
-          <!-- 截止後自動取代上方選擇器：成績公告與繼續遊玩說明 -->
-          <div id="post-deadline-notice" class="qz-notice-box" style="display:none;">
-            <div class="qz-notice-badge">作答已截止</div>
-            <div class="qz-notice-title" id="pd-title">正式作答已截止・成績公告說明</div>
-            <p class="qz-notice-text" id="pd-text">
-              本次原價讓票與正式排行作答已於 2026/12/28 23:59 截止。主辦方核對名單後將於 2026/12/29 中午 12:00 正式放榜，屆時可憑「考卷編號」查詢個人成績、排名與全 100 題詳解。想單純挑戰的小果子仍可繼續體驗作答（不列入讓票與正式排行）。
-            </p>
-          </div>
-
           <!-- 2. 顯示暱稱 -->
           <div class="qz-field">
             <label for="inp-nickname">顯示暱稱 <span class="qz-req" id="req-nick">必填</span></label>
-            <input type="text" id="inp-nickname" maxlength="24" placeholder="成績排行榜上顯示的名稱">
+            <input type="text" id="inp-nickname" maxlength="24" placeholder="成績排行榜上顯示的名稱（例：小果子）">
           </div>
 
-          <!-- 3. IG / Threads ID（選填，原價讓票聯繫用） -->
-          <div class="qz-field">
-            <label for="inp-social">IG / Threads ID <span class="qz-opt">選填</span></label>
-            <input type="text" id="inp-social" placeholder="原價讓票聯繫用（例如：@blues_.g），未填寫不列入原價讓票" autocomplete="username">
-            <div style="font-size:0.75rem;color:var(--muted);margin-top:0.35rem;">原價讓票聯繫用；若未填寫將不會列入原價讓票名單。</div>
-            <label class="qz-check-row">
-              <input type="checkbox" id="chk-show-social">
-              <span>成績公布時於排行榜顯示我的 IG / Threads ID（未勾選則僅顯示暱稱）</span>
-            </label>
-          </div>
-
-          <!-- 4. 芒果醬資訊站 ID -->
-          <div class="qz-field">
-            <label for="inp-site-id">芒果醬資訊站 ID <span class="qz-opt">選填</span></label>
-            <input type="text" id="inp-site-id" maxlength="32" placeholder="若有「我去哪芒」專屬 ID 可填寫">
-          </div>
+          <!-- 3 & 4. 社群 ID 與資訊站 ID（截止後可收合，讓一般粉絲一鍵開考） -->
+          <details id="optional-ids-wrap" class="qz-opt-details">
+            <summary id="optional-ids-summary">進階選填：IG / Threads ID、芒果醬資訊站 ID</summary>
+            <div class="qz-opt-details-body">
+              <div class="qz-field">
+                <label for="inp-social">IG / Threads ID <span class="qz-opt" id="req-social">選填</span></label>
+                <input type="text" id="inp-social" placeholder="例如：@blues_.g（選填）" autocomplete="username">
+                <label class="qz-check-row">
+                  <input type="checkbox" id="chk-show-social">
+                  <span>排行榜顯示我的 IG / Threads ID（未勾選則僅顯示暱稱）</span>
+                </label>
+              </div>
+              <div class="qz-field" style="margin-bottom:0;">
+                <label for="inp-site-id">芒果醬資訊站 ID <span class="qz-opt">選填</span></label>
+                <input type="text" id="inp-site-id" maxlength="32" placeholder="若有「我去哪芒」專屬 ID 可填寫">
+              </div>
+            </div>
+          </details>
 
           <div id="setup-error" class="qz-error" style="display:none;"></div>
 
-          <button type="button" id="btn-start-exam" class="qz-btn primary full" onclick="startNewExam()">開始作答（共 100 題）</button>
+          <button type="button" id="btn-start-exam" class="qz-btn primary full" onclick="startNewExam()">開始挑戰（共 100 題）</button>
         </div>
 
         <!-- 本機曾提交過的考卷編號紀錄 -->
@@ -131,6 +115,34 @@
           <div class="qz-card-title">此裝置已交卷編號紀錄</div>
           <div id="history-codes-list" class="qz-history-list"></div>
         </div>
+
+        <!-- 原價讓票活動資訊欄（收合式元件，移至作答卡片下方，含已公布成績與排行入口） -->
+        <details id="giveaway-archive-box" class="qz-archive-box">
+          <summary class="qz-archive-summary">
+            <div>
+              <span class="qz-archive-badge" id="archive-badge">已截止</span>
+              <span class="qz-archive-title">原價讓票活動資訊與規則（2026/12/28 23:59 前）</span>
+            </div>
+            <span class="qz-archive-chev" aria-hidden="true">▾</span>
+          </summary>
+          <div class="qz-archive-body">
+            <div class="qz-archive-result-bar" id="archive-result-bar">
+              <div>
+                <strong id="archive-result-title">正式成績與排行（2026/12/28 23:59 前）</strong>
+                <div id="archive-result-desc" style="font-size:0.76rem;color:var(--muted);margin-top:2px;">預計於 2026/12/29 中午 12:00 正式公布，可憑考卷編號查詢成績與全 100 題詳解。</div>
+              </div>
+              <button type="button" class="qz-btn outline" style="white-space:nowrap;padding:0.45rem 0.85rem;font-size:0.8rem;" onclick="switchQuizMode('result')">查看成績與排行 →</button>
+            </div>
+            <div class="qz-archive-rules">
+              <div style="font-weight:800;color:var(--text);margin-bottom:0.25rem;">原價讓票與計分規則</div>
+              <div>・正式作答截止：<strong class="mono">2026/12/28 23:59</strong>（截止後仍可隨時遊玩挑戰，成績列入「截止後練習組」，不列入原價讓票與正式排行）。</div>
+              <div>・公布成績與詳解：<strong class="mono" id="hero-announce-label">2026/12/29 中午 12:00</strong>。</div>
+              <div>・公布成績後，將主動透過 IG 或 Threads 私訊「原價讓票組」前兩名（前兩名，每人各一張）；若私訊後 <strong>6 小時內未回覆</strong>，依序遞補下一位。</div>
+              <div>・面交時間地點：<strong>2026/12/31 台北松江南京站 09:00–15:00</strong>。</div>
+              <div>・成績採計：同一 IG / Threads ID 以<strong>最後一次交卷成績</strong>為主；同分依交卷時間先後排序。</div>
+            </div>
+          </div>
+        </details>
       </div>
 
       <!-- 1B. 作答進行畫面（支援：預設一次列出 100 題 / 切換一題一題自動跳題 ＋ 保留反黃） -->
@@ -272,6 +284,6 @@
   </div>
 
   <div id="qz-toast" class="qz-toast"></div>
-  <script type="module" src="quiz.js?v=20261229b"></script>
+  <script type="module" src="quiz.js?v=20261229c"></script>
 </body>
 </html>
