@@ -1018,11 +1018,11 @@ function renderLeaderboard() {
       <table class="qz-lb-table">
         <thead>
           <tr>
-            <th style="width:42px;">名次</th>
+            <th style="width:40px;white-space:nowrap;">名次</th>
             <th>暱稱 / ID</th>
+            <th style="text-align:right;white-space:nowrap;">分數</th>
             <th style="white-space:nowrap;">組別</th>
             <th style="white-space:nowrap;">交卷時間</th>
-            <th style="text-align:right;white-space:nowrap;">分數</th>
           </tr>
         </thead>
         <tbody>
@@ -1033,9 +1033,9 @@ function renderLeaderboard() {
                 <div style="font-weight:700;">${esc(r.nickname)}</div>
                 ${r.socialDisplay ? `<div style="font-size:0.72rem;color:var(--muted);">${esc(r.socialDisplay)}</div>` : ''}
               </td>
+              <td class="mono" style="text-align:right;font-weight:800;color:${!isPracticeTab && i < 3 ? 'var(--accent-dark)' : 'var(--text)'};">${r.score}</td>
               <td style="white-space:nowrap;"><span style="font-size:0.72rem;padding:2px 6px;border-radius:6px;background:var(--subtle);color:var(--muted);">${r.group === '需要原價讓票' ? '原價讓票' : (r.group === '截止後練習' ? '截止後練習' : '好玩同樂')}</span></td>
               <td class="mono" style="font-size:0.72rem;color:var(--muted);white-space:nowrap;" title="${esc(r.submittedAt || '')}">${esc(fmtShortSubmitTime(r.submittedAt))}</td>
-              <td class="mono" style="text-align:right;font-weight:800;">${r.score}</td>
             </tr>
           `).join('')}
         </tbody>
