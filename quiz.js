@@ -917,7 +917,7 @@ function renderLookupResult() {
         <div class="mono" style="font-size:1.85rem;font-weight:900;color:var(--accent-dark);">${d.score} <span style="font-size:0.95rem;color:var(--muted);">/ ${d.total}</span></div>
       </div>
       <div style="font-size:0.82rem;color:var(--text);margin-top:0.4rem;font-weight:700;">${esc(rankLine)}</div>
-      <div style="font-size:0.76rem;color:var(--muted);margin-top:0.2rem;">交卷時間：${esc(d.submittedAt)}</div>
+      <div style="font-size:0.76rem;color:var(--muted);margin-top:0.2rem;">交卷時間：${esc(fmtFullSubmitTime(d.submittedAt))}</div>
     </div>
 
     <div class="qz-card">
@@ -974,9 +974,25 @@ export function setLeaderboardFilter(f) {
 
 function fmtShortSubmitTime(str) {
   const s = String(str || '').trim();
-  // 將 "2026/12/26 21:26:21" 精簡為 "12/26 21:26:21"，保留精確秒數方便比對同分先後
   const m = s.match(/^\d{4}\/(\d{1,2}\/\d{1,2}\s+\d{1,2}:\d{2}(?::\d{2})?)/);
-  return m ? m[1] : s;
+  if (m) return m[1];
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) {
+    const pad = n => String(n).padStart(2, '0');
+    return `${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+  return s;
+}
+
+function fmtFullSubmitTime(str) {
+  const s = String(str || '').trim();
+  if (/^\d{4}\/\d{1,2}\/\d{1,2}/.test(s)) return s;
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) {
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+  return s;
 }
 
 function renderLeaderboard() {
