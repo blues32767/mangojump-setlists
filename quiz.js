@@ -1064,7 +1064,7 @@ async function loadAnalyticsDashboard() {
   if (!Q.analytics) {
     root.innerHTML = '<div class="qz-card"><div style="font-size:0.84rem;color:var(--muted);padding:0.6rem 0;">載入試題分析資料中...</div></div>';
     try {
-      const res = await fetch('./quiz-analytics-2026.json?v=20261229a', { cache: 'no-store' });
+      const res = await fetch('./quiz-analytics-2026.json?v=20261229b', { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       Q.analytics = await res.json();
     } catch (e) {
@@ -1457,7 +1457,7 @@ async function initQuizPage() {
 
   // 載入純題目公開題庫（零答案）與 GAS 即時狀態
   const [bankRes, statusRes] = await Promise.allSettled([
-    fetch('./quiz-bank-public.json?v=20261228a', { cache: 'no-store' }).then(r => r.json()),
+    fetch('./quiz-bank-public.json?v=20261229b', { cache: 'no-store' }).then(r => r.json()),
     callQuizGas('quizStatus')
   ]);
 
