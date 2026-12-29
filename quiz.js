@@ -14,7 +14,7 @@ const Q = {
   status: {
     deadlineIso: FALLBACK_DEADLINE_ISO,
     isClosed: Date.now() > Date.parse(FALLBACK_DEADLINE_ISO),
-    released: false,
+    released: true,
     announceLabel: '2026/12/29 中午 12:00',
     postDeadlineTitle: '正式作答已截止・成績公告說明',
     postDeadlineText: '本次原價讓票與正式排行作答已於 2026/12/28 23:59 截止。主辦方核對名單後將於 2026/12/29 中午 12:00 正式放榜，屆時可憑「考卷編號」查詢個人成績、排名與全 100 題詳解。想單純挑戰的小果子仍可繼續體驗作答（不列入讓票與正式排行）。'

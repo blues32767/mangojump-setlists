@@ -87,7 +87,7 @@ html, body {
 /* 分頁切換 */
 .qz-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 0.4rem;
   padding: 0.3rem;
   background: var(--subtle);
