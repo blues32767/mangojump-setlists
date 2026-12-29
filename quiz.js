@@ -26,6 +26,8 @@ const Q = {
   lbFilter: 'all',
   reviewData: null,
   reviewOnlyWrong: false,
+  receiptReviewData: null,
+  receiptOnlyWrong: false,
   submitting: false
 };
 
@@ -696,15 +698,33 @@ export async function confirmSubmitExam() {
     `;
 
     const psEl = document.getElementById('receipt-practice-score');
+    const rrEl = document.getElementById('receipt-review-root');
     if (res.released && res.isPractice && typeof res.score === 'number') {
+      const wrongCnt = (res.total || 100) - res.score;
       psEl.style.display = 'block';
-      psEl.textContent = `本次練習得分：${res.score} / ${res.total} 分（可至「成績與排行」輸入編號看完整詳解）`;
+      psEl.innerHTML = `本次測驗得分：<strong class="mono" style="font-size:1.15rem;">${res.score} / ${res.total} 分</strong>（答對 ${res.score} 題・答錯 ${wrongCnt} 題）`;
+      if (Array.isArray(res.review) && res.review.length && rrEl) {
+        Q.receiptReviewData = {
+          score: res.score,
+          total: res.total,
+          review: res.review
+        };
+        Q.receiptOnlyWrong = false;
+        renderReceiptReview();
+      } else if (rrEl) {
+        rrEl.style.display = 'none';
+        rrEl.innerHTML = '';
+      }
     } else {
       psEl.style.display = 'none';
+      if (rrEl) {
+        rrEl.style.display = 'none';
+        rrEl.innerHTML = '';
+      }
     }
 
     showExamSubView('receipt');
-    showToast('交卷成功，請記得截圖保存考卷編號');
+    showToast(res.released && res.isPractice ? '交卷完成！下方已顯示成績與逐題詳解' : '交卷成功，請記得截圖保存考卷編號');
   } catch (e) {
     alert('網路連線異常，您的作答進度已安全保留在本機，請稍後重試交卷。');
   } finally {
@@ -774,6 +794,55 @@ export function setReviewFilter(onlyWrong) {
   renderLookupResult();
 }
 
+export function setReceiptReviewFilter(onlyWrong) {
+  Q.receiptOnlyWrong = Boolean(onlyWrong);
+  renderReceiptReview();
+}
+
+function buildReviewItemsHtml(list) {
+  return list.map(it => `
+    <div class="qz-review-item">
+      <div style="display:flex;align-items:center;gap:0.45rem;margin-bottom:0.35rem;flex-wrap:wrap;">
+        <span class="qz-q-num mono">Q${String(it.id).padStart(2, '0')}</span>
+        <span class="qz-q-diff">${esc(it.diff)}</span>
+        <span class="qz-review-tag ${it.correct ? 'ok' : 'ng'}">${it.correct ? '答對 ✓' : '答錯'}</span>
+      </div>
+      <div style="font-weight:700;font-size:0.93rem;margin-bottom:0.35rem;">${esc(it.q)}</div>
+      <div style="font-size:0.82rem;line-height:1.6;">
+        <div>你的作答：<strong>${it.picked ? `${it.picked}. ${esc(it.options[it.picked] || '')}` : '（未作答）'}</strong></div>
+        <div style="color:var(--ok);">正確答案：<strong>${it.ans}. ${esc(it.options[it.ans] || '')}</strong></div>
+      </div>
+      ${(it.expl || it.srcTitle || it.srcUrl) ? `
+        <div class="qz-review-expl">
+          ${it.expl ? `<div>解析：${esc(it.expl)}</div>` : ''}
+          ${(it.srcTitle || it.srcUrl) ? `<div style="margin-top:3px;">來源：${it.srcUrl ? `<a href="${encodeURI(it.srcUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-dark);font-weight:700;">${esc(it.srcTitle || '查看來源連結')} ↗</a>` : esc(it.srcTitle)}</div>` : ''}
+        </div>
+      ` : ''}
+    </div>
+  `).join('');
+}
+
+function renderReceiptReview() {
+  const d = Q.receiptReviewData;
+  const root = document.getElementById('receipt-review-root');
+  if (!d || !root) return;
+  const wrongCnt = d.review.filter(r => !r.correct).length;
+  const list = Q.receiptOnlyWrong ? d.review.filter(r => !r.correct) : d.review;
+  root.style.display = 'block';
+  root.innerHTML = `
+    <div class="qz-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem;">
+        <div class="qz-card-title" style="margin:0;">逐題詳解（${list.length} 題）</div>
+        <div class="qz-filter-pills" style="margin:0;">
+          <button type="button" class="qz-fpill ${!Q.receiptOnlyWrong ? 'active' : ''}" onclick="setReceiptReviewFilter(false)">全部 ${d.total} 題</button>
+          <button type="button" class="qz-fpill ${Q.receiptOnlyWrong ? 'active' : ''}" onclick="setReceiptReviewFilter(true)">只看答錯（${wrongCnt}）</button>
+        </div>
+      </div>
+      <div>${buildReviewItemsHtml(list)}</div>
+    </div>
+  `;
+}
+
 function renderLookupResult() {
   const d = Q.reviewData;
   const root = document.getElementById('lookup-result-root');
@@ -809,28 +878,7 @@ function renderLookupResult() {
           <button type="button" class="qz-fpill ${Q.reviewOnlyWrong ? 'active' : ''}" onclick="setReviewFilter(true)">只看答錯（${d.total - d.score}）</button>
         </div>
       </div>
-      <div>
-        ${list.map(it => `
-          <div class="qz-review-item">
-            <div style="display:flex;align-items:center;gap:0.45rem;margin-bottom:0.35rem;flex-wrap:wrap;">
-              <span class="qz-q-num mono">Q${String(it.id).padStart(2, '0')}</span>
-              <span class="qz-q-diff">${esc(it.diff)}</span>
-              <span class="qz-review-tag ${it.correct ? 'ok' : 'ng'}">${it.correct ? '答對 ✓' : '答錯'}</span>
-            </div>
-            <div style="font-weight:700;font-size:0.93rem;margin-bottom:0.35rem;">${esc(it.q)}</div>
-            <div style="font-size:0.82rem;line-height:1.6;">
-              <div>你的作答：<strong>${it.picked ? `${it.picked}. ${esc(it.options[it.picked] || '')}` : '（未作答）'}</strong></div>
-              <div style="color:var(--ok);">正確答案：<strong>${it.ans}. ${esc(it.options[it.ans] || '')}</strong></div>
-            </div>
-            ${(it.expl || it.srcTitle) ? `
-              <div class="qz-review-expl">
-                ${it.expl ? `<div>解析：${esc(it.expl)}</div>` : ''}
-                ${it.srcTitle ? `<div style="margin-top:3px;">來源：${it.srcUrl ? `<a href="${encodeURI(it.srcUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-dark);font-weight:700;">${esc(it.srcTitle)} ↗</a>` : esc(it.srcTitle)}</div>` : ''}
-              </div>
-            ` : ''}
-          </div>
-        `).join('')}
-      </div>
+      <div>${buildReviewItemsHtml(list)}</div>
     </div>
   `;
 }
@@ -884,16 +932,22 @@ function fmtShortSubmitTime(str) {
 function renderLeaderboard() {
   const root = document.getElementById('leaderboard-root');
   if (!root || !Q.leaderboard) return;
-  let list = Q.leaderboard.entries || [];
+  const isPracticeTab = Q.lbFilter === 'practice';
+  let list = isPracticeTab ? (Q.leaderboard.practiceEntries || []) : (Q.leaderboard.entries || []);
   if (Q.lbFilter === 'ticket') list = list.filter(x => x.group === '需要原價讓票');
   else if (Q.lbFilter === 'fun') list = list.filter(x => x.group !== '需要原價讓票');
 
   if (!list.length) {
-    root.innerHTML = '<div style="font-size:0.84rem;color:var(--muted);padding:0.75rem 0;">此分類目前尚無紀錄。</div>';
+    root.innerHTML = `<div style="font-size:0.84rem;color:var(--muted);padding:0.75rem 0;">${isPracticeTab ? '目前尚無截止後練習紀錄。' : '此分類目前尚無紀錄。'}</div>`;
     return;
   }
 
+  const practiceNote = isPracticeTab
+    ? '<div style="font-size:0.76rem;color:var(--muted);margin-bottom:0.6rem;padding:0.45rem 0.65rem;border-radius:8px;background:var(--subtle);">此區僅列出 12/28 23:59 截止後之練習作答，不列入「全部（正式）」排名與原價讓票名單。</div>'
+    : '';
+
   root.innerHTML = `
+    ${practiceNote}
     <div style="overflow-x:auto;">
       <table class="qz-lb-table">
         <thead>
@@ -908,12 +962,12 @@ function renderLeaderboard() {
         <tbody>
           ${list.map((r, i) => `
             <tr>
-              <td class="mono" style="font-weight:800;color:${i < 3 ? 'var(--accent-dark)' : 'var(--muted)'};">#${i + 1}</td>
+              <td class="mono" style="font-weight:800;color:${!isPracticeTab && i < 3 ? 'var(--accent-dark)' : 'var(--muted)'};">#${i + 1}</td>
               <td>
                 <div style="font-weight:700;">${esc(r.nickname)}</div>
                 ${r.socialDisplay ? `<div style="font-size:0.72rem;color:var(--muted);">${esc(r.socialDisplay)}</div>` : ''}
               </td>
-              <td style="white-space:nowrap;"><span style="font-size:0.72rem;padding:2px 6px;border-radius:6px;background:var(--subtle);color:var(--muted);">${r.group === '需要原價讓票' ? '原價讓票' : '好玩同樂'}</span></td>
+              <td style="white-space:nowrap;"><span style="font-size:0.72rem;padding:2px 6px;border-radius:6px;background:var(--subtle);color:var(--muted);">${r.group === '需要原價讓票' ? '原價讓票' : (r.group === '截止後練習' ? '截止後練習' : '好玩同樂')}</span></td>
               <td class="mono" style="font-size:0.72rem;color:var(--muted);white-space:nowrap;" title="${esc(r.submittedAt || '')}">${esc(fmtShortSubmitTime(r.submittedAt))}</td>
               <td class="mono" style="text-align:right;font-weight:800;">${r.score}</td>
             </tr>
@@ -946,6 +1000,7 @@ async function initQuizPage() {
   window.backToSetup = backToSetup;
   window.lookupExamResult = lookupExamResult;
   window.setReviewFilter = setReviewFilter;
+  window.setReceiptReviewFilter = setReceiptReviewFilter;
   window.loadLeaderboard = loadLeaderboard;
   window.setLeaderboardFilter = setLeaderboardFilter;
   window.quickLookupCode = quickLookupCode;

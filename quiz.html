@@ -205,6 +205,8 @@
             <button type="button" class="qz-btn outline" onclick="backToSetup()">返回考前頁面</button>
           </div>
         </div>
+        <!-- 放榜後截止後練習交卷：直接顯示成績與對錯詳解 -->
+        <div id="receipt-review-root" style="display:none;margin-top:1rem;"></div>
       </div>
     </section>
 
@@ -234,9 +236,10 @@
           <button type="button" class="qz-chip-btn" onclick="loadLeaderboard()">重新整理</button>
         </div>
         <div id="lb-filter-row" class="qz-filter-pills" style="display:none;">
-          <button type="button" class="qz-fpill active" data-lb="all" onclick="setLeaderboardFilter('all')">全部</button>
+          <button type="button" class="qz-fpill active" data-lb="all" onclick="setLeaderboardFilter('all')">全部（正式）</button>
           <button type="button" class="qz-fpill" data-lb="ticket" onclick="setLeaderboardFilter('ticket')">原價讓票組</button>
           <button type="button" class="qz-fpill" data-lb="fun" onclick="setLeaderboardFilter('fun')">純粹好玩組</button>
+          <button type="button" class="qz-fpill" data-lb="practice" onclick="setLeaderboardFilter('practice')">截止後練習組</button>
         </div>
         <div id="leaderboard-root" class="qz-lb-body">載入狀態中...</div>
       </div>
@@ -269,6 +272,6 @@
   </div>
 
   <div id="qz-toast" class="qz-toast"></div>
-  <script type="module" src="quiz.js?v=20261229a"></script>
+  <script type="module" src="quiz.js?v=20261229b"></script>
 </body>
 </html>
