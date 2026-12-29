@@ -5,6 +5,7 @@ import { LS_AUTO } from './state.js';
 const LS_QUIZ_DRAFT = 'mj_quiz_2026_draft_v1';
 const LS_QUIZ_CODES = 'mj_quiz_2026_codes_v1';
 const LS_QUIZ_PROFILE = 'mj_quiz_2026_profile_v1';
+const LS_QUIZ_UNLOCKED = 'mj_quiz_2026_unlocked_v1';
 const FALLBACK_DEADLINE_ISO = '2026-12-28T23:59:59+08:00';
 
 const Q = {
@@ -28,6 +29,14 @@ const Q = {
   reviewOnlyWrong: false,
   receiptReviewData: null,
   receiptOnlyWrong: false,
+  analytics: null,
+  anGroup: 'all',      // 'all' | 'mid' | 'high' | 'god' | 'compare'
+  anMetric: 'wrong',   // 'wrong' | 'right'
+  anSort: 'wrong_desc',
+  anDiff: 'ALL',
+  anQuery: '',
+  anSpot: 'all_hard',  // 'all_hard' | 'god_miss' | 'high_miss' | 'disc'
+  anOpenIds: {},
   submitting: false
 };
 
@@ -91,10 +100,22 @@ function loadLocalProfile() {
   } catch (e) { return null; }
 }
 
+function markAnalyticsUnlocked() {
+  try { localStorage.setItem(LS_QUIZ_UNLOCKED, '1'); } catch (e) {}
+}
+
+function isAnalyticsUnlocked() {
+  try {
+    if (localStorage.getItem(LS_QUIZ_UNLOCKED) === '1') return true;
+  } catch (e) {}
+  return getSavedCodes().length > 0;
+}
+
 function addSavedCode(entry) {
   const list = getSavedCodes().filter(x => x.code !== entry.code);
   list.unshift(entry);
   try { localStorage.setItem(LS_QUIZ_CODES, JSON.stringify(list.slice(0, 10))); } catch (e) {}
+  markAnalyticsUnlocked();
   renderHistoryCodes();
 }
 
@@ -115,11 +136,19 @@ async function callQuizGas(action, payload = null) {
 export function switchQuizMode(mode) {
   document.getElementById('tab-exam').classList.toggle('active', mode === 'exam');
   document.getElementById('tab-result').classList.toggle('active', mode === 'result');
+  const tabAn = document.getElementById('tab-analytics');
+  if (tabAn) tabAn.classList.toggle('active', mode === 'analytics');
+
   document.getElementById('pane-exam').classList.toggle('active', mode === 'exam');
   document.getElementById('pane-result').classList.toggle('active', mode === 'result');
+  const paneAn = document.getElementById('pane-analytics');
+  if (paneAn) paneAn.classList.toggle('active', mode === 'analytics');
+
   if (mode === 'result') {
     loadLeaderboard();
     renderLookupQuickChips();
+  } else if (mode === 'analytics') {
+    loadAnalyticsDashboard();
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -799,6 +828,7 @@ export async function lookupExamResult() {
     }
     Q.reviewData = res;
     Q.reviewOnlyWrong = false;
+    markAnalyticsUnlocked();
     renderLookupResult();
   } catch (e) {
     statusEl.textContent = '連線失敗，請稍後再試。';
@@ -998,6 +1028,358 @@ function renderLeaderboard() {
   `;
 }
 
+// ===== 試題錯題率分析儀表板（12/28 23:59 前完整答完 100 題之 291 位正式作答） =====
+async function loadAnalyticsDashboard() {
+  const root = document.getElementById('analytics-root');
+  if (!root) return;
+
+  if (!Q.status.released) {
+    root.innerHTML = `
+      <div class="qz-card">
+        <div class="qz-notice-box" style="margin:0;">
+          <div class="qz-notice-badge">尚未放榜</div>
+          <div class="qz-notice-title">預計開放時間：${esc(Q.status.announceLabel)}</div>
+          <p class="qz-notice-text">為維持公平與避免提前洩題，全 100 題各組錯題率與魔王題分析將於正式放榜後同步開放。</p>
+        </div>
+      </div>`;
+    return;
+  }
+
+  if (!Q.analytics) {
+    root.innerHTML = '<div class="qz-card"><div style="font-size:0.84rem;color:var(--muted);padding:0.6rem 0;">載入試題分析資料中...</div></div>';
+    try {
+      const res = await fetch('./quiz-analytics-2026.json?v=20261229a', { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      Q.analytics = await res.json();
+    } catch (e) {
+      root.innerHTML = '<div class="qz-card"><div style="font-size:0.84rem;color:var(--muted);">暫時無法載入試題分析資料，請稍後重試。</div></div>';
+      return;
+    }
+  }
+  renderAnalyticsDashboard();
+}
+
+export function setAnalyticsGroup(g) {
+  Q.anGroup = g;
+  renderAnalyticsListOnly();
+  document.querySelectorAll('#an-group-pills .qz-fpill').forEach(b => b.classList.toggle('active', b.dataset.g === g));
+}
+
+export function setAnalyticsMetric(m) {
+  Q.anMetric = m;
+  renderAnalyticsListOnly();
+  document.querySelectorAll('#an-metric-pills .qz-fpill').forEach(b => b.classList.toggle('active', b.dataset.m === m));
+}
+
+export function setAnalyticsSort(val) {
+  Q.anSort = val;
+  renderAnalyticsListOnly();
+}
+
+export function setAnalyticsDiff(d) {
+  Q.anDiff = d;
+  renderAnalyticsListOnly();
+  document.querySelectorAll('#an-diff-pills .qz-fpill').forEach(b => b.classList.toggle('active', b.dataset.d === d));
+}
+
+export function setAnalyticsQuery(val) {
+  Q.anQuery = String(val || '').trim();
+  renderAnalyticsListOnly();
+}
+
+export function setAnalyticsSpot(spot) {
+  Q.anSpot = spot;
+  renderAnalyticsSpotOnly();
+  document.querySelectorAll('#an-spot-pills .qz-fpill').forEach(b => b.classList.toggle('active', b.dataset.sp === spot));
+}
+
+export function toggleAnalyticsDetail(qid) {
+  Q.anOpenIds[qid] = !Q.anOpenIds[qid];
+  renderAnalyticsListOnly();
+}
+
+export function jumpToAnalyticsQuestion(qid) {
+  Q.anDiff = 'ALL';
+  Q.anQuery = '';
+  const searchEl = document.getElementById('an-search-inp');
+  if (searchEl) searchEl.value = '';
+  document.querySelectorAll('#an-diff-pills .qz-fpill').forEach(b => b.classList.toggle('active', b.dataset.d === 'ALL'));
+  Q.anOpenIds[qid] = true;
+  renderAnalyticsListOnly();
+  setTimeout(() => {
+    const el = document.getElementById('an-card-' + qid);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('highlight');
+      setTimeout(() => el.classList.remove('highlight'), 1800);
+    }
+  }, 40);
+}
+
+function renderAnalyticsDashboard() {
+  const root = document.getElementById('analytics-root');
+  if (!root || !Q.analytics) return;
+  const m = Q.analytics.meta;
+  const unlocked = isAnalyticsUnlocked();
+
+  root.innerHTML = `
+    <!-- ① 總覽統計與分數分佈 -->
+    <div class="qz-card">
+      <div class="qz-eyebrow">OFFICIAL ANALYTICS · 2026/12/28 23:59 前</div>
+      <div class="qz-card-title" style="margin-bottom:0.2rem;">正式作答成績分佈與母體總覽</div>
+      <div class="qz-sub" style="margin:0;">統計基準：${esc(m.cutoffLabel)}（完整答完 100 題共 ${m.sampleCount} 人；總正式去重 ${m.totalOfficial} 人）。</div>
+
+      <div class="qz-kpi-grid">
+        <div class="qz-kpi-box">
+          <div class="qz-kpi-num mono">${m.sampleCount}</div>
+          <div class="qz-kpi-label">完賽人數</div>
+        </div>
+        <div class="qz-kpi-box">
+          <div class="qz-kpi-num mono">${m.avgScore}</div>
+          <div class="qz-kpi-label">平均分數</div>
+        </div>
+        <div class="qz-kpi-box">
+          <div class="qz-kpi-num mono">${m.medianScore}</div>
+          <div class="qz-kpi-label">中位數</div>
+        </div>
+        <div class="qz-kpi-box">
+          <div class="qz-kpi-num mono">${m.maxScore}</div>
+          <div class="qz-kpi-label">最高分</div>
+        </div>
+      </div>
+
+      <div class="qz-dist-list">
+        ${m.scoreDist.map(b => `
+          <div class="qz-dist-row">
+            <span style="color:var(--text);font-weight:600;">${esc(b.label)}</span>
+            <div class="qz-dist-track"><div class="qz-dist-fill" style="width:${Math.max(2, b.pct)}%;"></div></div>
+            <span class="mono" style="text-align:right;color:var(--muted);">${b.count}人 (${b.pct}%)</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <!-- ② 焦點魔王榜 -->
+    <div class="qz-card">
+      <div class="qz-card-title" style="margin-bottom:0.35rem;">焦點魔王題速覽</div>
+      <div class="qz-sub" style="margin:0 0 0.65rem;">點擊任一題可直接定位到下方查看各組錯題率${unlocked ? '與選項分佈' : ''}。</div>
+      <div id="an-spot-pills" class="qz-filter-pills" style="margin:0;">
+        <button type="button" class="qz-fpill ${Q.anSpot === 'all_hard' ? 'active' : ''}" data-sp="all_hard" onclick="setAnalyticsSpot('all_hard')">全體錯最多 Top 10</button>
+        <button type="button" class="qz-fpill ${Q.anSpot === 'god_miss' ? 'active' : ''}" data-sp="god_miss" onclick="setAnalyticsSpot('god_miss')">神手組(96–100)也錯</button>
+        <button type="button" class="qz-fpill ${Q.anSpot === 'high_miss' ? 'active' : ''}" data-sp="high_miss" onclick="setAnalyticsSpot('high_miss')">高分組(90–95)常錯</button>
+        <button type="button" class="qz-fpill ${Q.anSpot === 'disc' ? 'active' : ''}" data-sp="disc" onclick="setAnalyticsSpot('disc')">鐵粉鑑別題</button>
+      </div>
+      <div id="an-spot-list" class="qz-spot-list"></div>
+    </div>
+
+    <!-- ③ 全 100 題互動式正確率／錯題率儀表板 -->
+    <div class="qz-card">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.4rem;">
+        <div class="qz-card-title" style="margin:0;">全 100 題互動式錯題率儀表板</div>
+        <span style="font-size:0.74rem;color:${unlocked ? 'var(--ok)' : 'var(--muted)'};font-weight:700;">
+          ${unlocked ? '已解鎖：點擊題目可展開選項分佈與正解' : '防劇透模式：僅顯示統計，完賽或查分後解鎖正解'}
+        </span>
+      </div>
+
+      <div class="qz-an-controls">
+        <div id="an-group-pills" class="qz-filter-pills" style="margin:0;">
+          <button type="button" class="qz-fpill ${Q.anGroup === 'all' ? 'active' : ''}" data-g="all" onclick="setAnalyticsGroup('all')">全體 (${m.groups.all.count})</button>
+          <button type="button" class="qz-fpill ${Q.anGroup === 'mid' ? 'active' : ''}" data-g="mid" onclick="setAnalyticsGroup('mid')">中分 80–89 (${m.groups.mid.count})</button>
+          <button type="button" class="qz-fpill ${Q.anGroup === 'high' ? 'active' : ''}" data-g="high" onclick="setAnalyticsGroup('high')">高分 90–95 (${m.groups.high.count})</button>
+          <button type="button" class="qz-fpill ${Q.anGroup === 'god' ? 'active' : ''}" data-g="god" onclick="setAnalyticsGroup('god')">神手 96–100 (${m.groups.god.count})</button>
+          <button type="button" class="qz-fpill ${Q.anGroup === 'compare' ? 'active' : ''}" data-g="compare" onclick="setAnalyticsGroup('compare')">四組並排</button>
+        </div>
+
+        <div class="qz-an-row">
+          <div id="an-metric-pills" class="qz-filter-pills" style="margin:0;">
+            <button type="button" class="qz-fpill ${Q.anMetric === 'wrong' ? 'active' : ''}" data-m="wrong" onclick="setAnalyticsMetric('wrong')">顯示錯題率</button>
+            <button type="button" class="qz-fpill ${Q.anMetric === 'right' ? 'active' : ''}" data-m="right" onclick="setAnalyticsMetric('right')">顯示正確率</button>
+          </div>
+          <select class="qz-an-select" onchange="setAnalyticsSort(this.value)" aria-label="排序方式">
+            <option value="wrong_desc" ${Q.anSort === 'wrong_desc' ? 'selected' : ''}>依所選群組：錯題率 高→低</option>
+            <option value="wrong_asc" ${Q.anSort === 'wrong_asc' ? 'selected' : ''}>依所選群組：錯題率 低→高</option>
+            <option value="god_desc" ${Q.anSort === 'god_desc' ? 'selected' : ''}>依神手組(96–100)錯題率 高→低</option>
+            <option value="high_desc" ${Q.anSort === 'high_desc' ? 'selected' : ''}>依高分組(90–95)錯題率 高→低</option>
+            <option value="mid_desc" ${Q.anSort === 'mid_desc' ? 'selected' : ''}>依中分組(80–89)錯題率 高→低</option>
+            <option value="id_asc" ${Q.anSort === 'id_asc' ? 'selected' : ''}>依題號 Q01 → Q100</option>
+          </select>
+        </div>
+
+        <div class="qz-an-row">
+          <div id="an-diff-pills" class="qz-filter-pills" style="margin:0;">
+            ${['ALL', '骨灰級', '極度困難', '困難', '中等', '簡單'].map(d =>
+              `<button type="button" class="qz-fpill ${Q.anDiff === d ? 'active' : ''}" data-d="${d}" onclick="setAnalyticsDiff('${d}')">${d === 'ALL' ? '全部難度' : d}</button>`
+            ).join('')}
+          </div>
+          <input type="search" id="an-search-inp" class="qz-an-search" placeholder="搜尋題目關鍵字（例：夏夜晚風、湘妮）" value="${esc(Q.anQuery)}" oninput="setAnalyticsQuery(this.value)">
+        </div>
+      </div>
+
+      <div id="an-list-summary" style="font-size:0.76rem;color:var(--muted);margin-bottom:0.55rem;"></div>
+      <div id="an-items-list"></div>
+    </div>
+  `;
+
+  renderAnalyticsSpotOnly();
+  renderAnalyticsListOnly();
+}
+
+function renderAnalyticsSpotOnly() {
+  const el = document.getElementById('an-spot-list');
+  if (!el || !Q.analytics) return;
+  const items = Q.analytics.items.slice();
+  let picked = [];
+  if (Q.anSpot === 'all_hard') {
+    picked = items.sort((a, b) => b.all.wrongPct - a.all.wrongPct).slice(0, 10);
+  } else if (Q.anSpot === 'god_miss') {
+    picked = items.filter(x => x.god.wrong > 0).sort((a, b) => b.god.wrongPct - a.god.wrongPct || b.all.wrongPct - a.all.wrongPct).slice(0, 12);
+  } else if (Q.anSpot === 'high_miss') {
+    picked = items.filter(x => x.high.wrong > 0).sort((a, b) => b.high.wrongPct - a.high.wrongPct || b.all.wrongPct - a.all.wrongPct).slice(0, 10);
+  } else {
+    // 鐵粉鑑別題：神手組錯題率 <= 0%，全體錯題率高
+    picked = items.filter(x => x.god.wrong === 0).sort((a, b) => b.all.wrongPct - a.all.wrongPct).slice(0, 10);
+  }
+
+  el.innerHTML = picked.map((it, idx) => {
+    let statText = `全體錯 ${it.all.wrongPct}%`;
+    if (Q.anSpot === 'god_miss') statText = `神手錯 ${it.god.wrong}/${it.god.total} (${it.god.wrongPct}%)`;
+    else if (Q.anSpot === 'high_miss') statText = `高分錯 ${it.high.wrong}/${it.high.total} (${it.high.wrongPct}%)`;
+    else if (Q.anSpot === 'disc') statText = `神手 0% 錯｜全體錯 ${it.all.wrongPct}%`;
+    return `
+      <button type="button" class="qz-spot-item" onclick="jumpToAnalyticsQuestion(${it.id})">
+        <span class="qz-q-num mono" style="flex-shrink:0;">#${idx + 1} Q${String(it.id).padStart(2, '0')}</span>
+        <span class="qz-spot-q">${esc(it.q)}</span>
+        <span class="qz-spot-stat mono">${statText}</span>
+      </button>
+    `;
+  }).join('');
+}
+
+function renderAnalyticsListOnly() {
+  const listEl = document.getElementById('an-items-list');
+  const sumEl = document.getElementById('an-list-summary');
+  if (!listEl || !Q.analytics) return;
+
+  const unlocked = isAnalyticsUnlocked();
+  const metricKey = Q.anMetric === 'right' ? 'rightPct' : 'wrongPct';
+  const metricLabel = Q.anMetric === 'right' ? '正確率' : '錯題率';
+  const focusGrp = Q.anGroup === 'compare' ? 'all' : Q.anGroup;
+
+  let list = Q.analytics.items.slice();
+  if (Q.anDiff !== 'ALL') list = list.filter(x => x.diff === Q.anDiff);
+  if (Q.anQuery) {
+    const kw = Q.anQuery.toLowerCase();
+    list = list.filter(x => x.q.toLowerCase().includes(kw) || String(x.id) === kw);
+  }
+
+  list.sort((a, b) => {
+    if (Q.anSort === 'id_asc') return a.id - b.id;
+    if (Q.anSort === 'god_desc') return (b.god.wrongPct - a.god.wrongPct) || (b.all.wrongPct - a.all.wrongPct);
+    if (Q.anSort === 'high_desc') return (b.high.wrongPct - a.high.wrongPct) || (b.all.wrongPct - a.all.wrongPct);
+    if (Q.anSort === 'mid_desc') return (b.mid.wrongPct - a.mid.wrongPct) || (b.all.wrongPct - a.all.wrongPct);
+    if (Q.anSort === 'wrong_asc') return (a[focusGrp].wrongPct - b[focusGrp].wrongPct) || (a.id - b.id);
+    return (b[focusGrp].wrongPct - a[focusGrp].wrongPct) || (b.all.wrongPct - a.all.wrongPct);
+  });
+
+  if (sumEl) sumEl.textContent = `顯示 ${list.length} / 100 題（指標：${metricLabel}）`;
+  if (!list.length) {
+    listEl.innerHTML = '<div style="font-size:0.84rem;color:var(--muted);padding:0.75rem 0;">找不到符合條件的題目。</div>';
+    return;
+  }
+
+  const grpLabelMap = { all: '全體', mid: '中分 80–89', high: '高分 90–95', god: '神手 96–100' };
+
+  listEl.innerHTML = list.map(it => {
+    const gStat = it[focusGrp];
+    const mainVal = gStat[metricKey];
+    const barCls = Q.anMetric === 'right'
+      ? 'right'
+      : (mainVal >= 45 ? 'wrong' : (mainVal >= 20 ? 'wrong mid' : 'wrong low'));
+    const isOpen = Boolean(Q.anOpenIds[it.id]);
+
+    let detailHtml = '';
+    if (isOpen) {
+      if (unlocked) {
+        const optsHtml = ['A', 'B', 'C', 'D'].map(k => {
+          const pct = it.choices[k] || 0;
+          const isAns = k === it.ans;
+          const isTrap = !isAns && k === it.topTrap && pct >= 15;
+          const badge = isAns
+            ? '<span style="color:var(--ok);font-weight:800;margin-left:4px;">✓ 正解</span>'
+            : (isTrap ? '<span style="color:var(--accent-dark);font-weight:700;margin-left:4px;">最大陷阱</span>' : '');
+          return `
+            <div class="qz-choice-row">
+              <div class="qz-choice-head">
+                <span><strong>${k}.</strong> ${esc(it.options[k] || '')}${badge}</span>
+                <span class="mono" style="font-weight:700;white-space:nowrap;">${pct}%</span>
+              </div>
+              <div class="qz-choice-track">
+                <div class="qz-choice-fill ${isAns ? 'is-ans' : (isTrap ? 'is-trap' : '')}" style="width:${Math.max(1, pct)}%;"></div>
+              </div>
+            </div>`;
+        }).join('');
+        detailHtml = `
+          <div class="qz-an-detail">
+            <div style="font-size:0.74rem;color:var(--muted);margin-bottom:0.45rem;font-weight:700;">全體完賽（291 人）各選項作答分佈</div>
+            ${optsHtml}
+            ${(it.expl || it.srcTitle || it.srcUrl) ? `
+              <div class="qz-review-expl" style="margin-top:0.55rem;">
+                ${it.expl ? `<div>解析：${esc(it.expl)}</div>` : ''}
+                ${(it.srcTitle || it.srcUrl) ? `<div style="margin-top:3px;">來源：${it.srcUrl ? `<a href="${encodeURI(it.srcUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-dark);font-weight:700;">${esc(it.srcTitle || '查看來源連結')} ↗</a>` : esc(it.srcTitle)}</div>` : ''}
+              </div>` : ''}
+          </div>`;
+      } else {
+        detailHtml = `
+          <div class="qz-an-detail">
+            <div class="qz-spoiler-lock">
+              <div style="font-weight:800;color:var(--text);margin-bottom:0.25rem;">防劇透保護：選項分佈與正解已鎖定</div>
+              <div>為保留答題樂趣，選項分佈、正解與解析僅開放給<strong>曾在此瀏覽器完成測驗</strong>或<strong>查詢過考卷編號</strong>的小果子查看。</div>
+              <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-top:0.55rem;">
+                <button type="button" class="qz-btn primary" style="padding:0.38rem 0.75rem;font-size:0.78rem;" onclick="switchQuizMode('exam')">先去挑戰測驗</button>
+                <button type="button" class="qz-btn outline" style="padding:0.38rem 0.75rem;font-size:0.78rem;" onclick="switchQuizMode('result')">我有編號，去查分</button>
+              </div>
+            </div>
+          </div>`;
+      }
+    }
+
+    return `
+      <div class="qz-an-card" id="an-card-${it.id}">
+        <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.35rem;">
+          <span class="qz-q-num mono">Q${String(it.id).padStart(2, '0')}</span>
+          <span class="qz-q-diff">${esc(it.diff)}</span>
+          ${it.god.wrong > 0 ? `<span style="font-size:0.68rem;font-weight:800;padding:2px 6px;border-radius:6px;background:#FEF2F2;color:#B91C1C;">神手也會錯</span>` : ''}
+        </div>
+        <div style="font-weight:700;font-size:0.9rem;line-height:1.45;">${esc(it.q)}</div>
+
+        <div class="qz-an-bar-row">
+          <span style="font-size:0.74rem;color:var(--muted);min-width:84px;">${grpLabelMap[focusGrp]} ${metricLabel}</span>
+          <div class="qz-an-bar-track"><div class="qz-an-bar-fill ${barCls}" style="width:${Math.max(1, mainVal)}%;"></div></div>
+          <span class="mono" style="font-size:0.84rem;font-weight:800;min-width:50px;text-align:right;">${mainVal}%</span>
+        </div>
+
+        <div class="qz-an-mini-grid">
+          ${(['all', 'mid', 'high', 'god']).map(gk => {
+            const st = it[gk];
+            const val = st[metricKey];
+            const cntStr = Q.anMetric === 'right' ? `${st.total - st.wrong}/${st.total}` : `${st.wrong}/${st.total}`;
+            return `
+              <div class="qz-an-mini-pill ${Q.anGroup === gk ? 'active-grp' : ''}">
+                <span style="color:var(--muted);">${grpLabelMap[gk].replace(' ', '')}</span>
+                <strong class="mono" title="${cntStr}">${val}%</strong>
+              </div>`;
+          }).join('')}
+        </div>
+
+        <button type="button" class="qz-an-toggle-btn" onclick="toggleAnalyticsDetail(${it.id})">
+          ${isOpen ? '收合詳情 ▴' : (unlocked ? '展開選項分佈與正解 ▾' : '查看正解與選項分佈（需完賽／查分解鎖） ▾')}
+        </button>
+        ${detailHtml}
+      </div>
+    `;
+  }).join('');
+}
+
 // ===== 啟動初始化 =====
 async function initQuizPage() {
   window.switchQuizMode = switchQuizMode;
@@ -1024,6 +1406,14 @@ async function initQuizPage() {
   window.loadLeaderboard = loadLeaderboard;
   window.setLeaderboardFilter = setLeaderboardFilter;
   window.quickLookupCode = quickLookupCode;
+  window.setAnalyticsGroup = setAnalyticsGroup;
+  window.setAnalyticsMetric = setAnalyticsMetric;
+  window.setAnalyticsSort = setAnalyticsSort;
+  window.setAnalyticsDiff = setAnalyticsDiff;
+  window.setAnalyticsQuery = setAnalyticsQuery;
+  window.setAnalyticsSpot = setAnalyticsSpot;
+  window.toggleAnalyticsDetail = toggleAnalyticsDetail;
+  window.jumpToAnalyticsQuestion = jumpToAnalyticsQuestion;
 
   // 帶入本機記憶的考前資料（只要填過一次，下次自動帶入）
   const savedProfile = loadLocalProfile();
