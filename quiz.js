@@ -874,6 +874,13 @@ export function setLeaderboardFilter(f) {
   renderLeaderboard();
 }
 
+function fmtShortSubmitTime(str) {
+  const s = String(str || '').trim();
+  // 將 "2026/12/26 21:26:21" 精簡為 "12/26 21:26:21"，保留精確秒數方便比對同分先後
+  const m = s.match(/^\d{4}\/(\d{1,2}\/\d{1,2}\s+\d{1,2}:\d{2}(?::\d{2})?)/);
+  return m ? m[1] : s;
+}
+
 function renderLeaderboard() {
   const root = document.getElementById('leaderboard-root');
   if (!root || !Q.leaderboard) return;
@@ -891,10 +898,11 @@ function renderLeaderboard() {
       <table class="qz-lb-table">
         <thead>
           <tr>
-            <th style="width:48px;">名次</th>
+            <th style="width:42px;">名次</th>
             <th>暱稱 / ID</th>
-            <th>組別</th>
-            <th style="text-align:right;">分數</th>
+            <th style="white-space:nowrap;">組別</th>
+            <th style="white-space:nowrap;">交卷時間</th>
+            <th style="text-align:right;white-space:nowrap;">分數</th>
           </tr>
         </thead>
         <tbody>
@@ -905,7 +913,8 @@ function renderLeaderboard() {
                 <div style="font-weight:700;">${esc(r.nickname)}</div>
                 ${r.socialDisplay ? `<div style="font-size:0.72rem;color:var(--muted);">${esc(r.socialDisplay)}</div>` : ''}
               </td>
-              <td><span style="font-size:0.72rem;padding:2px 6px;border-radius:6px;background:var(--subtle);color:var(--muted);">${r.group === '需要原價讓票' ? '原價讓票' : '好玩同樂'}</span></td>
+              <td style="white-space:nowrap;"><span style="font-size:0.72rem;padding:2px 6px;border-radius:6px;background:var(--subtle);color:var(--muted);">${r.group === '需要原價讓票' ? '原價讓票' : '好玩同樂'}</span></td>
+              <td class="mono" style="font-size:0.72rem;color:var(--muted);white-space:nowrap;" title="${esc(r.submittedAt || '')}">${esc(fmtShortSubmitTime(r.submittedAt))}</td>
               <td class="mono" style="text-align:right;font-weight:800;">${r.score}</td>
             </tr>
           `).join('')}
