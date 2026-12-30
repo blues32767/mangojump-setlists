@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
-  <title>即時連線房間（Beta）｜MANGO JUMP 活動資訊站</title>
+  <title>MJ 即時連線聊天室、小遊戲（Beta）</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261213">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Red+Hat+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="rooms.css?v=20261230n">
+  <link rel="stylesheet" href="rooms.css?v=20261230o">
 </head>
 <body>
   <!-- 統一細線單色 SVG 圖示庫（Lucide 風格，stroke-width 1.9，自動繼承 currentColor） -->
@@ -49,7 +49,7 @@
     <div class="rm-topbar-inner">
       <a href="index.html" class="rm-brand">
         <span class="rm-dot"></span>
-        <span>連線房間</span>
+        <span>MJ 即時連線聊天室、小遊戲</span>
         <span class="rm-beta-tag">BETA</span>
       </a>
       <div class="rm-topbar-right">
@@ -60,6 +60,7 @@
   </header>
 
   <main class="rm-container">
+    <div class="rm-dev-notice">此為開發中測試中之功能</div>
     <!-- ===== 大廳視圖（手機優先：精簡身份列 → 雙操作鈕 → 即時房間列表放最上） ===== -->
     <section id="view-lobby" class="rm-view active">
       <!-- 1. 精簡身份列 -->
@@ -113,6 +114,16 @@
         <span id="lobby-saved-log-text"><svg class="rm-ic sm"><use href="#ic-download"/></svg> 尚有暫存的已閱覽對話紀錄</span>
         <button type="button" class="rm-chip-btn" onclick="openSaveChatModal()"><svg class="rm-ic sm"><use href="#ic-download"/></svg> 儲存 .txt</button>
       </div>
+
+      <!-- 低調使用規範與免責聲明（常駐顯示於大廳最下方） -->
+      <div class="rm-guidelines-footnote">
+        <div class="rm-gf-eyebrow">COMMUNITY GUIDELINES</div>
+        <div class="rm-gf-title">即時連線房間使用規範與聲明</div>
+        <p>歡迎使用芒果醬活動資訊站「即時連線房間（Beta）」，進入前請詳閱並同意以下規範：</p>
+        <p>1. <strong>禁止違法與騷擾行為</strong>：嚴禁色情、霸凌、人身攻擊、性騷擾、恐嚇、妨害名譽或散布惡意廣告／詐騙網址。</p>
+        <p>2. <strong>防範詐騙與交易免責</strong>：本站僅提供粉絲匿名交流與小遊戲娛樂，切勿輕信任何自稱團員／官方之帳號，亦不鼓勵於房內進行私下讓票、匯款或加入陌生外部帳號（如 LINE / IG）。任何私下交易糾紛概由當事人自行負責。</p>
+        <p>3. <strong>對話暫存與安全留存</strong>：本聊天室為維持即時同步與防範惡意洗版／違法行為，訊息傳輸過程會經由即時伺服器處理；不提供跨裝置歷史對話查詢，任何訊息亦僅暫存於您本機裝置（更換裝置即不保留）。若涉及糾紛、違法或報案需求，請自行點擊「儲存」按鈕下載本次對話紀錄。</p>
+      </div>
     </section>
 
     <!-- ===== 房間內視圖（預設即時對話；開啟遊戲舞台時手遊式上下分割：上遊戲、下對話） ===== -->
@@ -127,7 +138,6 @@
         <div class="rm-rb-right">
           <button type="button" class="rm-chip-btn" id="btn-room-settings" style="display:none;" onclick="openRoomSettingsModal()" title="房間與防洗頻設定" aria-label="房間設定"><svg class="rm-ic"><use href="#ic-settings"/></svg></button>
           <button type="button" class="rm-chip-btn accent" id="btn-online-drawer" onclick="openMembersModal()"><svg class="rm-ic"><use href="#ic-users"/></svg> <span id="rm-online-cnt">1</span> 人 <svg class="rm-ic sm"><use href="#ic-chevron-down"/></svg></button>
-          <button type="button" class="rm-chip-btn" onclick="openSaveChatModal()" title="儲存已閱覽的對話紀錄"><svg class="rm-ic"><use href="#ic-download"/></svg> 儲存</button>
           <button type="button" class="rm-chip-btn" onclick="copyInviteLink()" title="複製邀請連結" aria-label="複製邀請連結"><svg class="rm-ic"><use href="#ic-link"/></svg></button>
           <button type="button" class="rm-chip-btn danger" onclick="leaveCurrentRoom()">離開</button>
         </div>
@@ -175,9 +185,9 @@
                 <button type="button" class="rm-dm-cancel" onclick="clearDmTarget()">回公開 <svg class="rm-ic sm"><use href="#ic-x"/></svg></button>
               </div>
             </div>
-            <!-- 房內切換至官方大廳提示條（免離房跨頻聊天與招生） -->
+            <!-- 房內切換至大廳提示條（免離房跨頻聊天與招生） -->
             <div id="lobby-bridge-bar" class="rm-lobby-bridge-bar" style="display:none;">
-              <span style="display:inline-flex;align-items:center;gap:0.3rem;min-width:0;"><svg class="rm-ic sm"><use href="#ic-lobby"/></svg> 正在<strong>官方聊天大廳</strong>發言（保留原房間）</span>
+              <span style="display:inline-flex;align-items:center;gap:0.3rem;min-width:0;"><svg class="rm-ic sm"><use href="#ic-lobby"/></svg> 正在<strong>大廳</strong>發言（保留原房間）</span>
               <div style="display:inline-flex;align-items:center;gap:0.3rem;flex-shrink:0;">
                 <button type="button" class="rm-chip-btn accent" style="padding:0.18rem 0.5rem;font-size:0.72rem;" onclick="fillRecruitRoomCode()">貼上房號</button>
                 <button type="button" class="rm-chip-btn" style="padding:0.18rem 0.5rem;font-size:0.72rem;" onclick="switchChatChannel('public')">回本房</button>
@@ -201,6 +211,11 @@
       </div>
     </section>
   </main>
+
+  <footer class="rm-footer">
+    <div>更新日期：20261230</div>
+    <div>Developer: <a href="https://www.threads.com/@blues_.g" target="_blank" rel="noopener noreferrer">blues</a></div>
+  </footer>
 
   <!-- 彈窗 1：修改匿名 ID / 代表色（大廳與房內皆可用） -->
   <div id="profile-modal" class="rm-modal-backdrop" style="display:none;" onclick="if(event.target===this) closeProfileModal()">
@@ -381,12 +396,12 @@
   <div id="tos-modal" class="rm-modal-backdrop" style="display:none;">
     <div class="rm-modal">
       <div class="rm-eyebrow">COMMUNITY GUIDELINES</div>
-      <div class="rm-card-title" style="margin:0.2rem 0 0.5rem;"><svg class="rm-ic"><use href="#ic-shield"/></svg> 即時連線房間使用規範與免責聲明</div>
+      <div class="rm-card-title" style="margin:0.2rem 0 0.5rem;"><svg class="rm-ic"><use href="#ic-shield"/></svg> 即時連線房間使用規範與聲明</div>
       <div style="font-size:0.78rem;color:var(--muted);line-height:1.65;max-height:50dvh;overflow-y:auto;padding-right:4px;">
         <p style="margin:0 0 0.45rem;">歡迎使用芒果醬活動資訊站「即時連線房間（Beta）」，進入前請詳閱並同意以下規範：</p>
         <p style="margin:0 0 0.4rem;">1. <strong>禁止違法與騷擾行為</strong>：嚴禁色情、霸凌、人身攻擊、性騷擾、恐嚇、妨害名譽或散布惡意廣告／詐騙網址。</p>
         <p style="margin:0 0 0.4rem;">2. <strong>防範詐騙與交易免責</strong>：本站僅提供粉絲匿名交流與小遊戲娛樂，<strong>切勿輕信任何自稱團員／官方之帳號</strong>，亦不鼓勵於房內進行私下讓票、匯款或加入陌生外部帳號（如 LINE / IG）。任何私下交易糾紛概由當事人自行負責。</p>
-        <p style="margin:0 0 0.4rem;">3. <strong>對話暫存與安全留存</strong>：本聊天室為維持即時同步與防範惡意洗版／違法行為，訊息傳輸過程會經由即時伺服器進行必要之同步中轉與基本系統安全紀錄；前台不提供跨裝置歷史對話查詢，私訊亦僅暫存於您本機裝置（更換裝置即不保留）。若涉及糾紛、違法或報案需求，請自行點擊「儲存」按鈕下載本次對話紀錄。</p>
+        <p style="margin:0 0 0.4rem;">3. <strong>對話暫存與安全留存</strong>：本聊天室為維持即時同步與防範惡意洗版／違法行為，訊息傳輸過程會經由即時伺服器處理；不提供跨裝置歷史對話查詢，任何訊息亦僅暫存於您本機裝置（更換裝置即不保留）。若涉及糾紛、違法或報案需求，請自行點擊「儲存」按鈕下載本次對話紀錄。</p>
       </div>
       <label style="display:flex;align-items:flex-start;gap:0.45rem;margin-top:0.75rem;font-size:0.8rem;font-weight:700;cursor:pointer;">
         <input type="checkbox" id="chk-tos-agree" onchange="document.getElementById('btn-tos-confirm').disabled = !this.checked" style="margin-top:3px;accent-color:var(--accent);">
@@ -472,7 +487,7 @@
   </div>
 
   <div id="rm-toast" class="rm-toast"></div>
-  <script type="module" src="rooms.js?v=20261230u"></script>
+  <script type="module" src="rooms.js?v=20261230v"></script>
   <script src="cookie-consent.js?v=20261230b" defer></script>
 </body>
 </html>

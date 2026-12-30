@@ -1070,3 +1070,47 @@ html, body {
   color: #fff;
   border-color: var(--accent);
 }
+.rm-dev-notice {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin: -0.25rem 0 0.65rem 0.15rem;
+}
+.rm-guidelines-footnote {
+  margin-top: 0.85rem;
+  padding: 0.75rem 0.85rem;
+  border-top: 1px dashed var(--border);
+  color: #A8A29E;
+  font-size: 0.68rem;
+  line-height: 1.65;
+}
+.rm-guidelines-footnote .rm-gf-eyebrow {
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  font-weight: 800;
+  color: #A8A29E;
+}
+.rm-guidelines-footnote .rm-gf-title {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--muted);
+  margin: 0.1rem 0 0.35rem;
+}
+.rm-guidelines-footnote p {
+  margin: 0 0 0.3rem;
+}
+.rm-footer {
+  max-width: 1060px;
+  margin: 1.5rem auto 2rem;
+  padding: 1.15rem 1rem 0;
+  text-align: center;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  line-height: 1.7;
+}
+.rm-footer a {
+  color: var(--accent);
+  text-decoration: none;
+}
