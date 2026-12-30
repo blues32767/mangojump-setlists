@@ -1,4 +1,4 @@
-// MANGO JUMP 即時連線房間（Beta v2）— 手機遊戲 App 風格＋Firebase Realtime Database
+// MANGO JUMP 即時連線房間（Beta v3）— 7 秒招募開局、常駐大廳（無歷史紀錄/禁連結/15秒民主投票踢人＋防機器人）、私訊、房主權限
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
   getDatabase, ref, set, get, push, update, remove, onValue, onDisconnect, query, limitToLast
@@ -12,7 +12,13 @@ const FIREBASE_CONFIG = {
 const app = initializeApp(FIREBASE_CONFIG);
 const db = getDatabase(app);
 
-// ===== 身份與本機記憶 =====
+// ===== 常數與身份 =====
+const LOBBY_ROOM_ID = 'LOBBY';
+const VOTE_MIN_ONLINE_MS = 5 * 60 * 1000; // 在線滿 5 分鐘才可發起／參與投票
+const VOTE_DURATION_MS = 15500;           // 15 秒投票
+const VOTE_MIN_AGREE = 2;                 // 至少 2 票同意且同意 > 反對
+const RECRUIT_MS = 7200;                  // 房主開遊戲前 7 秒招募加入倒數
+
 const LS_ANON_NAME = 'mj_room_anon_name_v1';
 const LS_ANON_COLOR = 'mj_room_anon_color_v1';
 const LS_NO_GAME = 'mj_room_no_game_v1';
@@ -21,10 +27,15 @@ const SS_UID = 'mj_room_uid_v1';
 const ADJS = ['愛文', '金煌', '夏夜', '微風', '開圈', '滷三塊', '小肉舖', '阿基里斯', '寶島', '純愛'];
 const NOUNS = ['小果子', '芒太郎', '鼓手', '吉他手', '貝斯手', '團長', '陳小魚', '飛俠', '聽團仔', '主唱'];
 
+const BOT_CHECKS = [
+  { q: '芒果醬的英文團名是什麼？', opts: ['Mango Jump', 'Apple Run', 'Banana Pop'], ans: 0 },
+  { q: '芒果醬的歌迷常被稱為什麼？', opts: ['小蘋果', '小果子', '小香蕉'], ans: 1 },
+  { q: '以下哪一首是芒果醬的代表歌曲？', opts: ['夏夜晚風', '冬日暖陽', '秋風掃落葉'], ans: 0 },
+  { q: '芒果醬的〈孤單滷三塊〉是關於哪種食物？', opts: ['滷肉飯／宵夜', '壽司', '漢堡'], ans: 0 }
+];
+
 function randItem(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
-function genUid() {
-  return 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-3);
-}
+function genUid() { return 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-3); }
 function genRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let out = '';
@@ -37,11 +48,13 @@ function getMyUid() {
   if (!id) { id = genUid(); sessionStorage.setItem(SS_UID, id); }
   return id;
 }
-function uidToTag(uid) {
-  return '#' + String(uid || '0000').replace(/^u_/, '').slice(0, 4).toUpperCase();
-}
+function uidToTag(uid) { return '#' + String(uid || '0000').replace(/^u_/, '').slice(0, 4).toUpperCase(); }
 function getMainSiteId() {
   try { return (localStorage.getItem('mango_auto_id') || '').trim().toUpperCase(); } catch (e) { return ''; }
+}
+function containsUrlOrLink(text) {
+  const s = String(text || '');
+  return /(https?:\/\/|www\.|[a-z0-9-]+\.(com|tw|net|org|io|ly|cc|me|gg|xyz|app|site|shop|co|info|link|url|be|tv)\b|line\.me|bit\.ly|tinyurl|t\.me|instagram\.com|threads\.net)/i.test(s);
 }
 
 const S = {
@@ -55,11 +68,18 @@ const S = {
   roomVis: 'public',
   roomId: null,
   roomData: null,
-  roomViewMode: 'chat', // 預設即時對話；切換 game 時手機變上下分割（上遊戲＋下對話）
-  dmTarget: null,       // { uid, name } 或 null（公開聊天）
+  joinedAtMs: 0,
+  lastChatSentAt: 0,
+  lastVoteInitAt: 0,
+  roomViewMode: 'chat',
+  dmTarget: null,
   unsubLobby: null,
   unsubRoom: null,
   unsubMsgs: null,
+  unsubGlobalBan: null,
+  unsubLobbyAdmins: null,
+  lobbyAdmins: {},
+  isGloballyBanned: false,
   tickTimer: null,
   pendingPassRoom: null,
   triviaBank: null,
@@ -67,7 +87,8 @@ const S = {
   bombAutoSentTurn: null,
   seenGameInviteId: null,
   seenDirectInviteId: null,
-  pendingInviteAction: null
+  pendingInviteAction: null,
+  pendingBotCheck: null
 };
 S.tag = uidToTag(S.uid);
 
@@ -81,7 +102,7 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(el._t);
-  el._t = setTimeout(() => el.classList.remove('show'), 2400);
+  el._t = setTimeout(() => el.classList.remove('show'), 2600);
 }
 async function sha256Hex(str) {
   if (crypto && crypto.subtle) {
@@ -93,10 +114,10 @@ async function sha256Hex(str) {
   return 'f_' + (h >>> 0).toString(16);
 }
 
-// ===== 後台稽核留存（唯寫，僅管理員登入 Firebase Console 可調閱報案用） =====
+// ===== 後台稽核（唯寫，一般玩家無法讀取，僅超級管理員可調閱） =====
 function writeAuditLog(roomId, type, text, extra = {}) {
   if (!roomId) return;
-  const payload = Object.assign({
+  push(ref(db, `audit_logs/${roomId}`), Object.assign({
     uid: S.uid,
     tag: S.tag,
     siteId: S.siteId || '',
@@ -105,11 +126,10 @@ function writeAuditLog(roomId, type, text, extra = {}) {
     text: String(text || '').slice(0, 360),
     ts: serverNow(),
     iso: new Date(serverNow()).toISOString()
-  }, extra);
-  push(ref(db, `audit_logs/${roomId}`), payload).catch(() => {});
+  }, extra)).catch(() => {});
 }
 
-// ===== 匿名身份 UI 與彈窗（大廳與房內皆可改名！） =====
+// ===== 匿名身份 UI 與彈窗 =====
 function renderIdentityUI() {
   const av = document.getElementById('my-avatar-preview');
   const nm = document.getElementById('my-name-display');
@@ -126,14 +146,11 @@ export function openProfileModal() {
   if (inp) inp.value = S.name;
   if (av) { av.style.background = S.color; av.textContent = (S.name || '芒').slice(0, 1).toUpperCase(); }
   if (tg) tg.textContent = S.tag;
-  document.querySelectorAll('#avatar-color-row .rm-color-dot').forEach(b => {
-    b.classList.toggle('active', b.dataset.color === S.color);
-  });
+  document.querySelectorAll('#avatar-color-row .rm-color-dot').forEach(b => b.classList.toggle('active', b.dataset.color === S.color));
   document.getElementById('profile-modal').style.display = 'flex';
   setTimeout(() => inp && inp.focus(), 50);
 }
 export function closeProfileModal() { document.getElementById('profile-modal').style.display = 'none'; }
-
 export function previewAnonProfile() {
   const v = (document.getElementById('inp-anon-name').value || '').trim() || '芒';
   const av = document.getElementById('modal-avatar-preview');
@@ -147,26 +164,17 @@ export function pickAvatarColor(c) {
   S.color = c;
   const av = document.getElementById('modal-avatar-preview');
   if (av) av.style.background = c;
-  document.querySelectorAll('#avatar-color-row .rm-color-dot').forEach(b => {
-    b.classList.toggle('active', b.dataset.color === c);
-  });
+  document.querySelectorAll('#avatar-color-row .rm-color-dot').forEach(b => b.classList.toggle('active', b.dataset.color === c));
 }
-
 export async function confirmProfileSave() {
   const oldName = S.name;
-  const newName = (document.getElementById('inp-anon-name').value || '').trim() || genDefaultName();
-  S.name = newName;
+  S.name = (document.getElementById('inp-anon-name').value || '').trim() || genDefaultName();
   localStorage.setItem(LS_ANON_NAME, S.name);
   localStorage.setItem(LS_ANON_COLOR, S.color);
   renderIdentityUI();
   closeProfileModal();
-
-  // 若已在房間內，即時同步更新房間名單並通知（防罵完人偷改名）
   if (S.roomId) {
-    await update(ref(db, `rooms/${S.roomId}/players/${S.uid}`), {
-      name: S.name,
-      color: S.color
-    }).catch(() => {});
+    await update(ref(db, `rooms/${S.roomId}/players/${S.uid}`), { name: S.name, color: S.color }).catch(() => {});
     if (oldName !== S.name) {
       await pushSysMsg(S.roomId, `✏️ 「${oldName}」已改名為「${S.name}」(${S.tag})`);
       writeAuditLog(S.roomId, 'rename', `${oldName} -> ${S.name}`);
@@ -175,8 +183,9 @@ export async function confirmProfileSave() {
   }
 }
 
-// ===== 大廳彈窗：建立房間 / 房號加入 =====
+// ===== 大廳彈窗 =====
 export function openCreateModal() {
+  if (S.isGloballyBanned) return showToast('你的裝置已被網站管理員停權，無法建立房間');
   document.getElementById('create-error').style.display = 'none';
   document.getElementById('inp-room-name').value = '';
   document.getElementById('inp-room-pass').value = '';
@@ -185,14 +194,12 @@ export function openCreateModal() {
   setTimeout(() => document.getElementById('inp-room-name').focus(), 50);
 }
 export function closeCreateModal() { document.getElementById('create-modal').style.display = 'none'; }
-
 export function openJoinCodeModal() {
   document.getElementById('inp-join-code').value = '';
   document.getElementById('join-code-modal').style.display = 'flex';
   setTimeout(() => document.getElementById('inp-join-code').focus(), 50);
 }
 export function closeJoinCodeModal() { document.getElementById('join-code-modal').style.display = 'none'; }
-
 export function setRoomVisibility(vis) {
   S.roomVis = vis;
   document.getElementById('btn-vis-public').classList.toggle('active', vis === 'public');
@@ -200,13 +207,8 @@ export function setRoomVisibility(vis) {
   document.getElementById('room-pass-wrap').style.display = vis === 'private' ? 'block' : 'none';
 }
 
-// ===== 大廳監聽 =====
-const GAME_NAMES = {
-  rps: '✊ 猜拳大戰',
-  bomb: '💣 終極密碼',
-  reflex: '⚡ 開圈反應王',
-  trivia: '🎵 芒果醬搶答'
-};
+// ===== 大廳即時監聽（永遠置頂常駐「🏛️ 官方大廳」房間） =====
+const GAME_NAMES = { rps: '✊ 猜拳大戰', bomb: '💣 終極密碼', reflex: '⚡ 開圈反應王', trivia: '🎵 芒果醬搶答' };
 
 function startLobbyListener() {
   if (S.unsubLobby) S.unsubLobby();
@@ -215,8 +217,21 @@ function startLobbyListener() {
     const now = serverNow();
     const list = [];
     let totalOnline = 0;
+
+    // 永遠把常駐官方「大廳」放在第一位
+    const lobbyObj = val[LOBBY_ROOM_ID];
+    const lobbyCount = lobbyObj && lobbyObj.players ? Object.keys(lobbyObj.players).length : 0;
+    totalOnline += lobbyCount;
+    list.push({
+      id: LOBBY_ROOM_ID,
+      isLobby: true,
+      meta: (lobbyObj && lobbyObj.meta) || { name: '🏛️ 官方聊天大廳', isPrivate: false, maxPlayers: 1000, isLobby: true },
+      playerCount: lobbyCount,
+      game: (lobbyObj && lobbyObj.game) || null
+    });
+
     for (const [id, r] of Object.entries(val)) {
-      if (!r || !r.meta) continue;
+      if (id === LOBBY_ROOM_ID || !r || !r.meta) continue;
       const players = r.players ? Object.values(r.players) : [];
       if (players.length === 0) {
         if (now - (r.meta.createdAt || 0) > 60000) remove(ref(db, `rooms/${id}`)).catch(() => {});
@@ -224,10 +239,10 @@ function startLobbyListener() {
       }
       if (now - (r.meta.updatedAt || r.meta.createdAt || 0) > 3 * 3600 * 1000) continue;
       totalOnline += players.length;
-      list.push({ id, meta: r.meta, playerCount: players.length, game: r.game || null });
+      list.push({ id, isLobby: false, meta: r.meta, playerCount: players.length, game: r.game || null });
     }
-    list.sort((a, b) => (b.meta.createdAt || 0) - (a.meta.createdAt || 0));
-    renderLobbyList(list, totalOnline);
+    const others = list.slice(1).sort((a, b) => (b.meta.createdAt || 0) - (a.meta.createdAt || 0));
+    renderLobbyList([list[0], ...others], totalOnline);
   }, err => {
     const root = document.getElementById('lobby-rooms-list');
     if (root) root.innerHTML = `<div class="rm-empty">無法讀取房間列表（${esc(err.message)}）</div>`;
@@ -239,37 +254,39 @@ function renderLobbyList(list, totalOnline) {
   const badge = document.getElementById('lobby-count-badge');
   const tot = document.getElementById('lobby-total-online');
   if (badge) badge.textContent = String(list.length);
-  if (tot) tot.textContent = `目前 ${totalOnline} 人在線`;
+  if (tot) tot.textContent = `全站 ${totalOnline} 人在線`;
   if (!root) return;
-  if (!list.length) {
-    root.innerHTML = '<div class="rm-empty">目前還沒有人開房，點上方「＋ 建立房間」開一間聊天猜拳吧！</div>';
-    return;
-  }
+
   root.innerHTML = list.map(r => {
+    const isLobby = Boolean(r.isLobby);
     const isLocked = Boolean(r.meta.isPrivate);
-    const full = r.playerCount >= (r.meta.maxPlayers || 12);
+    const maxP = r.meta.maxPlayers || (isLobby ? 1000 : 12);
+    const full = r.playerCount >= maxP;
     const gKey = (r.game && r.game.type) || 'rps';
-    const gStatus = (r.game && r.game.phase && r.game.phase !== 'idle') ? `${GAME_NAMES[gKey] || '遊戲'}中` : '💬 聊天中';
+    const gStatus = isLobby
+      ? '自由聊天・禁超連結・民主自治'
+      : ((r.game && r.game.phase && r.game.phase !== 'idle') ? `${GAME_NAMES[gKey] || '遊戲'}中` : '💬 聊天中');
     return `
-      <div class="rm-room-item">
+      <div class="rm-room-item ${isLobby ? 'lobby-pin' : ''}">
         <div>
           <div class="rm-room-item-top">
-            <div class="rm-room-item-name">${isLocked ? '🔒 ' : '🌐 '}${esc(r.meta.name)}</div>
-            <span class="rm-code-tag mono">${esc(r.id)}</span>
+            <div class="rm-room-item-name">${isLobby ? '' : (isLocked ? '🔒 ' : '🌐 ')}${esc(r.meta.name)}</div>
+            <span class="rm-code-tag mono">${isLobby ? '常駐大廳' : esc(r.id)}</span>
           </div>
           <div class="rm-room-meta">
-            <span class="rm-tag">${r.playerCount} / ${r.meta.maxPlayers || 12} 人</span>
+            <span class="rm-tag">${r.playerCount} / ${maxP} 人</span>
             <span class="rm-tag live">${esc(gStatus)}</span>
           </div>
         </div>
         <button type="button" class="rm-btn ${full ? 'outline' : 'primary'} full" style="padding:0.45rem;" ${full ? 'disabled' : ''} onclick="attemptJoinRoom('${esc(r.id)}')">
-          ${full ? '房間已滿' : (isLocked ? '輸入密碼進入' : '立即加入')}
+          ${full ? '房間已滿' : (isLobby ? '進入官方大廳' : (isLocked ? '輸入密碼進入' : '立即加入'))}
         </button>
       </div>`;
   }).join('');
 }
 
 export async function createRoom() {
+  if (S.isGloballyBanned) return showToast('你的裝置已被停權');
   const errEl = document.getElementById('create-error');
   const showErr = m => { errEl.textContent = m; errEl.style.display = 'block'; };
   errEl.style.display = 'none';
@@ -278,7 +295,6 @@ export async function createRoom() {
   const isPrivate = S.roomVis === 'private';
   const passRaw = (document.getElementById('inp-room-pass').value || '').trim();
   const maxPlayers = parseInt(document.getElementById('sel-room-max').value, 10) || 12;
-
   if (isPrivate && passRaw.length < 2) return showErr('密碼房間請設定至少 2 個字元的密碼。');
 
   const btn = document.getElementById('btn-create-room');
@@ -312,17 +328,35 @@ export function joinByCodeInput() {
 }
 
 export async function attemptJoinRoom(roomId) {
+  if (S.isGloballyBanned) return showToast('你的裝置已被網站管理員停權，無法進入房間');
   roomId = String(roomId || '').trim().toUpperCase();
   if (!roomId) return;
   try {
+    // 常駐大廳若尚未初始化，自動建立（預設無房主，僅超管可指派管理員）
     const snap = await get(ref(db, `rooms/${roomId}`));
-    if (!snap.exists()) return showToast(`找不到房號「${roomId}」，可能已關閉`);
-    const r = snap.val();
-    if (r.kicked && r.kicked[S.uid]) return showToast('你已被房主移出此房間，無法再次進入');
-    const pCount = r.players ? Object.keys(r.players).length : 0;
-    if (pCount >= (r.meta.maxPlayers || 12) && !(r.players && r.players[S.uid])) {
-      return showToast('此房間人數已滿');
+    if (!snap.exists()) {
+      if (roomId === LOBBY_ROOM_ID) {
+        const now = serverNow();
+        await set(ref(db, `rooms/${LOBBY_ROOM_ID}/meta`), {
+          name: '🏛️ 官方聊天大廳',
+          isPrivate: false,
+          isLobby: true,
+          passHash: '',
+          maxPlayers: 1000,
+          hostUid: '',
+          createdAt: now,
+          updatedAt: now
+        });
+        await set(ref(db, `rooms/${LOBBY_ROOM_ID}/game`), { type: 'rps', phase: 'idle', mode: 'multi_score', maxHp: 3, round: 0 });
+        await enterRoom(LOBBY_ROOM_ID);
+        return;
+      }
+      return showToast(`找不到房號「${roomId}」，可能已關閉`);
     }
+    const r = snap.val();
+    if (r.kicked && r.kicked[S.uid]) return showToast('你已被移出此房間，無法再次進入');
+    const pCount = r.players ? Object.keys(r.players).length : 0;
+    if (pCount >= (r.meta.maxPlayers || 12) && !(r.players && r.players[S.uid])) return showToast('此房間人數已滿');
     if (r.meta.isPrivate && r.meta.hostUid !== S.uid) {
       S.pendingPassRoom = { roomId, name: r.meta.name, passHash: r.meta.passHash };
       document.getElementById('pass-modal-room').textContent = `房間「${r.meta.name}」(${roomId}) 需要密碼`;
@@ -353,24 +387,37 @@ export async function confirmPassJoin() {
   await enterRoom(target);
 }
 
-// ===== 進入／離開房間、預設即時對話、房主監控、被踢偵測 =====
+// ===== 進入／離開房間 =====
+function isLobbyRoom() { return S.roomId === LOBBY_ROOM_ID; }
+function isRoomAdmin(uid = S.uid) {
+  const r = S.roomData;
+  if (!r) return false;
+  if (isLobbyRoom() && S.lobbyAdmins && S.lobbyAdmins[uid]) return true;
+  if (!isLobbyRoom() && r.meta && r.meta.hostUid === uid) return true;
+  return false;
+}
+function isHost() { return isRoomAdmin(S.uid); }
+
 async function enterRoom(roomId) {
   if (S.roomId) await leaveCurrentRoom(true);
   S.roomId = roomId;
+  S.joinedAtMs = serverNow();
   S.dmTarget = null;
   S.rpsAutoSentRound = null;
   S.bombAutoSentTurn = null;
   S.seenGameInviteId = null;
   S.seenDirectInviteId = null;
+  S.siteId = getMainSiteId();
 
   const pRef = ref(db, `rooms/${roomId}/players/${S.uid}`);
   await set(pRef, {
     uid: S.uid,
     tag: S.tag,
+    siteId: S.siteId || '',
     name: S.name,
     color: S.color,
     noGame: S.noGame,
-    joinedAt: serverNow()
+    joinedAt: S.joinedAtMs
   });
   onDisconnect(pRef).remove();
 
@@ -380,8 +427,13 @@ async function enterRoom(roomId) {
   document.getElementById('view-room').classList.add('active');
   document.getElementById('chk-no-game').checked = S.noGame;
   clearDmTarget();
-  // #2：進房預設為「即時對話」
   setRoomViewMode('chat');
+
+  // 大廳專用：隱藏遊戲舞台按鈕（大廳以安全聊天自治為主；一般房間皆有完整遊戲舞台）
+  const gameTabBtn = document.getElementById('mtab-game');
+  const optOutEl = document.getElementById('chk-no-game').closest('.rm-optout-pill');
+  if (gameTabBtn) gameTabBtn.style.display = isLobbyRoom() ? 'none' : 'inline-flex';
+  if (optOutEl) optOutEl.style.display = isLobbyRoom() ? 'none' : 'inline-flex';
 
   S.unsubRoom = onValue(ref(db, `rooms/${roomId}`), snap => {
     if (!snap.exists()) {
@@ -390,18 +442,19 @@ async function enterRoom(roomId) {
       return;
     }
     const data = snap.val();
-    // 偵測是否被房主踢出
     if (data.kicked && data.kicked[S.uid]) {
-      showToast('你已被房主移出此房間');
+      showToast('你已被移出此房間');
       cleanupRoomLocal();
       return;
     }
     S.roomData = data;
-    ensureHostAlive();
+    if (!isLobbyRoom()) ensureHostAlive();
     renderRoomBar();
-    renderGameStage();
-    checkIncomingInvites();
-    // 若線上名單彈窗正開著，即時刷新
+    renderVoteKickBar();
+    if (!isLobbyRoom()) {
+      renderGameStage();
+      checkIncomingInvites();
+    }
     if (document.getElementById('members-modal').style.display === 'flex') renderMembersModal();
   });
 
@@ -416,13 +469,15 @@ async function enterRoom(roomId) {
   if (S.tickTimer) clearInterval(S.tickTimer);
   S.tickTimer = setInterval(onRoomTick, 100);
 
-  await pushSysMsg(roomId, `${S.name} (${S.tag}) 加入了房間`);
+  if (!isLobbyRoom()) {
+    await pushSysMsg(roomId, `${S.name} (${S.tag}) 加入了房間`);
+  }
   writeAuditLog(roomId, 'join', `加入房間`);
 }
 
 function ensureHostAlive() {
   const r = S.roomData;
-  if (!r || !r.meta || !r.players) return;
+  if (!r || !r.meta || !r.players || isLobbyRoom()) return;
   const players = Object.values(r.players).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
   if (!players.length) return;
   if (!r.players[r.meta.hostUid] && players[0].uid === S.uid) {
@@ -438,10 +493,10 @@ export async function leaveCurrentRoom(silent = false) {
     const pSnap = await get(ref(db, `rooms/${rid}/players`));
     const players = pSnap.val() || {};
     const otherKeys = Object.keys(players).filter(k => k !== S.uid);
-    if (otherKeys.length === 0) {
+    if (otherKeys.length === 0 && rid !== LOBBY_ROOM_ID) {
       await remove(ref(db, `rooms/${rid}`));
     } else {
-      if (!silent) await pushSysMsg(rid, `${S.name} 離開了房間`);
+      if (!silent && rid !== LOBBY_ROOM_ID) await pushSysMsg(rid, `${S.name} 離開了房間`);
       await remove(ref(db, `rooms/${rid}/players/${S.uid}`));
     }
   } catch (e) {}
@@ -456,7 +511,9 @@ function cleanupRoomLocal() {
   S.roomData = null;
   S.dmTarget = null;
   closeMembersModal();
+  closeBotCheckModal();
   document.getElementById('invite-modal').style.display = 'none';
+  document.getElementById('vote-kick-bar').style.display = 'none';
   try { history.replaceState(null, '', window.location.pathname); } catch (e) {}
   document.getElementById('view-room').classList.remove('active');
   document.getElementById('view-lobby').classList.add('active');
@@ -466,14 +523,14 @@ export function copyInviteLink() {
   if (!S.roomId) return;
   const url = `${window.location.origin}${window.location.pathname}?room=${S.roomId}`;
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(url).then(() => showToast(`已複製邀請連結（房號 ${S.roomId}）`)).catch(() => showToast(`房號：${S.roomId}`));
+    navigator.clipboard.writeText(url).then(() => showToast(`已複製邀請連結（${S.roomId}）`)).catch(() => showToast(`房號：${S.roomId}`));
   } else {
     showToast(`房號：${S.roomId}`);
   }
 }
 
-// #2 & #10：切換純聊天 vs 手遊模式（上遊戲＋下對話）
 export function setRoomViewMode(mode) {
+  if (isLobbyRoom()) mode = 'chat';
   S.roomViewMode = mode;
   document.getElementById('mtab-chat').classList.toggle('active', mode === 'chat');
   document.getElementById('mtab-game').classList.toggle('active', mode === 'game');
@@ -486,63 +543,49 @@ export function setRoomViewMode(mode) {
   if (box) setTimeout(() => { box.scrollTop = box.scrollHeight; }, 30);
 }
 
-// #8：不參加任何遊戲開關
 export async function toggleNoGameMode(checked) {
   S.noGame = Boolean(checked);
   localStorage.setItem(LS_NO_GAME, S.noGame ? '1' : '0');
-  if (S.roomId) {
-    await update(ref(db, `rooms/${S.roomId}/players/${S.uid}`), { noGame: S.noGame }).catch(() => {});
-  }
-  showToast(S.noGame ? '已開啟「只聊天不玩遊戲」，不再跳遊戲邀請' : '已恢復接收遊戲邀請');
+  if (S.roomId) await update(ref(db, `rooms/${S.roomId}/players/${S.uid}`), { noGame: S.noGame }).catch(() => {});
+  showToast(S.noGame ? '已開啟「不玩遊戲」，不再跳遊戲邀請' : '已恢復接收遊戲邀請');
 }
 
 function getSortedPlayers() {
   const p = (S.roomData && S.roomData.players) || {};
   return Object.values(p).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
 }
-function getEligibleGamePlayers() {
-  return getSortedPlayers().filter(p => !p.noGame);
-}
-function isHost() {
-  return Boolean(S.roomData && S.roomData.meta && S.roomData.meta.hostUid === S.uid);
-}
+function getEligibleGamePlayers() { return getSortedPlayers().filter(p => !p.noGame); }
 
 function renderRoomBar() {
   const r = S.roomData;
   if (!r || !r.meta) return;
   document.getElementById('rm-cur-name').textContent = r.meta.name;
-  document.getElementById('rm-cur-code').textContent = S.roomId;
+  document.getElementById('rm-cur-code').textContent = isLobbyRoom() ? '大廳' : S.roomId;
   document.getElementById('rm-lock-icon').style.display = r.meta.isPrivate ? 'inline' : 'none';
-  const players = getSortedPlayers();
-  document.getElementById('rm-online-cnt').textContent = String(players.length);
+  document.getElementById('rm-online-cnt').textContent = String(getSortedPlayers().length);
 
   const curGame = (r.game && r.game.type) || 'rps';
   const isLive = Boolean(r.game && r.game.phase && r.game.phase !== 'idle');
   const dot = document.getElementById('game-live-dot');
-  if (dot) dot.style.display = isLive ? 'inline-block' : 'none';
-
-  document.querySelectorAll('#rm-game-tabs .rm-gtab').forEach(b => {
-    b.classList.toggle('active', b.dataset.game === curGame);
-  });
+  if (dot) dot.style.display = (!isLobbyRoom() && isLive) ? 'inline-block' : 'none';
+  document.querySelectorAll('#rm-game-tabs .rm-gtab').forEach(b => b.classList.toggle('active', b.dataset.game === curGame));
 }
 
-// ===== #3, #5, #7, #9：線上名單彈窗（私訊、邀玩 1v1、改名、房主移交／踢人） =====
-export function openMembersModal() {
-  renderMembersModal();
-  document.getElementById('members-modal').style.display = 'flex';
-}
+// ===== 線上名單彈窗（私訊、邀玩、改名、房主權限、大廳民主投票踢人） =====
+export function openMembersModal() { renderMembersModal(); document.getElementById('members-modal').style.display = 'flex'; }
 export function closeMembersModal() { document.getElementById('members-modal').style.display = 'none'; }
 
 function renderMembersModal() {
   const root = document.getElementById('members-list-root');
   if (!root || !S.roomData) return;
   const players = getSortedPlayers();
-  const hostUid = S.roomData.meta && S.roomData.meta.hostUid;
-  const amHost = isHost();
+  const amAdmin = isHost();
+  const lobby = isLobbyRoom();
 
   root.innerHTML = players.map(p => {
     const isMe = p.uid === S.uid;
-    const pIsHost = p.uid === hostUid;
+    const targetIsAdmin = isRoomAdmin(p.uid);
+    const roleText = targetIsAdmin ? (lobby ? '🛡️ 大廳管理員' : '👑 房主') : '房內成員';
     return `
       <div class="rm-member-row">
         <div class="rm-member-top">
@@ -550,11 +593,11 @@ function renderMembersModal() {
             <span class="rm-avatar sm" style="background:${esc(p.color || '#EA580C')};">${esc((p.name || '芒').slice(0, 1))}</span>
             <div style="min-width:0;">
               <div style="font-weight:800;font-size:0.86rem;">
-                ${pIsHost ? '👑 ' : ''}${esc(p.name)}${isMe ? ' (我)' : ''}
+                ${targetIsAdmin ? (lobby ? '🛡️ ' : '👑 ') : ''}${esc(p.name)}${isMe ? ' (我)' : ''}
                 <span class="rm-uid-tag mono">${esc(p.tag || uidToTag(p.uid))}</span>
               </div>
               <div style="font-size:0.7rem;color:var(--muted);">
-                ${pIsHost ? '房主（管理員）' : '房內成員'}${p.noGame ? ' · 🔇 不玩遊戲' : ' · 🎮 可玩遊戲'}
+                ${roleText}${!lobby ? (p.noGame ? ' · 🔇 不玩遊戲' : ' · 🎮 可玩遊戲') : ''}
               </div>
             </div>
           </div>
@@ -563,9 +606,10 @@ function renderMembersModal() {
         ${!isMe ? `
           <div class="rm-member-actions">
             <button type="button" class="rm-chip-btn" onclick="startDmWith('${esc(p.uid)}', '${esc(p.name)}')">💬 私訊</button>
-            ${!p.noGame ? `<button type="button" class="rm-chip-btn accent" onclick="sendDirectRpsInvite('${esc(p.uid)}', '${esc(p.name)}')">✊ 邀 1v1 猜拳</button>` : ''}
-            ${amHost ? `<button type="button" class="rm-chip-btn" onclick="transferHost('${esc(p.uid)}', '${esc(p.name)}')">👑 轉移房主</button>` : ''}
-            ${amHost ? `<button type="button" class="rm-chip-btn danger" onclick="kickMember('${esc(p.uid)}', '${esc(p.name)}')">🚫 踢出</button>` : ''}
+            ${!lobby && !p.noGame ? `<button type="button" class="rm-chip-btn accent" onclick="sendDirectRpsInvite('${esc(p.uid)}', '${esc(p.name)}')">✊ 邀 1v1 猜拳</button>` : ''}
+            ${!lobby && amAdmin ? `<button type="button" class="rm-chip-btn" onclick="transferHost('${esc(p.uid)}', '${esc(p.name)}')">👑 轉移房主</button>` : ''}
+            ${amAdmin && !targetIsAdmin ? `<button type="button" class="rm-chip-btn danger" onclick="kickMember('${esc(p.uid)}', '${esc(p.name)}')">🚫 踢出</button>` : ''}
+            ${lobby && !amAdmin && !targetIsAdmin ? `<button type="button" class="rm-chip-btn danger" onclick="requestLobbyVoteKick('${esc(p.uid)}', '${esc(p.name)}')">🗳️ 發起移除投票</button>` : ''}
           </div>
         ` : ''}
       </div>`;
@@ -585,70 +629,184 @@ export function clearDmTarget() {
   const bar = document.getElementById('dm-target-bar');
   if (bar) bar.style.display = 'none';
   const inp = document.getElementById('inp-chat-msg');
-  if (inp) inp.placeholder = '輸入訊息聊天...';
+  if (inp) inp.placeholder = isLobbyRoom() ? '輸入訊息聊天（大廳禁止貼網址連結）...' : '輸入訊息聊天...';
 }
 
 export async function transferHost(uid, name) {
-  if (!S.roomId || !isHost()) return;
+  if (!S.roomId || !isHost() || isLobbyRoom()) return;
   if (!confirm(`確定要將房主權限轉移給「${name}」嗎？`)) return;
   await update(ref(db, `rooms/${S.roomId}/meta`), { hostUid: uid, updatedAt: serverNow() });
   await pushSysMsg(S.roomId, `👑 ${S.name} 已將房主權限移交給 ${name}`);
   writeAuditLog(S.roomId, 'transfer_host', `移交房主給 ${name} (${uid})`);
   closeMembersModal();
-  showToast(`已將房主移交給 ${name}`);
 }
 
 export async function kickMember(uid, name) {
-  if (!S.roomId || !isHost()) return;
-  if (!confirm(`確定要將「${name}」踢出房間嗎？`)) return;
+  if (!S.roomId || !isHost() || isRoomAdmin(uid)) return;
+  if (!confirm(`確定要將「${name}」移出房間並禁止重進嗎？`)) return;
   await set(ref(db, `rooms/${S.roomId}/kicked/${uid}`), { at: serverNow(), by: S.uid });
   await remove(ref(db, `rooms/${S.roomId}/players/${uid}`));
-  await pushSysMsg(S.roomId, `🚫 房主已將「${name}」移出房間`);
+  await pushSysMsg(S.roomId, `🚫 管理員已將「${name}」移出房間`);
   writeAuditLog(S.roomId, 'kick', `踢出 ${name} (${uid})`);
   showToast(`已將 ${name} 移出房間`);
 }
 
-export async function sendDirectRpsInvite(targetUid, targetName) {
-  if (!S.roomId) return;
+// ===== 大廳 15 秒民主投票踢人（需登入資訊站 ID ＋ 在線滿 5 分鐘 ＋ 防機器人驗證題） =====
+function checkVoteEligibility() {
+  S.siteId = getMainSiteId();
+  if (!S.siteId) return '需先在主站登入「芒果醬資訊站 ID」才能發起或參與移除投票';
+  const stayMs = serverNow() - (S.joinedAtMs || serverNow());
+  if (stayMs < VOTE_MIN_ONLINE_MS) {
+    const remMin = Math.ceil((VOTE_MIN_ONLINE_MS - stayMs) / 60000);
+    return `需在大廳在線滿 5 分鐘才能投票（還差約 ${remMin} 分鐘）`;
+  }
+  return null;
+}
+
+export function requestLobbyVoteKick(targetUid, targetName) {
+  if (!isLobbyRoom() || !S.roomData) return;
+  if (isRoomAdmin(targetUid)) return showToast('管理員無法被發起移除');
+  if (S.roomData.voteKick && S.roomData.voteKick.active) return showToast('目前已有進行中的移除投票，請稍候');
+  const err = checkVoteEligibility();
+  if (err) return showToast(err);
+  if (serverNow() - S.lastVoteInitAt < 5 * 60 * 1000) return showToast('每 5 分鐘最多發起 1 次移除投票');
+
   closeMembersModal();
-  const invId = 'inv_' + serverNow() + '_' + Math.random().toString(36).slice(2, 6);
+  const q = randItem(BOT_CHECKS);
+  S.pendingBotCheck = { targetUid, targetName, q };
+  document.getElementById('botcheck-target-desc').textContent = `即將對「${targetName}」發起 15 秒移除投票，請先完成防機器人驗證：`;
+  document.getElementById('botcheck-q').textContent = q.q;
+  document.getElementById('botcheck-err').style.display = 'none';
+  document.getElementById('botcheck-opts').innerHTML = q.opts.map((opt, idx) =>
+    `<button type="button" class="rm-btn outline full" onclick="submitBotCheck(${idx})">${esc(opt)}</button>`
+  ).join('');
+  document.getElementById('botcheck-modal').style.display = 'flex';
+}
+
+export function closeBotCheckModal() {
+  document.getElementById('botcheck-modal').style.display = 'none';
+  S.pendingBotCheck = null;
+}
+
+export async function submitBotCheck(idx) {
+  const ctx = S.pendingBotCheck;
+  if (!ctx) return;
+  if (idx !== ctx.q.ans) {
+    const errEl = document.getElementById('botcheck-err');
+    errEl.textContent = '驗證答案不正確，請重試';
+    errEl.style.display = 'block';
+    return;
+  }
+  closeBotCheckModal();
+  S.lastVoteInitAt = serverNow();
+  const voteId = 'vk_' + serverNow();
+  await set(ref(db, `rooms/${LOBBY_ROOM_ID}/voteKick`), {
+    id: voteId,
+    active: true,
+    targetUid: ctx.targetUid,
+    targetName: ctx.targetName,
+    byUid: S.uid,
+    byName: S.name,
+    deadline: serverNow() + VOTE_DURATION_MS,
+    votes: { [S.uid]: 'agree' }
+  });
+  await pushSysMsg(LOBBY_ROOM_ID, `🗳️ ${S.name} 發起移除「${ctx.targetName}」的 15 秒投票（需至少 ${VOTE_MIN_AGREE} 票同意且同意 > 反對）`);
+  writeAuditLog(LOBBY_ROOM_ID, 'vote_kick_start', `發起移除 ${ctx.targetName} (${ctx.targetUid})`);
+}
+
+export async function castLobbyVote(choice) {
+  if (!isLobbyRoom() || !S.roomData || !S.roomData.voteKick || !S.roomData.voteKick.active) return;
+  if (S.roomData.voteKick.targetUid === S.uid) return showToast('被檢舉人無法參與本次投票');
+  const err = checkVoteEligibility();
+  if (err) return showToast(err);
+  await set(ref(db, `rooms/${LOBBY_ROOM_ID}/voteKick/votes/${S.uid}`), choice);
+  showToast(choice === 'agree' ? '已投下「同意移除」' : '已投下「反對」');
+}
+
+function renderVoteKickBar() {
+  const bar = document.getElementById('vote-kick-bar');
+  if (!bar) return;
+  const vk = S.roomData && S.roomData.voteKick;
+  if (!isLobbyRoom() || !vk || !vk.active) { bar.style.display = 'none'; return; }
+
+  const votes = vk.votes || {};
+  const agree = Object.values(votes).filter(v => v === 'agree').length;
+  const disagree = Object.values(votes).filter(v => v === 'disagree').length;
+  const myVote = votes[S.uid];
+  const remSec = Math.max(0, Math.ceil(((vk.deadline || 0) - serverNow()) / 1000));
+
+  bar.style.display = 'block';
+  bar.innerHTML = `
+    <div class="rm-vote-top">
+      <span>🗳️ 移除投票：<strong>${esc(vk.targetName)}</strong></span>
+      <span id="vk-timer" class="mono">剩 ${remSec} 秒</span>
+    </div>
+    <div style="font-size:0.72rem;color:#7F1D1D;margin-top:2px;">需已登入資訊站 ID 且在線滿 5 分鐘方可投票（至少 ${VOTE_MIN_AGREE} 票同意且同意 > 反對）</div>
+    <div class="rm-vote-btns">
+      <button type="button" class="rm-btn ${myVote === 'agree' ? 'primary' : 'outline'}" style="flex:1;padding:0.36rem;font-size:0.76rem;" onclick="castLobbyVote('agree')">👍 同意移除 (${agree})</button>
+      <button type="button" class="rm-btn ${myVote === 'disagree' ? 'primary' : 'outline'}" style="flex:1;padding:0.36rem;font-size:0.76rem;" onclick="castLobbyVote('disagree')">👎 反對 (${disagree})</button>
+    </div>
+  `;
+}
+
+async function resolveLobbyVoteKick(vk) {
+  const votes = vk.votes || {};
+  const agree = Object.values(votes).filter(v => v === 'agree').length;
+  const disagree = Object.values(votes).filter(v => v === 'disagree').length;
+  await update(ref(db, `rooms/${LOBBY_ROOM_ID}/voteKick`), { active: false }).catch(() => {});
+
+  if (agree >= VOTE_MIN_AGREE && agree > disagree && !isRoomAdmin(vk.targetUid)) {
+    await set(ref(db, `rooms/${LOBBY_ROOM_ID}/kicked/${vk.targetUid}`), { at: serverNow(), by: 'vote_kick', agree, disagree });
+    await remove(ref(db, `rooms/${LOBBY_ROOM_ID}/players/${vk.targetUid}`));
+    await pushSysMsg(LOBBY_ROOM_ID, `🚫 投票通過（同意 ${agree}：反對 ${disagree}），已將「${vk.targetName}」移出大廳並禁止重進`);
+    writeAuditLog(LOBBY_ROOM_ID, 'vote_kick_pass', `投票移除 ${vk.targetName} (${vk.targetUid}) [${agree}:${disagree}]`);
+  } else {
+    await pushSysMsg(LOBBY_ROOM_ID, `🗳️ 移除「${vk.targetName}」投票未通過（同意 ${agree}：反對 ${disagree}）`);
+  }
+}
+
+// ===== 1v1 直接邀請 & 7 秒招募彈窗 =====
+export async function sendDirectRpsInvite(targetUid, targetName) {
+  if (!S.roomId || isLobbyRoom()) return;
+  closeMembersModal();
   await set(ref(db, `rooms/${S.roomId}/directInvite`), {
-    id: invId,
-    fromUid: S.uid,
-    fromName: S.name,
-    toUid: targetUid,
-    toName: targetName,
-    ts: serverNow()
+    id: 'inv_' + serverNow() + '_' + Math.random().toString(36).slice(2, 6),
+    fromUid: S.uid, fromName: S.name, toUid: targetUid, toName: targetName, ts: serverNow()
   });
   showToast(`已發送 1v1 猜拳邀請給 ${targetName}！`);
 }
 
-// ===== #8：偵測房主開遊戲 / 1v1 邀請彈窗 =====
 function checkIncomingInvites() {
   const r = S.roomData;
-  if (!r || S.noGame) return;
+  if (!r || S.noGame || isLobbyRoom()) return;
 
-  // 1) 一對一猜拳邀請
   const di = r.directInvite;
   if (di && di.toUid === S.uid && di.id !== S.seenDirectInviteId && (serverNow() - (di.ts || 0) < 20000)) {
     S.seenDirectInviteId = di.id;
     S.pendingInviteAction = { kind: 'direct_rps', fromUid: di.fromUid, fromName: di.fromName };
+    document.getElementById('invite-modal-eyebrow').textContent = '1v1 CHALLENGE';
     document.getElementById('invite-modal-title').textContent = `✊ ${di.fromName} 邀請你 1v1 猜拳！`;
     document.getElementById('invite-modal-desc').textContent = '要接受挑戰，立刻展開 3 滴血 1v1 猜拳對決嗎？';
     document.getElementById('invite-modal').style.display = 'flex';
     return;
   }
 
-  // 2) 房主開啟新遊戲時（若我目前停留在純聊天畫面）
+  // 房主發起 7 秒招募時，自動跳出確認彈窗（給還沒加入／還沒拒絕的人）
   const g = r.game;
-  if (g && g.inviteId && g.inviteId !== S.seenGameInviteId && g.phase !== 'idle' && g.startedBy !== S.uid) {
-    S.seenGameInviteId = g.inviteId;
-    if (S.roomViewMode === 'chat') {
-      S.pendingInviteAction = { kind: 'room_game', gameType: g.type };
-      document.getElementById('invite-modal-title').textContent = `🎮 ${GAME_NAMES[g.type] || '小遊戲'} 開始了！`;
-      document.getElementById('invite-modal-desc').textContent = '房主已開啟遊戲，要切換到遊戲舞台一起玩嗎？（下方仍會保留即時對話窗）';
+  if (g && g.phase === 'recruiting' && g.inviteId && g.inviteId !== S.seenGameInviteId) {
+    const joined = g.joined || {};
+    const declined = g.declined || {};
+    if (!joined[S.uid] && !declined[S.uid]) {
+      S.seenGameInviteId = g.inviteId;
+      S.pendingInviteAction = { kind: 'recruit_join', inviteId: g.inviteId };
+      document.getElementById('invite-modal-eyebrow').textContent = '7 秒招募倒數';
+      document.getElementById('invite-modal-title').textContent = `🎮 ${GAME_NAMES[g.type] || '小遊戲'} 招募參戰！`;
+      document.getElementById('invite-modal-desc').textContent = '房主正在等待大家加入（7 秒後正式開始倒數），你要一起玩嗎？';
       document.getElementById('invite-modal').style.display = 'flex';
     }
+  } else if (g && g.phase !== 'recruiting' && S.pendingInviteAction && S.pendingInviteAction.kind === 'recruit_join') {
+    document.getElementById('invite-modal').style.display = 'none';
+    S.pendingInviteAction = null;
   }
 }
 
@@ -656,43 +814,37 @@ export async function respondGameInvite(accept) {
   document.getElementById('invite-modal').style.display = 'none';
   const act = S.pendingInviteAction;
   S.pendingInviteAction = null;
-  if (!accept || !act || !S.roomId) return;
+  if (!act || !S.roomId) return;
 
-  setRoomViewMode('game');
-  if (act.kind === 'direct_rps') {
-    // 接受 1v1 挑戰：直接開局兩人 3 滴血 1v1 猜拳
-    const players = getSortedPlayers();
-    const names = {};
+  if (act.kind === 'recruit_join') {
+    if (accept) {
+      await set(ref(db, `rooms/${S.roomId}/game/joined/${S.uid}`), true);
+      setRoomViewMode('game');
+      showToast('已加入本局，等待倒數開始！');
+    } else {
+      await set(ref(db, `rooms/${S.roomId}/game/declined/${S.uid}`), true);
+    }
+    return;
+  }
+
+  if (accept && act.kind === 'direct_rps') {
+    setRoomViewMode('game');
+    const players = getSortedPlayers(), names = {};
     players.forEach(p => { names[p.uid] = p.name; });
-    const activeUids = [act.fromUid, S.uid];
     await set(ref(db, `rooms/${S.roomId}/game`), {
-      type: 'rps',
-      phase: 'choosing',
-      mode: '1v1',
-      maxHp: 3,
-      round: 1,
-      inviteId: 'g_' + serverNow(),
-      startedBy: S.uid,
-      activeUids,
-      names,
-      hp: { [act.fromUid]: 3, [S.uid]: 3 },
-      scores: {},
-      deadline: serverNow() + 5200,
-      choices: null,
-      lastResult: null
+      type: 'rps', phase: 'choosing', mode: '1v1', maxHp: 3, round: 1,
+      inviteId: 'g_' + serverNow(), startedBy: S.uid,
+      activeUids: [act.fromUid, S.uid], names, hp: { [act.fromUid]: 3, [S.uid]: 3 }, scores: {},
+      deadline: serverNow() + 5200, choices: null, lastResult: null
     });
     await pushSysMsg(S.roomId, `✊ ${S.name} 接受了 ${act.fromName} 的 1v1 猜拳挑戰！`);
   }
 }
 
-// ===== 即時對話窗（支援公開訊息 ＋ 私訊僅雙方可見 ＋ 後台 audit_logs 留存） =====
+// ===== 即時對話窗（大廳：隱藏進房前歷史紀錄 ＋ 禁止網址超連結 ＋ 2 秒防洗頻） =====
 async function pushSysMsg(roomId, text) {
   await push(ref(db, `rooms/${roomId}/messages`), {
-    uid: '_sys',
-    name: '系統',
-    color: '#78716C',
-    text: String(text).slice(0, 240),
-    ts: serverNow()
+    uid: '_sys', name: '系統', color: '#78716C', text: String(text).slice(0, 240), ts: serverNow()
   }).catch(() => {});
 }
 
@@ -700,19 +852,20 @@ export async function sendChatMessage() {
   const inp = document.getElementById('inp-chat-msg');
   const text = (inp ? inp.value : '').trim();
   if (!text || !S.roomId) return;
-  inp.value = '';
-  const msgObj = {
-    uid: S.uid,
-    tag: S.tag,
-    name: S.name,
-    color: S.color,
-    text: text.slice(0, 240),
-    ts: serverNow()
-  };
-  if (S.dmTarget) {
-    msgObj.dmTo = S.dmTarget.uid;
-    msgObj.dmToName = S.dmTarget.name;
+
+  if (isLobbyRoom()) {
+    if (containsUrlOrLink(text)) {
+      return showToast('⚠️ 大廳禁止傳送網址或超連結，以防詐騙廣告');
+    }
+    if (serverNow() - S.lastChatSentAt < 2000) {
+      return showToast('發言速度過快，請稍候 2 秒');
+    }
   }
+  S.lastChatSentAt = serverNow();
+  inp.value = '';
+
+  const msgObj = { uid: S.uid, tag: S.tag, name: S.name, color: S.color, text: text.slice(0, 240), ts: serverNow() };
+  if (S.dmTarget) { msgObj.dmTo = S.dmTarget.uid; msgObj.dmToName = S.dmTarget.name; }
   await push(ref(db, `rooms/${S.roomId}/messages`), msgObj).catch(() => showToast('訊息送出失敗'));
   writeAuditLog(S.roomId, S.dmTarget ? 'dm' : 'chat', text, S.dmTarget ? { targetUid: S.dmTarget.uid, targetName: S.dmTarget.name } : {});
   update(ref(db, `rooms/${S.roomId}/meta`), { updatedAt: serverNow() }).catch(() => {});
@@ -733,13 +886,19 @@ function fmtTimeHM(ts) {
 function renderChatMessages(arr) {
   const box = document.getElementById('chat-messages');
   if (!box) return;
-  // 私訊過濾：只顯示公開訊息，或「我發的私訊 / 發給我的私訊」
-  const visible = arr.filter(m => !m.dmTo || m.uid === S.uid || m.dmTo === S.uid);
+  let visible = arr.filter(m => !m.dmTo || m.uid === S.uid || m.dmTo === S.uid);
+  // 大廳不顯示進房前的舊對話（防惡意廣告殘留）
+  if (isLobbyRoom()) {
+    visible = visible.filter(m => (m.ts || 0) >= (S.joinedAtMs - 1500));
+  }
 
-  box.innerHTML = visible.map(m => {
+  const lobbyHint = isLobbyRoom()
+    ? `<div class="rm-msg sys">🏛️ 歡迎來到官方大廳！為防廣告詐騙，大廳不保留歷史紀錄且禁止張貼網址連結。</div>`
+    : '';
+
+  box.innerHTML = lobbyHint + visible.map(m => {
     if (m.uid === '_sys') return `<div class="rm-msg sys">${esc(m.text)}</div>`;
-    const isMe = m.uid === S.uid;
-    const isDm = Boolean(m.dmTo);
+    const isMe = m.uid === S.uid, isDm = Boolean(m.dmTo);
     const dmLabel = isDm
       ? (isMe ? `🔒 私訊給 ${esc(m.dmToName || '')}` : `🔒 ${esc(m.name)} 私訊你`)
       : `${isMe ? '' : `<strong style="color:${esc(m.color || '#EA580C')};">${esc(m.name)}</strong> ${esc(m.tag || '')}`}`;
@@ -752,33 +911,124 @@ function renderChatMessages(arr) {
   box.scrollTop = box.scrollHeight;
 }
 
-// ===== 遊戲切換 =====
+// ===== 遊戲切換 & 7 秒招募共用心臟 =====
 export async function selectRoomGame(type) {
-  if (!S.roomId) return;
+  if (!S.roomId || isLobbyRoom()) return;
   if (!isHost()) return showToast('目前由房主切換遊戲模式');
-  await set(ref(db, `rooms/${S.roomId}/game`), {
-    type,
-    phase: 'idle',
-    mode: type === 'rps' ? 'multi_score' : '',
-    maxHp: 3,
-    round: 0
-  });
+  await set(ref(db, `rooms/${S.roomId}/game`), { type, phase: 'idle', mode: type === 'rps' ? 'multi_score' : '', maxHp: 3, round: 0 });
   await pushSysMsg(S.roomId, `房主切換為「${GAME_NAMES[type] || type}」`);
+}
+
+export async function beginGameRecruit(type, extra = {}) {
+  if (!S.roomId || !isHost() || isLobbyRoom()) return;
+  const eligible = getEligibleGamePlayers();
+  const minNeeded = (type === 'rps' || type === 'bomb') ? 2 : 1;
+  if (eligible.length < minNeeded) return showToast(`至少需要 ${minNeeded} 位可參賽玩家`);
+
+  // 如果整個房間只有 1 位可參賽者（如反應王/搶答單人測），直接略過招募開局
+  if (eligible.length === 1 && minNeeded === 1) {
+    return launchGameAfterRecruit(Object.assign({ type, joined: { [S.uid]: true } }, extra));
+  }
+
+  await set(ref(db, `rooms/${S.roomId}/game`), Object.assign({
+    type,
+    phase: 'recruiting',
+    inviteId: 'rec_' + serverNow(),
+    startedBy: S.uid,
+    recruitDeadline: serverNow() + RECRUIT_MS,
+    joined: { [S.uid]: true },
+    declined: {}
+  }, extra));
+}
+
+export async function joinCurrentRecruit() {
+  if (!S.roomId || !S.roomData || !S.roomData.game || S.roomData.game.phase !== 'recruiting') return;
+  await set(ref(db, `rooms/${S.roomId}/game/joined/${S.uid}`), true);
+  showToast('已加入本局！');
+}
+
+function renderRecruitCard(root, g) {
+  const joinedMap = g.joined || {};
+  const joinedUids = Object.keys(joinedMap);
+  const pMap = (S.roomData && S.roomData.players) || {};
+  const remSec = Math.max(0, Math.ceil(((g.recruitDeadline || 0) - serverNow()) / 1000));
+  const iJoined = Boolean(joinedMap[S.uid]);
+
+  root.innerHTML = `
+    <div class="rm-recruit-box">
+      <div class="rm-eyebrow">WAITING FOR PLAYERS</div>
+      <div class="rm-card-title" style="justify-content:center;margin:0.25rem 0;">${esc(GAME_NAMES[g.type] || '遊戲')}・等待玩家加入</div>
+      <div id="recruit-timer-num" class="rps-timer-num mono" style="margin:0.45rem auto;">${remSec}</div>
+      <div class="rm-sub" style="margin:0.35rem 0;">已加入 <strong>${joinedUids.length}</strong> 人：${joinedUids.map(u => esc((pMap[u] && pMap[u].name) || '玩家')).join('、')}</div>
+      ${!iJoined && !S.noGame
+        ? `<button type="button" class="rm-btn primary full" style="margin-top:0.5rem;" onclick="joinCurrentRecruit()">立即加入本局 🎮</button>`
+        : `<div style="font-size:0.78rem;color:var(--ok);font-weight:800;margin-top:0.4rem;">✓ 你已加入，倒數結束後立即開局！</div>`}
+    </div>
+  `;
+}
+
+async function launchGameAfterRecruit(g) {
+  const joinedUids = Object.keys(g.joined || {});
+  const pMap = (S.roomData && S.roomData.players) || {};
+  const minNeeded = (g.type === 'rps' || g.type === 'bomb') ? 2 : 1;
+
+  if (joinedUids.length < minNeeded) {
+    await update(ref(db, `rooms/${S.roomId}/game`), { phase: 'idle' });
+    await pushSysMsg(S.roomId, `⏳ ${GAME_NAMES[g.type] || '遊戲'} 加入人數不足（需至少 ${minNeeded} 人），已返回待機`);
+    return;
+  }
+
+  const names = {};
+  joinedUids.forEach(u => { names[u] = (pMap[u] && pMap[u].name) || '玩家'; });
+
+  if (g.type === 'rps') {
+    const mode = g.mode || 'multi_score';
+    const maxHp = g.maxHp || 3;
+    let activeUids = joinedUids.slice();
+    if (mode === '1v1') activeUids = joinedUids.slice(0, 2);
+    const hp = {}, scores = {};
+    joinedUids.forEach(u => { scores[u] = 0; });
+    activeUids.forEach(u => { hp[u] = maxHp; });
+    await set(ref(db, `rooms/${S.roomId}/game`), {
+      type: 'rps', phase: 'choosing', mode, maxHp, round: 1,
+      activeUids, names, hp, scores, deadline: serverNow() + 5200, choices: null, lastResult: null
+    });
+  } else if (g.type === 'bomb') {
+    const order = joinedUids.slice().sort(() => Math.random() - 0.5);
+    await set(ref(db, `rooms/${S.roomId}/game`), {
+      type: 'bomb', phase: 'playing', secret: 2 + Math.floor(Math.random() * 98),
+      low: 1, high: 100, order, names, turnIdx: 0, turnDeadline: serverNow() + 15500, lastGuessText: '範圍 1 ～ 100'
+    });
+  } else if (g.type === 'reflex') {
+    await set(ref(db, `rooms/${S.roomId}/game`), {
+      type: 'reflex', phase: 'live', goAt: serverNow() + 2200 + Math.floor(Math.random() * 3200), results: null
+    });
+  } else if (g.type === 'trivia') {
+    const bank = await ensureTriviaBank();
+    const totalQs = g.totalQs || 5;
+    const picked = bank.slice().sort(() => Math.random() - 0.5).slice(0, totalQs);
+    const scores = {};
+    joinedUids.forEach(u => { scores[u] = 0; });
+    await set(ref(db, `rooms/${S.roomId}/game`), {
+      type: 'trivia', phase: 'question', totalQs, qIdx: 0, qIds: picked.map(x => x.id),
+      curQ: { id: picked[0].id, diff: picked[0].diff, q: picked[0].q, options: picked[0].options, ans: picked[0].ans, expl: picked[0].expl },
+      deadline: serverNow() + 10500, answers: null, scores, names
+    });
+  }
 }
 
 function renderGameStage() {
   const root = document.getElementById('game-stage-root');
   if (!root || !S.roomData) return;
   const g = S.roomData.game || { type: 'rps', phase: 'idle' };
+  if (g.phase === 'recruiting') return renderRecruitCard(root, g);
   if (g.type === 'rps') renderRpsStage(root, g);
   else if (g.type === 'bomb') renderBombStage(root, g);
   else if (g.type === 'reflex') renderReflexStage(root, g);
   else if (g.type === 'trivia') renderTriviaStage(root, g);
 }
 
-// =========================================================================
-// 遊戲 1：✊✌️🖐️ 猜拳大戰（1v1 血條 ／ 多人積分 ／ 多人淘汰・5 秒倒數未選自動隨機）
-// =========================================================================
+// ===== 遊戲 1：猜拳大戰 =====
 const MOVES = { rock: { emoji: '✊', label: '石頭' }, scissors: { emoji: '✌️', label: '剪刀' }, paper: { emoji: '🖐️', label: '布' } };
 const MOVE_KEYS = ['rock', 'scissors', 'paper'];
 function randMove() { return MOVE_KEYS[Math.floor(Math.random() * 3)]; }
@@ -795,8 +1045,8 @@ function renderRpsStage(root, g) {
   if (!g.phase || g.phase === 'idle') {
     const canStart = eligible.length >= 2;
     root.innerHTML = `
-      <div class="rm-card-title" style="margin-bottom:0.2rem;">✊✌️🖐️ 猜拳大戰（5 秒倒數）</div>
-      <p class="rm-sub">可參賽玩家 <strong>${eligible.length}</strong> 人（已自動排除「不玩遊戲」者）；倒數 5 秒未選自動隨機出拳。</p>
+      <div class="rm-card-title" style="margin-bottom:0.2rem;">✊✌️🖐️ 猜拳大戰（7 秒招募 → 5 秒出拳）</div>
+      <p class="rm-sub">可參賽 <strong>${eligible.length}</strong> 人；開局後先等 7 秒招募大家加入，再倒數 5 秒出拳（未選自動隨機）。</p>
       <div class="rm-field">
         <div class="rm-seg-group" style="grid-template-columns:repeat(3,1fr);">
           <button type="button" class="rm-seg-btn ${mode === '1v1' ? 'active' : ''}" ${host ? '' : 'disabled'} onclick="setRpsConfig('mode','1v1')">1v1 血條</button>
@@ -809,21 +1059,10 @@ function renderRpsStage(root, g) {
           <div class="rm-seg-group" style="grid-template-columns:repeat(3,1fr);">
             ${[1, 3, 5].map(hp => `<button type="button" class="rm-seg-btn ${maxHp === hp ? 'active' : ''}" ${host ? '' : 'disabled'} onclick="setRpsConfig('maxHp',${hp})">${hp === 1 ? '1 局定勝負' : hp + ' 滴血'}</button>`).join('')}
           </div>
-        </div>
-        ${eligible.length >= 2 ? `
-          <div class="rm-field" style="display:grid;grid-template-columns:1fr 1fr;gap:0.45rem;">
-            <select class="rm-input" ${host ? '' : 'disabled'} onchange="setRpsConfig('p1', this.value)">
-              ${eligible.map((p, idx) => `<option value="${esc(p.uid)}" ${(g.p1 ? g.p1 === p.uid : idx === 0) ? 'selected' : ''}>A: ${esc(p.name)}</option>`).join('')}
-            </select>
-            <select class="rm-input" ${host ? '' : 'disabled'} onchange="setRpsConfig('p2', this.value)">
-              ${eligible.map((p, idx) => `<option value="${esc(p.uid)}" ${(g.p2 ? g.p2 === p.uid : idx === 1) ? 'selected' : ''}>B: ${esc(p.name)}</option>`).join('')}
-            </select>
-          </div>
-        ` : ''}
-      ` : ''}
+        </div>` : ''}
       ${host
-        ? `<button type="button" class="rm-btn primary full" ${canStart ? '' : 'disabled'} onclick="startRpsMatch()">${canStart ? '開始猜拳大戰！（5 秒倒數）' : '至少需要 2 位可參賽玩家'}</button>`
-        : `<div class="rm-empty" style="padding:0.75rem;">等待房主開局...（可參賽 ${eligible.length} 人）</div>`}
+        ? `<button type="button" class="rm-btn primary full" ${canStart ? '' : 'disabled'} onclick="startRpsMatch()">${canStart ? '發起猜拳大戰！（7 秒招募）' : '至少需要 2 位可參賽玩家'}</button>`
+        : `<div class="rm-empty" style="padding:0.75rem;">等待房主發起猜拳...（可參賽 ${eligible.length} 人）</div>`}
     `;
     return;
   }
@@ -868,25 +1107,14 @@ function renderRpsStage(root, g) {
         <div id="rps-timer-num" class="rps-timer-num mono ${remSec <= 2 ? 'urgent' : ''}">${remSec}</div>
         <div class="rm-sub" style="margin:0.3rem 0 0;">${amPlaying ? (myChoice ? `已鎖定 ${MOVES[myChoice.move].emoji} ${MOVES[myChoice.move].label}` : '時間到未選將自動隨機出拳！') : '👀 觀戰中'}</div>
       </div>
-      ${amPlaying ? `
-        <div class="rps-hand-grid">
-          ${MOVE_KEYS.map(k => `
-            <button type="button" class="rps-hand-btn ${myChoice && myChoice.move === k ? 'picked' : ''}" onclick="pickRpsMove('${k}')">
-              <span class="rps-hand-emoji">${MOVES[k].emoji}</span>
-              <span class="rps-hand-label">${MOVES[k].label}</span>
-            </button>`).join('')}
-        </div>` : ''}
+      ${amPlaying ? `<div class="rps-hand-grid">${MOVE_KEYS.map(k => `<button type="button" class="rps-hand-btn ${myChoice && myChoice.move === k ? 'picked' : ''}" onclick="pickRpsMove('${k}')"><span class="rps-hand-emoji">${MOVES[k].emoji}</span><span class="rps-hand-label">${MOVES[k].label}</span></button>`).join('')}</div>` : ''}
     `;
     return;
   }
 
-  const res = g.lastResult || {};
-  const winners = new Set(res.winners || []);
-  const losers = new Set(res.losers || []);
-  const scores = g.scores || {};
+  const res = g.lastResult || {}, winners = new Set(res.winners || []), losers = new Set(res.losers || []), scores = g.scores || {};
   const revealCards = activeUids.map(u => {
-    const ch = choices[u];
-    const mv = ch && MOVES[ch.move] ? MOVES[ch.move] : { emoji: '❓', label: '未出' };
+    const ch = choices[u], mv = ch && MOVES[ch.move] ? MOVES[ch.move] : { emoji: '❓', label: '未出' };
     const name = (pMap[u] && pMap[u].name) || (g.names && g.names[u]) || '玩家';
     const cls = winners.has(u) ? 'winner' : (losers.has(u) ? 'loser' : '');
     return `<div class="rps-reveal-card ${cls}"><div style="font-size:0.72rem;font-weight:800;">${esc(name)}</div><div style="font-size:1.85rem;">${mv.emoji}</div><div style="font-size:0.7rem;color:var(--muted);">${mv.label}${ch && ch.auto ? '(隨機)' : ''}</div></div>`;
@@ -909,78 +1137,36 @@ function renderRpsStage(root, g) {
     <div class="rps-reveal-grid">${revealCards}</div>
     ${sbHtml}
     <div style="margin-top:0.65rem;">
-      ${host ? (isOver ? `<button type="button" class="rm-btn primary full" onclick="startRpsMatch()">再來一局！</button>` : `<button type="button" class="rm-btn primary full" onclick="nextRpsRound()">下一回合（5 秒）→</button>`) : `<div class="rm-sub" style="text-align:center;margin:0;">等待房主開啟下一回合...</div>`}
+      ${host ? (isOver ? `<button type="button" class="rm-btn primary full" onclick="startRpsMatch()">再來一局！（7 秒招募）</button>` : `<button type="button" class="rm-btn primary full" onclick="nextRpsRound()">下一回合（5 秒）→</button>`) : `<div class="rm-sub" style="text-align:center;margin:0;">等待房主開啟下一回合...</div>`}
     </div>
   `;
 }
 
-export async function setRpsConfig(key, val) {
-  if (!S.roomId || !isHost()) return;
-  await update(ref(db, `rooms/${S.roomId}/game`), { [key]: val });
-}
-
+export async function setRpsConfig(key, val) { if (S.roomId && isHost()) await update(ref(db, `rooms/${S.roomId}/game`), { [key]: val }); }
 export async function startRpsMatch() {
-  if (!S.roomId || !isHost()) return;
-  const eligible = getEligibleGamePlayers();
-  if (eligible.length < 2) return showToast('至少需要 2 位未開啟「不玩遊戲」的玩家');
   const g = (S.roomData && S.roomData.game) || {};
-  const mode = g.mode || 'multi_score';
-  const maxHp = g.maxHp || 3;
-
-  let activeUids = eligible.map(p => p.uid);
-  if (mode === '1v1') {
-    const u1 = (g.p1 && eligible.some(p => p.uid === g.p1)) ? g.p1 : eligible[0].uid;
-    const u2 = (g.p2 && eligible.some(p => p.uid === g.p2) && g.p2 !== u1) ? g.p2 : eligible.find(p => p.uid !== u1).uid;
-    activeUids = [u1, u2];
-  }
-  const names = {}, hp = {}, scores = {};
-  eligible.forEach(p => { names[p.uid] = p.name; scores[p.uid] = 0; });
-  activeUids.forEach(u => { hp[u] = maxHp; });
-
-  await set(ref(db, `rooms/${S.roomId}/game`), {
-    type: 'rps', phase: 'choosing', mode, maxHp, round: 1,
-    inviteId: 'g_' + serverNow(), startedBy: S.uid,
-    activeUids, names, hp, scores, deadline: serverNow() + 5200, choices: null, lastResult: null
-  });
+  await beginGameRecruit('rps', { mode: g.mode || 'multi_score', maxHp: g.maxHp || 3 });
 }
-
 export async function nextRpsRound() {
   if (!S.roomId || !isHost() || !S.roomData || !S.roomData.game) return;
   const g = S.roomData.game;
-  const eligible = getEligibleGamePlayers();
-  let activeUids = g.mode === 'multi_score' ? eligible.map(p => p.uid) : (g.activeUids || []);
-  const names = Object.assign({}, g.names || {});
-  const scores = Object.assign({}, g.scores || {});
-  eligible.forEach(p => { names[p.uid] = p.name; if (scores[p.uid] == null) scores[p.uid] = 0; });
-
   await update(ref(db, `rooms/${S.roomId}/game`), {
-    phase: 'choosing', round: (g.round || 1) + 1, activeUids, names, scores,
-    deadline: serverNow() + 5200, choices: null, lastResult: null
+    phase: 'choosing', round: (g.round || 1) + 1, deadline: serverNow() + 5200, choices: null, lastResult: null
   });
 }
-
 export async function pickRpsMove(move, isAuto = false) {
-  if (!S.roomId || !S.roomData || !S.roomData.game) return;
-  const g = S.roomData.game;
-  if (g.type !== 'rps' || g.phase !== 'choosing') return;
+  if (!S.roomId || !S.roomData || !S.roomData.game || S.roomData.game.phase !== 'choosing') return;
   await set(ref(db, `rooms/${S.roomId}/game/choices/${S.uid}`), { move, auto: Boolean(isAuto), ts: serverNow() });
 }
-
 async function resolveRpsRoundHost(g) {
-  const activeUids = g.activeUids || [];
-  const choices = Object.assign({}, g.choices || {});
-  const names = g.names || {};
+  const activeUids = g.activeUids || [], choices = Object.assign({}, g.choices || {}), names = g.names || {};
   const pMap = (S.roomData && S.roomData.players) || {};
   const getName = u => (pMap[u] && pMap[u].name) || names[u] || '玩家';
-
-  for (const u of activeUids) {
-    if (!choices[u]) choices[u] = { move: randMove(), auto: true, ts: serverNow() };
-  }
+  for (const u of activeUids) if (!choices[u]) choices[u] = { move: randMove(), auto: true, ts: serverNow() };
 
   const uniqueMoves = [...new Set(activeUids.map(u => choices[u].move))];
   let winners = [], losers = [], summary = '', nextPhase = 'reveal';
-  const hp = Object.assign({}, g.hp || {});
-  const scores = Object.assign({}, g.scores || {});
+  const hp = Object.assign({}, g.hp || {}), scores = Object.assign({}, g.scores || {});
   let nextActive = activeUids.slice();
 
   if (uniqueMoves.length === 1 || uniqueMoves.length === 3) {
@@ -990,54 +1176,36 @@ async function resolveRpsRoundHost(g) {
     const winMove = rpsBeats(m1, m2) ? m1 : m2;
     winners = activeUids.filter(u => choices[u].move === winMove);
     losers = activeUids.filter(u => choices[u].move !== winMove);
-
     if (g.mode === '1v1') {
       const loser = losers[0], winner = winners[0];
       hp[loser] = Math.max(0, (hp[loser] != null ? hp[loser] : (g.maxHp || 3)) - 1);
-      if (hp[loser] <= 0) {
-        nextPhase = 'match_over';
-        summary = `🏆 ${getName(winner)} 擊敗 ${getName(loser)}！`;
-        pushSysMsg(S.roomId, `✊ 猜拳 1v1：🏆 ${getName(winner)} 擊敗 ${getName(loser)}！`);
-      } else {
-        summary = `💥 ${getName(winner)} 勝！${getName(loser)} 扣 1 滴血`;
-      }
+      if (hp[loser] <= 0) { nextPhase = 'match_over'; summary = `🏆 ${getName(winner)} 擊敗 ${getName(loser)}！`; pushSysMsg(S.roomId, `✊ 猜拳 1v1：🏆 ${getName(winner)} 擊敗 ${getName(loser)}！`); }
+      else summary = `💥 ${getName(winner)} 勝！${getName(loser)} 扣 1 滴血`;
     } else if (g.mode === 'multi_elim') {
       nextActive = winners;
-      if (winners.length === 1) {
-        nextPhase = 'match_over';
-        summary = `👑 淘汰賽冠軍：${getName(winners[0])}！`;
-        pushSysMsg(S.roomId, `✊ 多人淘汰猜拳冠軍：👑 ${getName(winners[0])}！`);
-      } else {
-        summary = `${MOVES[winMove].emoji} ${MOVES[winMove].label}勝！淘汰 ${losers.length} 人，剩 ${winners.length} 人`;
-      }
+      if (winners.length === 1) { nextPhase = 'match_over'; summary = `👑 淘汰賽冠軍：${getName(winners[0])}！`; pushSysMsg(S.roomId, `✊ 多人淘汰猜拳冠軍：👑 ${getName(winners[0])}！`); }
+      else summary = `${MOVES[winMove].emoji} ${MOVES[winMove].label}勝！淘汰 ${losers.length} 人，剩 ${winners.length} 人`;
     } else {
       winners.forEach(u => { scores[u] = (scores[u] || 0) + 1; });
       summary = `${MOVES[winMove].emoji} ${MOVES[winMove].label}勝！${winners.map(getName).join('、')} +1 勝`;
     }
   }
-  await update(ref(db, `rooms/${S.roomId}/game`), {
-    phase: nextPhase, choices, hp, scores, activeUids: nextActive, lastResult: { winners, losers, summary }
-  });
+  await update(ref(db, `rooms/${S.roomId}/game`), { phase: nextPhase, choices, hp, scores, activeUids: nextActive, lastResult: { winners, losers, summary } });
 }
 
-// =========================================================================
-// 遊戲 2：💣 終極密碼
-// =========================================================================
+// ===== 遊戲 2：終極密碼 =====
 function renderBombStage(root, g) {
-  const eligible = getEligibleGamePlayers();
-  const host = isHost();
-  const pMap = (S.roomData && S.roomData.players) || {};
+  const eligible = getEligibleGamePlayers(), host = isHost(), pMap = (S.roomData && S.roomData.players) || {};
   if (!g.phase || g.phase === 'idle') {
     const canStart = eligible.length >= 2;
     root.innerHTML = `
-      <div class="rm-card-title" style="margin-bottom:0.2rem;">💣 終極密碼（1–100 爆彈版）</div>
-      <p class="rm-sub">可參賽 <strong>${eligible.length}</strong> 人；輪流猜縮小範圍，猜中炸彈爆炸！每回合 15 秒。</p>
-      ${host ? `<button type="button" class="rm-btn primary full" ${canStart ? '' : 'disabled'} onclick="startBombGame()">${canStart ? '開始終極密碼！' : '至少需要 2 位可參賽玩家'}</button>` : `<div class="rm-empty" style="padding:0.75rem;">等待房主開局...</div>`}
+      <div class="rm-card-title" style="margin-bottom:0.2rem;">💣 終極密碼（7 秒招募）</div>
+      <p class="rm-sub">可參賽 <strong>${eligible.length}</strong> 人；輪流猜 1–100 縮小範圍，猜中炸彈爆炸！</p>
+      ${host ? `<button type="button" class="rm-btn primary full" ${canStart ? '' : 'disabled'} onclick="startBombGame()">${canStart ? '發起終極密碼！（7 秒招募）' : '至少需要 2 位可參賽玩家'}</button>` : `<div class="rm-empty" style="padding:0.75rem;">等待房主發起...</div>`}
     `;
     return;
   }
-  const order = g.order || [];
-  const turnUid = order[(g.turnIdx || 0) % Math.max(1, order.length)];
+  const order = g.order || [], turnUid = order[(g.turnIdx || 0) % Math.max(1, order.length)];
   const turnName = (pMap[turnUid] && pMap[turnUid].name) || (g.names && g.names[turnUid]) || '玩家';
   const isMyTurn = turnUid === S.uid && g.phase === 'playing';
   const low = g.low != null ? g.low : 1, high = g.high != null ? g.high : 100;
@@ -1053,135 +1221,77 @@ function renderBombStage(root, g) {
       ${g.phase === 'exploded' ? `<div style="font-size:2rem;">💥 ${g.secret}</div><div style="font-weight:800;">${esc(g.loserName || '')} 踩中炸彈！</div>` : `<div class="bomb-range-num mono">${low} ～ ${high}</div>`}
     </div>
     ${g.lastGuessText ? `<div class="rm-sub" style="text-align:center;margin:0.3rem 0 0.5rem;">${esc(g.lastGuessText)}</div>` : ''}
-    ${isMyTurn ? `
-      <form class="rm-join-row" onsubmit="event.preventDefault(); submitBombGuess();">
-        <input type="number" id="inp-bomb-num" class="rm-input mono" min="${low + 1}" max="${high - 1}" placeholder="${low + 1}~${high - 1}">
-        <button type="button" class="rm-btn outline" style="white-space:nowrap;" onclick="document.getElementById('inp-bomb-num').value=${midVal};submitBombGuess();">猜 ${midVal}</button>
-        <button type="submit" class="rm-btn primary" style="white-space:nowrap;">送出</button>
-      </form>` : ''}
-    ${g.phase === 'exploded' && host ? `<button type="button" class="rm-btn primary full" onclick="startBombGame()">再來一局！</button>` : ''}
+    ${isMyTurn ? `<form class="rm-join-row" onsubmit="event.preventDefault(); submitBombGuess();"><input type="number" id="inp-bomb-num" class="rm-input mono" min="${low + 1}" max="${high - 1}" placeholder="${low + 1}~${high - 1}"><button type="button" class="rm-btn outline" style="white-space:nowrap;" onclick="document.getElementById('inp-bomb-num').value=${midVal};submitBombGuess();">猜 ${midVal}</button><button type="submit" class="rm-btn primary" style="white-space:nowrap;">送出</button></form>` : ''}
+    ${g.phase === 'exploded' && host ? `<button type="button" class="rm-btn primary full" onclick="startBombGame()">再來一局！（7 秒招募）</button>` : ''}
   `;
 }
-
-export async function startBombGame() {
-  if (!S.roomId || !isHost()) return;
-  const eligible = getEligibleGamePlayers();
-  if (eligible.length < 2) return showToast('至少需要 2 位可參賽玩家');
-  const order = eligible.map(p => p.uid).sort(() => Math.random() - 0.5);
-  const names = {};
-  eligible.forEach(p => { names[p.uid] = p.name; });
-  await set(ref(db, `rooms/${S.roomId}/game`), {
-    type: 'bomb', phase: 'playing', secret: 2 + Math.floor(Math.random() * 98),
-    inviteId: 'g_' + serverNow(), startedBy: S.uid,
-    low: 1, high: 100, order, names, turnIdx: 0, turnDeadline: serverNow() + 15500, lastGuessText: '範圍 1 ～ 100'
-  });
-}
-
+export async function startBombGame() { await beginGameRecruit('bomb'); }
 export async function submitBombGuess(forcedVal = null) {
-  if (!S.roomId || !S.roomData || !S.roomData.game) return;
-  const g = S.roomData.game;
-  if (g.type !== 'bomb' || g.phase !== 'playing') return;
-  const low = g.low, high = g.high;
+  if (!S.roomId || !S.roomData || !S.roomData.game || S.roomData.game.phase !== 'playing') return;
+  const g = S.roomData.game, low = g.low, high = g.high;
   const val = forcedVal != null ? forcedVal : parseInt((document.getElementById('inp-bomb-num') || {}).value, 10);
   if (!Number.isFinite(val) || val <= low || val >= high) return showToast(`請輸入 ${low + 1}～${high - 1}`);
-  const order = g.order || [];
-  const turnUid = order[(g.turnIdx || 0) % order.length];
-  const pMap = (S.roomData && S.roomData.players) || {};
+  const order = g.order || [], turnUid = order[(g.turnIdx || 0) % order.length], pMap = (S.roomData && S.roomData.players) || {};
   const who = (pMap[turnUid] && pMap[turnUid].name) || (g.names && g.names[turnUid]) || '玩家';
-
   if (val === g.secret) {
     await update(ref(db, `rooms/${S.roomId}/game`), { phase: 'exploded', loserName: who, lastGuessText: `💥 ${who} 喊出 ${val} 引爆！` });
     await pushSysMsg(S.roomId, `💣 終極密碼爆炸！${who} 猜中了 ${val}！`);
   } else {
     const newLow = val < g.secret ? val : low, newHigh = val > g.secret ? val : high;
-    await update(ref(db, `rooms/${S.roomId}/game`), {
-      low: newLow, high: newHigh, turnIdx: (g.turnIdx || 0) + 1, turnDeadline: serverNow() + 15500,
-      lastGuessText: `${who} 猜 ${val} → 安全（${newLow} ～ ${newHigh}）`
-    });
+    await update(ref(db, `rooms/${S.roomId}/game`), { low: newLow, high: newHigh, turnIdx: (g.turnIdx || 0) + 1, turnDeadline: serverNow() + 15500, lastGuessText: `${who} 猜 ${val} → 安全（${newLow} ～ ${newHigh}）` });
   }
 }
 
-// =========================================================================
-// 遊戲 3：⚡ 開圈反應王
-// =========================================================================
+// ===== 遊戲 3：開圈反應王 =====
 function renderReflexStage(root, g) {
-  const host = isHost();
-  const pMap = (S.roomData && S.roomData.players) || {};
-  const results = g.results || {};
-  const myRes = results[S.uid];
+  const host = isHost(), pMap = (S.roomData && S.roomData.players) || {}, results = g.results || {}, myRes = results[S.uid];
   if (!g.phase || g.phase === 'idle') {
     root.innerHTML = `
-      <div class="rm-card-title" style="margin-bottom:0.2rem;">⚡ 開圈反應王</div>
-      <p class="rm-sub">畫面由紅變綠瞬間馬上按下去，毫秒級比手速（偷跑算犯規）！</p>
-      ${host ? `<button type="button" class="rm-btn primary full" onclick="startReflexRound()">開始反應測試！</button>` : `<div class="rm-empty" style="padding:0.75rem;">等待房主開局...</div>`}
+      <div class="rm-card-title" style="margin-bottom:0.2rem;">⚡ 開圈反應王（7 秒招募）</div>
+      <p class="rm-sub">紅轉綠瞬間快按，毫秒級比手速（偷跑犯規）！</p>
+      ${host ? `<button type="button" class="rm-btn primary full" onclick="startReflexRound()">發起反應測試！（7 秒招募）</button>` : `<div class="rm-empty" style="padding:0.75rem;">等待房主發起...</div>`}
     `;
     return;
   }
   const isGo = serverNow() >= (g.goAt || 0);
-  let padCls = 'wait', padTitle = '等待訊號... 別偷跑！', padSub = '變綠的瞬間快按';
-  if (myRes) {
-    padCls = 'done';
-    padTitle = myRes.falseStart ? '🚫 偷跑犯規！' : `⚡ ${(myRes.ms / 1000).toFixed(3)} 秒`;
-    padSub = myRes.falseStart ? '還沒變綠就按了' : '已記錄成績';
-  } else if (isGo) {
-    padCls = 'go'; padTitle = '🔥 開圈！快按！'; padSub = '就是現在！';
-  }
-  const ranked = Object.entries(results).map(([uid, r]) => ({
-    name: (pMap[uid] && pMap[uid].name) || r.name || '玩家', ms: r.ms, falseStart: r.falseStart
-  })).sort((a, b) => (a.falseStart !== b.falseStart) ? (a.falseStart ? 1 : -1) : (a.ms - b.ms));
-
+  let padCls = 'wait', padTitle = '等待訊號... 別偷跑！', padSub = '變綠瞬間快按';
+  if (myRes) { padCls = 'done'; padTitle = myRes.falseStart ? '🚫 偷跑犯規！' : `⚡ ${(myRes.ms / 1000).toFixed(3)} 秒`; padSub = myRes.falseStart ? '還沒變綠就按了' : '已記錄成績'; }
+  else if (isGo) { padCls = 'go'; padTitle = '🔥 開圈！快按！'; padSub = '就是現在！'; }
+  const ranked = Object.entries(results).map(([uid, r]) => ({ name: (pMap[uid] && pMap[uid].name) || r.name || '玩家', ms: r.ms, falseStart: r.falseStart }))
+    .sort((a, b) => (a.falseStart !== b.falseStart) ? (a.falseStart ? 1 : -1) : (a.ms - b.ms));
   root.innerHTML = `
-    <div class="rm-card-head" style="margin-bottom:0.4rem;">
-      <span class="rm-tag live">⚡ 開圈反應王</span>
-      ${host ? `<button type="button" class="rm-chip-btn" onclick="startReflexRound()">🔄 再來一局</button>` : ''}
-    </div>
-    <button type="button" id="reflex-pad-btn" class="reflex-pad ${padCls}" ${myRes ? 'disabled' : ''} onclick="tapReflexPad()">
-      <span>${padTitle}</span><span style="font-size:0.78rem;opacity:0.9;">${padSub}</span>
-    </button>
+    <div class="rm-card-head" style="margin-bottom:0.4rem;"><span class="rm-tag live">⚡ 開圈反應王</span>${host ? `<button type="button" class="rm-chip-btn" onclick="startReflexRound()">🔄 再來一局</button>` : ''}</div>
+    <button type="button" id="reflex-pad-btn" class="reflex-pad ${padCls}" ${myRes ? 'disabled' : ''} onclick="tapReflexPad()"><span>${padTitle}</span><span style="font-size:0.78rem;opacity:0.9;">${padSub}</span></button>
     ${ranked.length ? `<div class="rm-score-list">${ranked.slice(0, 5).map((r, i) => `<div class="rm-score-row"><span><strong>${r.falseStart ? '🚫' : '#' + (i + 1)}</strong> ${esc(r.name)}</span><strong class="mono" style="color:${r.falseStart ? 'var(--danger)' : 'var(--ok)'};">${r.falseStart ? '偷跑' : (r.ms / 1000).toFixed(3) + ' 秒'}</strong></div>`).join('')}</div>` : ''}
   `;
 }
-
-export async function startReflexRound() {
-  if (!S.roomId || !isHost()) return;
-  await set(ref(db, `rooms/${S.roomId}/game`), {
-    type: 'reflex', phase: 'live', inviteId: 'g_' + serverNow(), startedBy: S.uid,
-    goAt: serverNow() + 2200 + Math.floor(Math.random() * 3200), results: null
-  });
-}
+export async function startReflexRound() { await beginGameRecruit('reflex'); }
 export async function tapReflexPad() {
-  if (!S.roomId || !S.roomData || !S.roomData.game) return;
+  if (!S.roomId || !S.roomData || !S.roomData.game || S.roomData.game.phase !== 'live') return;
   const g = S.roomData.game;
-  if (g.type !== 'reflex' || g.phase !== 'live' || (g.results && g.results[S.uid])) return;
-  const diff = serverNow() - (g.goAt || 0);
-  const falseStart = diff < 0;
+  if (g.results && g.results[S.uid]) return;
+  const diff = serverNow() - (g.goAt || 0), falseStart = diff < 0;
   await set(ref(db, `rooms/${S.roomId}/game/results/${S.uid}`), { name: S.name, falseStart, ms: falseStart ? 99999 : Math.max(1, Math.round(diff)) });
 }
 
-// =========================================================================
-// 遊戲 4：🎵 芒果醬極速搶答
-// =========================================================================
+// ===== 遊戲 4：芒果醬極速搶答 =====
 async function ensureTriviaBank() {
   if (S.triviaBank) return S.triviaBank;
   const res = await fetch('./quiz-analytics-2026.json?v=20261229b', { cache: 'force-cache' });
-  const data = await res.json();
-  S.triviaBank = data.items || [];
+  S.triviaBank = (await res.json()).items || [];
   return S.triviaBank;
 }
-
 function renderTriviaStage(root, g) {
-  const host = isHost();
-  const pMap = (S.roomData && S.roomData.players) || {};
+  const host = isHost(), pMap = (S.roomData && S.roomData.players) || {};
   if (!g.phase || g.phase === 'idle') {
     root.innerHTML = `
-      <div class="rm-card-title" style="margin-bottom:0.2rem;">🎵 芒果醬極速搶答</div>
+      <div class="rm-card-title" style="margin-bottom:0.2rem;">🎵 芒果醬極速搶答（7 秒招募）</div>
       <p class="rm-sub">百題題庫隨機出題！每題 10 秒，答對越快分數越高。</p>
-      ${host ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.45rem;"><button type="button" class="rm-btn primary" onclick="startTriviaMatch(5)">5 題快閃賽</button><button type="button" class="rm-btn outline" onclick="startTriviaMatch(10)">10 題挑戰賽</button></div>` : `<div class="rm-empty" style="padding:0.75rem;">等待房主開局...</div>`}
+      ${host ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.45rem;"><button type="button" class="rm-btn primary" onclick="startTriviaMatch(5)">5 題快閃賽</button><button type="button" class="rm-btn outline" onclick="startTriviaMatch(10)">10 題挑戰賽</button></div>` : `<div class="rm-empty" style="padding:0.75rem;">等待房主發起...</div>`}
     `;
     return;
   }
-  const scores = g.scores || {};
-  const sb = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+  const scores = g.scores || {}, sb = Object.entries(scores).sort((a, b) => b[1] - a[1]);
   if (g.phase === 'finished') {
     root.innerHTML = `
       <div class="rps-banner">🏆 芒果醬搶答最終排行</div>
@@ -1190,56 +1300,23 @@ function renderTriviaStage(root, g) {
     `;
     return;
   }
-  const q = g.curQ, ansMap = g.answers || {}, myAns = ansMap[S.uid];
-  const remSec = Math.max(0, Math.ceil(((g.deadline || 0) - serverNow()) / 1000));
-  const isReveal = g.phase === 'reveal';
-
+  const q = g.curQ, ansMap = g.answers || {}, myAns = ansMap[S.uid], remSec = Math.max(0, Math.ceil(((g.deadline || 0) - serverNow()) / 1000)), isReveal = g.phase === 'reveal';
   root.innerHTML = `
-    <div class="rm-card-head" style="margin-bottom:0.3rem;">
-      <span class="rm-tag live">第 ${(g.qIdx || 0) + 1}/${g.totalQs || 5} 題</span>
-      ${!isReveal ? `<span id="triv-timer-tag" class="rm-tag mono">${remSec} 秒</span>` : `<span class="rm-tag">正解：${esc(q.ans)}</span>`}
-    </div>
+    <div class="rm-card-head" style="margin-bottom:0.3rem;"><span class="rm-tag live">第 ${(g.qIdx || 0) + 1}/${g.totalQs || 5} 題</span>${!isReveal ? `<span id="triv-timer-tag" class="rm-tag mono">${remSec} 秒</span>` : `<span class="rm-tag">正解：${esc(q.ans)}</span>`}</div>
     <div style="font-weight:800;font-size:0.88rem;line-height:1.4;">${esc(q.q)}</div>
-    <div class="triv-opt-grid">
-      ${['A', 'B', 'C', 'D'].map(k => {
-        let cls = '';
-        if (isReveal) { if (k === q.ans) cls = 'correct'; else if (myAns && myAns.pick === k) cls = 'wrong'; }
-        else if (myAns && myAns.pick === k) cls = 'picked';
-        return `<button type="button" class="triv-opt-btn ${cls}" ${isReveal || myAns ? 'disabled' : ''} onclick="pickTriviaAns('${k}')"><strong>${k}.</strong> ${esc(q.options[k] || '')}</button>`;
-      }).join('')}
-    </div>
+    <div class="triv-opt-grid">${['A', 'B', 'C', 'D'].map(k => { let cls = ''; if (isReveal) { if (k === q.ans) cls = 'correct'; else if (myAns && myAns.pick === k) cls = 'wrong'; } else if (myAns && myAns.pick === k) cls = 'picked'; return `<button type="button" class="triv-opt-btn ${cls}" ${isReveal || myAns ? 'disabled' : ''} onclick="pickTriviaAns('${k}')"><strong>${k}.</strong> ${esc(q.options[k] || '')}</button>`; }).join('')}</div>
     ${isReveal && host ? `<button type="button" class="rm-btn primary full" style="margin-top:0.55rem;" onclick="nextTriviaQuestion()">${(g.qIdx + 1) >= g.totalQs ? '看最終冠軍 🏆' : '下一題 →'}</button>` : ''}
   `;
 }
-
-export async function startTriviaMatch(totalQs = 5) {
-  if (!S.roomId || !isHost()) return;
-  try {
-    const bank = await ensureTriviaBank();
-    const picked = bank.slice().sort(() => Math.random() - 0.5).slice(0, totalQs);
-    const eligible = getEligibleGamePlayers();
-    const scores = {}, names = {};
-    eligible.forEach(p => { scores[p.uid] = 0; names[p.uid] = p.name; });
-    await set(ref(db, `rooms/${S.roomId}/game`), {
-      type: 'trivia', phase: 'question', totalQs, qIdx: 0, qIds: picked.map(x => x.id),
-      inviteId: 'g_' + serverNow(), startedBy: S.uid,
-      curQ: { id: picked[0].id, diff: picked[0].diff, q: picked[0].q, options: picked[0].options, ans: picked[0].ans, expl: picked[0].expl },
-      deadline: serverNow() + 10500, answers: null, scores, names
-    });
-  } catch (e) { showToast('載入題庫失敗'); }
-}
+export async function startTriviaMatch(totalQs = 5) { await beginGameRecruit('trivia', { totalQs }); }
 export async function pickTriviaAns(k) {
-  if (!S.roomId || !S.roomData || !S.roomData.game) return;
-  const g = S.roomData.game;
-  if (g.type !== 'trivia' || g.phase !== 'question') return;
-  await set(ref(db, `rooms/${S.roomId}/game/answers/${S.uid}`), { pick: k, remMs: Math.max(0, (g.deadline || 0) - serverNow()), ts: serverNow() });
+  if (!S.roomId || !S.roomData || !S.roomData.game || S.roomData.game.phase !== 'question') return;
+  await set(ref(db, `rooms/${S.roomId}/game/answers/${S.uid}`), { pick: k, remMs: Math.max(0, (S.roomData.game.deadline || 0) - serverNow()), ts: serverNow() });
 }
 async function resolveTriviaHost(g) {
   const ansMap = g.answers || {}, scores = Object.assign({}, g.scores || {}), names = Object.assign({}, g.names || {});
   getSortedPlayers().forEach(p => { names[p.uid] = p.name; if (scores[p.uid] == null) scores[p.uid] = 0; });
-  for (const [uid, a] of Object.entries(ansMap)) {
-    if (a && a.pick === g.curQ.ans) scores[uid] = (scores[uid] || 0) + 100 + Math.min(100, Math.round((a.remMs || 0) / 100));
-  }
+  for (const [uid, a] of Object.entries(ansMap)) if (a && a.pick === g.curQ.ans) scores[uid] = (scores[uid] || 0) + 100 + Math.min(100, Math.round((a.remMs || 0) / 100));
   await update(ref(db, `rooms/${S.roomId}/game`), { phase: 'reveal', scores, names });
 }
 export async function nextTriviaQuestion() {
@@ -1254,8 +1331,7 @@ export async function nextTriviaQuestion() {
   const bank = await ensureTriviaBank();
   const item = bank.find(x => x.id === (g.qIds || [])[nextIdx]) || bank[0];
   await update(ref(db, `rooms/${S.roomId}/game`), {
-    phase: 'question', qIdx: nextIdx,
-    curQ: { id: item.id, diff: item.diff, q: item.q, options: item.options, ans: item.ans, expl: item.expl },
+    phase: 'question', qIdx: nextIdx, curQ: { id: item.id, diff: item.diff, q: item.q, options: item.options, ans: item.ans, expl: item.expl },
     deadline: serverNow() + 10500, answers: null
   });
 }
@@ -1265,12 +1341,46 @@ export async function resetCurrentGame() {
   await set(ref(db, `rooms/${S.roomId}/game`), { type, phase: 'idle', mode: 'multi_score', maxHp: 3, round: 0 });
 }
 
-// ===== 100ms 即時倒數迴圈 =====
+// ===== 100ms 倒數迴圈（7 秒招募 / 15 秒大廳投票 / 5 秒猜拳 / 15 秒密碼 / 反應王 / 10 秒搶答） =====
 function onRoomTick() {
   const r = S.roomData;
-  if (!r || !r.game) return;
-  const g = r.game;
+  if (!r) return;
   const now = serverNow();
+
+  // 大廳 15 秒投票踢人倒數與結算
+  if (isLobbyRoom() && r.voteKick && r.voteKick.active) {
+    const remMs = (r.voteKick.deadline || 0) - now;
+    const el = document.getElementById('vk-timer');
+    if (el) el.textContent = `剩 ${Math.max(0, Math.ceil(remMs / 1000))} 秒`;
+    if (remMs <= 0 && S._resolvingVk !== r.voteKick.id) {
+      // 由發起者優先結算，若發起者不在線超過 1 秒則由第一位在線者結算
+      const players = getSortedPlayers();
+      if (r.voteKick.byUid === S.uid || (remMs <= -1000 && players[0] && players[0].uid === S.uid)) {
+        S._resolvingVk = r.voteKick.id;
+        resolveLobbyVoteKick(r.voteKick).catch(() => {});
+      }
+    }
+  }
+
+  const g = r.game;
+  if (!g || isLobbyRoom()) return;
+
+  // 7 秒招募加入倒數
+  if (g.phase === 'recruiting') {
+    const remMs = (g.recruitDeadline || 0) - now;
+    const el = document.getElementById('recruit-timer-num');
+    if (el) el.textContent = String(Math.max(0, Math.ceil(remMs / 1000)));
+    if (isHost()) {
+      const eligible = getEligibleGamePlayers();
+      const joined = g.joined || {}, declined = g.declined || {};
+      const allResponded = eligible.length > 0 && eligible.every(p => Boolean(joined[p.uid] || declined[p.uid]));
+      if ((allResponded || remMs <= 0) && S._launchingRec !== g.inviteId) {
+        S._launchingRec = g.inviteId;
+        launchGameAfterRecruit(g).catch(() => {});
+      }
+    }
+    return;
+  }
 
   if (g.type === 'rps' && g.phase === 'choosing') {
     const remMs = (g.deadline || 0) - now;
@@ -1317,10 +1427,10 @@ function onRoomTick() {
     const el = document.getElementById('triv-timer-tag');
     if (el) el.textContent = `${Math.max(0, Math.ceil(remMs / 1000))} 秒`;
     if (isHost()) {
-      const eligible = getEligibleGamePlayers();
+      const joinedCount = Object.keys(g.scores || {}).length;
       const ansCount = g.answers ? Object.keys(g.answers).length : 0;
       const qKey = `${g.qIdx}_${g.deadline}`;
-      if ((remMs <= 0 || (eligible.length > 0 && ansCount >= eligible.length)) && S._resolvingTriv !== qKey) {
+      if ((remMs <= 0 || (joinedCount > 0 && ansCount >= joinedCount)) && S._resolvingTriv !== qKey) {
         S._resolvingTriv = qKey;
         resolveTriviaHost(g).catch(() => {});
       }
@@ -1336,7 +1446,8 @@ function initRoomsApp() {
     createRoom, joinByCodeInput, attemptJoinRoom, closePassModal, confirmPassJoin,
     copyInviteLink, leaveCurrentRoom, setRoomViewMode, toggleNoGameMode,
     openMembersModal, closeMembersModal, startDmWith, clearDmTarget, transferHost, kickMember,
-    sendDirectRpsInvite, respondGameInvite, sendChatMessage, sendQuickChat,
+    requestLobbyVoteKick, closeBotCheckModal, submitBotCheck, castLobbyVote,
+    sendDirectRpsInvite, respondGameInvite, joinCurrentRecruit, sendChatMessage, sendQuickChat,
     selectRoomGame, setRpsConfig, startRpsMatch, nextRpsRound, pickRpsMove,
     startBombGame, submitBombGuess, startReflexRound, tapReflexPad,
     startTriviaMatch, pickTriviaAns, nextTriviaQuestion, resetCurrentGame
@@ -1352,6 +1463,19 @@ function initRoomsApp() {
       pill.classList.toggle('online', S.connected);
       pill.classList.toggle('offline', !S.connected);
       txt.textContent = S.connected ? '即時連線中' : '重連中';
+    }
+  });
+
+  // 監聽全站黑名單與大廳管理員（僅超級管理員可寫入）
+  S.unsubLobbyAdmins = onValue(ref(db, 'lobby_admins'), snap => {
+    S.lobbyAdmins = snap.val() || {};
+    if (S.roomId && document.getElementById('members-modal').style.display === 'flex') renderMembersModal();
+  });
+  S.unsubGlobalBan = onValue(ref(db, `global_bans/${S.uid}`), snap => {
+    S.isGloballyBanned = snap.exists();
+    if (S.isGloballyBanned && S.roomId) {
+      showToast('你的裝置已被網站管理員停權');
+      leaveCurrentRoom(true);
     }
   });
 

@@ -671,3 +671,37 @@ html, body {
   background: var(--subtle);
   font-size: 0.78rem;
 }
+
+/* ===== 常駐官方大廳卡片 & 民主投票踢人橫幅 ===== */
+.rm-room-item.lobby-pin {
+  border: 2px solid var(--accent);
+  background: linear-gradient(135deg, #FFFBF6 0%, #FFF4EA 100%);
+}
+.rm-vote-bar {
+  background: #FEF2F2;
+  border: 1px solid #FCA5A5;
+  border-radius: 12px;
+  padding: 0.6rem 0.75rem;
+  margin-bottom: 0.55rem;
+  font-size: 0.8rem;
+}
+.rm-vote-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 800;
+  color: #991B1B;
+}
+.rm-vote-btns {
+  display: flex;
+  gap: 0.45rem;
+  margin-top: 0.45rem;
+}
+.rm-recruit-box {
+  text-align: center;
+  padding: 0.85rem 0.6rem;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  border: 1px solid #F5D5B8;
+}

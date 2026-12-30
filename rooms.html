@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Red+Hat+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="rooms.css?v=20261230b">
+  <link rel="stylesheet" href="rooms.css?v=20261230c">
 </head>
 <body>
   <header class="rm-topbar">
@@ -39,7 +39,7 @@
               <strong id="my-name-display">小果子</strong>
               <span id="my-tag-display" class="rm-uid-tag mono">#0000</span>
             </div>
-            <div style="font-size:0.7rem;color:var(--muted);">匿名身份（僅管理員後台留存稽核）</div>
+            <div style="font-size:0.7rem;color:var(--muted);">點右側可自訂暱稱與代表色</div>
           </div>
         </div>
         <button type="button" class="rm-chip-btn" onclick="openProfileModal()">✏️ 改名 / 換色</button>
@@ -104,6 +104,9 @@
           <span>不玩遊戲</span>
         </label>
       </div>
+
+      <!-- 大廳民主投票踢人橫幅（15 秒即時投票，至少 2 票同意且同意 > 反對） -->
+      <div id="vote-kick-bar" class="rm-vote-bar" style="display:none;"></div>
 
       <!-- 房間主舞台區（.mode-chat = 全高聊天室；.mode-game = 上遊戲＋下對話並排） -->
       <div id="rm-workspace" class="rm-workspace mode-chat">
@@ -244,10 +247,10 @@
     </div>
   </div>
 
-  <!-- 彈窗 6：房主開遊戲／玩家邀請加入確認視窗 -->
+  <!-- 彈窗 6：房主開遊戲（7 秒招募加入）／1v1 邀請確認視窗 -->
   <div id="invite-modal" class="rm-modal-backdrop" style="display:none;">
     <div class="rm-modal">
-      <div class="rm-eyebrow">GAME INVITE</div>
+      <div class="rm-eyebrow" id="invite-modal-eyebrow">GAME INVITE</div>
       <div class="rm-card-title" id="invite-modal-title" style="margin:0.2rem 0 0.35rem;">🎮 遊戲即將開始！</div>
       <p class="rm-sub" id="invite-modal-desc" style="margin-bottom:0.9rem;">房主開啟了小遊戲，你要一起加入嗎？</p>
       <div class="rm-modal-btns" style="justify-content:stretch;">
@@ -257,7 +260,22 @@
     </div>
   </div>
 
+  <!-- 彈窗 7：發起大廳移除投票前的防機器人快問驗證 -->
+  <div id="botcheck-modal" class="rm-modal-backdrop" style="display:none;" onclick="if(event.target===this) closeBotCheckModal()">
+    <div class="rm-modal">
+      <div class="rm-eyebrow">ANTI-BOT CHECK</div>
+      <div class="rm-card-title" style="margin:0.2rem 0 0.3rem;">🛡️ 確認發起移除投票</div>
+      <p class="rm-sub" id="botcheck-target-desc" style="margin-bottom:0.65rem;">為防範機器人惡意洗票，請回答 1 題簡單驗證：</p>
+      <div id="botcheck-q" style="font-weight:800;font-size:0.9rem;margin-bottom:0.55rem;"></div>
+      <div id="botcheck-opts" style="display:grid;gap:0.4rem;"></div>
+      <div id="botcheck-err" class="rm-error" style="display:none;margin-top:0.55rem;"></div>
+      <div class="rm-modal-btns">
+        <button type="button" class="rm-btn outline" onclick="closeBotCheckModal()">取消</button>
+      </div>
+    </div>
+  </div>
+
   <div id="rm-toast" class="rm-toast"></div>
-  <script type="module" src="rooms.js?v=20261230b"></script>
+  <script type="module" src="rooms.js?v=20261230c"></script>
 </body>
 </html>
