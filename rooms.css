@@ -805,14 +805,14 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 0.55rem;
-  background: #FFF7ED;
-  border: 1px solid #FDBA74;
-  border-radius: 12px;
-  padding: 0.52rem 0.75rem;
-  margin-bottom: 0.75rem;
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: #9A3412;
+  background: transparent;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  padding: 0.45rem 0.7rem;
+  margin-top: 0.75rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
 }
 .rm-save-note {
   background: var(--subtle);

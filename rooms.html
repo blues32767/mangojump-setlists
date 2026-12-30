@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Red+Hat+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="rooms.css?v=20261230l">
+  <link rel="stylesheet" href="rooms.css?v=20261230m">
 </head>
 <body>
   <!-- 統一細線單色 SVG 圖示庫（Lucide 風格，stroke-width 1.9，自動繼承 currentColor） -->
@@ -83,12 +83,6 @@
         <button type="button" class="rm-btn outline" onclick="openJoinCodeModal()"><svg class="rm-ic"><use href="#ic-key"/></svg> 輸入房號加入</button>
       </div>
 
-      <!-- 若剛離開／被移出／房間關閉且有已閱覽之對話暫存，顯示快捷下載列 -->
-      <div id="lobby-saved-log-bar" class="rm-saved-log-bar" style="display:none;">
-        <span id="lobby-saved-log-text"><svg class="rm-ic"><use href="#ic-download"/></svg> 尚有暫存的已閱覽對話紀錄</span>
-        <button type="button" class="rm-chip-btn accent" onclick="openSaveChatModal()"><svg class="rm-ic"><use href="#ic-download"/></svg> 儲存 .txt</button>
-      </div>
-
       <!-- 3. 即時房間列表（直接放第一屏主視覺） -->
       <div class="rm-card">
         <div class="rm-card-head">
@@ -112,6 +106,12 @@
         <div class="rm-fp-item"><strong><svg class="rm-ic"><use href="#ic-target"/></svg> 終極密碼</strong><span>1–100 爆彈縮圈・15 秒回合</span></div>
         <div class="rm-fp-item"><strong><svg class="rm-ic"><use href="#ic-zap"/></svg> 開圈反應王</strong><span>毫秒級手速對決・抓偷跑</span></div>
         <div class="rm-fp-item"><strong><svg class="rm-ic"><use href="#ic-music"/></svg> 芒果醬搶答</strong><span>百題題庫即時連線搶答</span></div>
+      </div>
+
+      <!-- 若剛離開／被移出／房間關閉且有已閱覽之對話暫存，低調置於大廳最下方供有需求者下載 -->
+      <div id="lobby-saved-log-bar" class="rm-saved-log-bar" style="display:none;">
+        <span id="lobby-saved-log-text"><svg class="rm-ic sm"><use href="#ic-download"/></svg> 尚有暫存的已閱覽對話紀錄</span>
+        <button type="button" class="rm-chip-btn" onclick="openSaveChatModal()"><svg class="rm-ic sm"><use href="#ic-download"/></svg> 儲存 .txt</button>
       </div>
     </section>
 
