@@ -247,6 +247,13 @@ function esc(str) {
 function safeColor(c) {
   return /^#[0-9a-fA-F]{6}$/.test(String(c || '')) ? c : '#EA580C';
 }
+function calcAdaptiveTitleSize(text) {
+  const len = String(text || '').length;
+  if (len <= 16) return '0.92rem';
+  if (len <= 24) return '0.84rem';
+  if (len <= 34) return '0.78rem';
+  return '0.72rem';
+}
 function displayRoomTitle(roomId, rawName) {
   const s = String(rawName || '').replace(/^🏛️\s*/, '').trim();
   if (roomId === LOBBY_ROOM_ID || s === '官方聊天大廳') return '大廳';
@@ -467,7 +474,7 @@ function renderLobbyList(list, totalOnline) {
       <div class="rm-room-item ${isLobby ? 'lobby-pin' : ''}">
         <div>
           <div class="rm-room-item-top">
-            <div class="rm-room-item-name">${isLobby ? ic('lobby') : (isLocked ? ic('lock') : ic('globe'))}<span>${esc(cleanName)}</span></div>
+            <div class="rm-room-item-name" style="font-size:${calcAdaptiveTitleSize(cleanName)};">${isLobby ? ic('lobby') : (isLocked ? ic('lock') : ic('globe'))}<span>${esc(cleanName)}</span></div>
             <span class="rm-code-tag mono">${isLobby ? '常駐大廳' : (r.meta.isEventRoom ? '當日限定' : esc(r.id))}</span>
           </div>
           <div class="rm-room-meta">
@@ -1478,7 +1485,11 @@ function renderRoomBar() {
   const r = S.roomData;
   if (!r || !r.meta) return;
   const cleanTitle = displayRoomTitle(S.roomId, r.meta.name);
-  document.getElementById('rm-cur-name').textContent = cleanTitle;
+  const nameEl = document.getElementById('rm-cur-name');
+  if (nameEl) {
+    nameEl.textContent = cleanTitle;
+    nameEl.style.fontSize = calcAdaptiveTitleSize(cleanTitle);
+  }
   if (S.seenLog && S.seenLog.roomId === S.roomId && cleanTitle && S.seenLog.roomName !== cleanTitle) {
     S.seenLog.roomName = cleanTitle;
     persistSeenChatLog(S.seenLog);
@@ -2828,7 +2839,7 @@ async function joinOrCreateEventRoom(eventCode, eventNameRaw) {
   if (S.isGloballyBanned) return showToast('你的裝置已被網站管理員停權，無法進入房間');
   const code = String(eventCode || '').trim().toUpperCase();
   if (!/^EV\d{8}_\d+$/.test(code)) return;
-  const cleanName = String(eventNameRaw || '').trim().slice(0, 38) || '當日活動聊天室';
+  const cleanName = String(eventNameRaw || '').trim().slice(0, 60) || '當日活動聊天室';
   try {
     // 讀取超管設定之當日活動房規則（人數上限、小遊戲、防洗頻、禁網址）
     let evCfg = {};
@@ -2869,6 +2880,11 @@ async function joinOrCreateEventRoom(eventCode, eventNameRaw) {
       await pushSysMsg(code, `歡迎來到「${cleanName}」當日限定聊天室（上限 ${maxPlayers} 人）！${allowGames ? '空閒時所有人皆可發起小遊戲。' : ''}`);
       writeAuditLog(code, 'create_room', `自動建立當日活動房：${cleanName}`, { roomName: cleanName });
       return;
+    }
+    // 若既有活動房名稱是先前被截斷的舊短名，自動補齊完整名稱
+    const existingMeta = snap.val() && snap.val().meta;
+    if (existingMeta && cleanName && existingMeta.name !== cleanName) {
+      await update(ref(db, `rooms/${code}/meta`), { name: cleanName, updatedAt: serverNow() }).catch(() => {});
     }
     await attemptJoinRoom(code);
   } catch (e) {
