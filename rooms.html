@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Red+Hat+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="rooms.css?v=20261230o">
+  <link rel="stylesheet" href="rooms.css?v=20261230p">
 </head>
 <body>
   <!-- 統一細線單色 SVG 圖示庫（Lucide 風格，stroke-width 1.9，自動繼承 currentColor） -->
@@ -128,18 +128,20 @@
 
     <!-- ===== 房間內視圖（預設即時對話；開啟遊戲舞台時手遊式上下分割：上遊戲、下對話） ===== -->
     <section id="view-room" class="rm-view">
-      <!-- 緊湊房間頂部列（線上名單縮成可點擊膠囊，不佔版面） -->
+      <!-- 緊湊雙層房間頂部列（上層完整房名不截斷；下層精簡標籤＋操作鈕） -->
       <div class="rm-room-bar">
-        <div class="rm-rb-left">
-          <span id="rm-lock-icon" style="display:none;"><svg class="rm-ic"><use href="#ic-lock"/></svg></span>
+        <div class="rm-rb-title-row">
+          <span id="rm-lock-icon" style="display:none;"><svg class="rm-ic sm"><use href="#ic-lock"/></svg></span>
           <strong id="rm-cur-name" class="rm-rb-name">房間名稱</strong>
-          <span id="rm-cur-code" class="rm-code-tag mono" onclick="copyInviteLink()" title="點此複製邀請連結">------</span>
         </div>
-        <div class="rm-rb-right">
-          <button type="button" class="rm-chip-btn" id="btn-room-settings" style="display:none;" onclick="openRoomSettingsModal()" title="房間與防洗頻設定" aria-label="房間設定"><svg class="rm-ic"><use href="#ic-settings"/></svg></button>
-          <button type="button" class="rm-chip-btn accent" id="btn-online-drawer" onclick="openMembersModal()"><svg class="rm-ic"><use href="#ic-users"/></svg> <span id="rm-online-cnt">1</span> 人 <svg class="rm-ic sm"><use href="#ic-chevron-down"/></svg></button>
-          <button type="button" class="rm-chip-btn" onclick="copyInviteLink()" title="複製邀請連結" aria-label="複製邀請連結"><svg class="rm-ic"><use href="#ic-link"/></svg></button>
-          <button type="button" class="rm-chip-btn danger" onclick="leaveCurrentRoom()">離開</button>
+        <div class="rm-rb-ctrl-row">
+          <span id="rm-cur-code" class="rm-code-tag mono" onclick="copyInviteLink()" title="點此複製邀請連結">------</span>
+          <div class="rm-rb-right">
+            <button type="button" class="rm-chip-btn" id="btn-room-settings" style="display:none;" onclick="openRoomSettingsModal()" title="房間與防洗頻設定" aria-label="房間設定"><svg class="rm-ic"><use href="#ic-settings"/></svg></button>
+            <button type="button" class="rm-chip-btn accent" id="btn-online-drawer" onclick="openMembersModal()"><svg class="rm-ic"><use href="#ic-users"/></svg> <span id="rm-online-cnt">1</span> 人 <svg class="rm-ic sm"><use href="#ic-chevron-down"/></svg></button>
+            <button type="button" class="rm-chip-btn" onclick="copyInviteLink()" title="複製邀請連結" aria-label="複製邀請連結"><svg class="rm-ic"><use href="#ic-link"/></svg></button>
+            <button type="button" class="rm-chip-btn danger" onclick="leaveCurrentRoom()">離開</button>
+          </div>
         </div>
       </div>
 
@@ -487,7 +489,7 @@
   </div>
 
   <div id="rm-toast" class="rm-toast"></div>
-  <script type="module" src="rooms.js?v=20261230y"></script>
+  <script type="module" src="rooms.js?v=20261230z"></script>
   <script src="cookie-consent.js?v=20261230b" defer></script>
 </body>
 </html>

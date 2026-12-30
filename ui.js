@@ -534,7 +534,7 @@ function renderUpcomingEventsBase() { renderAnnouncement();
                 dateSeq[dClean] = (dateSeq[dClean] || 0) + 1;
                 const isTodayEv = isEventChatOpen(dClean);
                 const evRoomCode = `EV${dClean}_${dateSeq[dClean]}`;
-                const evShortName = String(u.name || '當日活動聊天室').replace(/\s+/g, ' ').trim().slice(0, 22);
+                const evShortName = String(u.name || '當日活動聊天室').replace(/芒果醬\s*Mango\s*Jump\s*/ig, '').replace(/\s+/g, ' ').trim().slice(0, 36);
                 const dFormat = formatUpcDate(u.date);
                 const formattedNote = formatNoteWithLinks(u.note);
                 return `

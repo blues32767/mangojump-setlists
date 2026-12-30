@@ -1483,7 +1483,7 @@ function renderRoomBar() {
     S.seenLog.roomName = cleanTitle;
     persistSeenChatLog(S.seenLog);
   }
-  document.getElementById('rm-cur-code').textContent = isLobbyRoom() ? '大廳' : S.roomId;
+  document.getElementById('rm-cur-code').textContent = isLobbyRoom() ? '大廳' : (isEventRoom() ? '當日限定' : S.roomId);
   document.getElementById('rm-lock-icon').style.display = r.meta.isPrivate ? 'inline' : 'none';
   const players = getSortedPlayers();
   const activeCnt = players.filter(p => !p.away).length;
@@ -2828,7 +2828,7 @@ async function joinOrCreateEventRoom(eventCode, eventNameRaw) {
   if (S.isGloballyBanned) return showToast('你的裝置已被網站管理員停權，無法進入房間');
   const code = String(eventCode || '').trim().toUpperCase();
   if (!/^EV\d{8}_\d+$/.test(code)) return;
-  const cleanName = String(eventNameRaw || '').trim().slice(0, 24) || '當日活動聊天室';
+  const cleanName = String(eventNameRaw || '').trim().slice(0, 38) || '當日活動聊天室';
   try {
     // 讀取超管設定之當日活動房規則（人數上限、小遊戲、防洗頻、禁網址）
     let evCfg = {};
