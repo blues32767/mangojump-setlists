@@ -7,7 +7,7 @@ import { changeCalMonth, changeEventsCalMonth, jumpEventsCalMonth, mjBuildDayMap
 import { applyCustomN, closeSongModal, customNInput, drawModalChart, openSongModal, openSongModalFromRandom, openSongModalFromSearch, renderAnalysis, renderDropdown, setupAnalysisSearch, showProbabilities } from './analysis.js';
 import { applyTheme, asEnsureBar, asRender, clearEventsMonthFilter, closeAnnouncement, filterEventsListByDate, hideAnnouncement_, initTheme, refreshSecretViews_, renderAnnouncement, renderEventsCards, renderEventsList, renderHeardSongs, renderUpcomingEvents, renderYearBars, setEventsViewMode, setHeardSort, setSelectedYear, toggleAttendedEvents, toggleEventCheckedFromCal, toggleModalLyrics, toggleTheme, updateDashboard, updateNavProfileDisplay } from './ui.js';
 import { copyTextToClipboard, escapeHtml, extractYouTubeId, formatEventDate, isEventAttended, showToast, sortEventsDescending_ } from './utils.js';
-import { apiCall, fetchFirestoreDoc } from './api.js?v=20261220a';
+import { apiCall, fetchFirestoreDoc } from './api.js?v=20261230a';
 import { initLayout, setLayout, toggleLayoutPicker } from './layouts.js';
 import { renderTaiwanMap } from './taiwan-map.js';
 import { closeWrapped, openWrapped } from './wrapped.js';
@@ -668,7 +668,8 @@ document.getElementById('btn-save-events').addEventListener('click', () => {
             apiCall('saveUserData', {
                 userId: S.currentUser.userId,
                 attendedEvents: selectedIds.join(','),
-                nickname: S.currentUser.nickname || ''
+                nickname: S.currentUser.nickname || '',
+                pin: S.currentUser.pin || ''
             })
                 .then(() => {
                     btn.innerText = '儲存場次紀錄';
@@ -699,32 +700,60 @@ function loadLoginHistory() {
             document.getElementById('login-history-chips').innerHTML = hist.map(id => `<div class="id-chip-btn" onclick="document.getElementById('login-id').value = '${escapeHtml(id)}'; document.getElementById('btn-login').click();">${escapeHtml(id)}</div>`).join('');
         }
 
+const LS_PIN_PREFIX = 'mango_auto_pin_';
+
+function getSavedPin(id) {
+            try { return localStorage.getItem(LS_PIN_PREFIX + String(id || '').toUpperCase()) || ''; } catch (e) { return ''; }
+        }
+function setSavedPin(id, pin) {
+            try {
+                const k = LS_PIN_PREFIX + String(id || '').toUpperCase();
+                if (pin) localStorage.setItem(k, pin);
+                else localStorage.removeItem(k);
+            } catch (e) {}
+        }
+
 function tryAutoLogin() {
             const saved = localStorage.getItem(LS_AUTO);
             if (!saved) return;
-            apiCall('getUserData', { userId: saved })
+            const savedPin = getSavedPin(saved);
+            apiCall('getUserData', { userId: saved, pin: savedPin })
                 .then(res => {
                     if (res.success) {
-                        S.currentUser = { userId: res.userId, attendedIds: res.attendedEvents ? res.attendedEvents.split(',').filter(Boolean) : [], nickname: res.nickname || '', secretNotes: res.secretNotes || {} };
+                        S.currentUser = { userId: res.userId, attendedIds: res.attendedEvents ? res.attendedEvents.split(',').filter(Boolean) : [], nickname: res.nickname || '', secretNotes: res.secretNotes || {}, hasPin: Boolean(res.hasPin), pin: res.hasPin ? savedPin : '' };
                         onLoginSuccess(true);
                     }
                 })
                 .catch(() => { });
         }
 
+async function performUserLogin(id, presetPin = '') {
+            try {
+                let pin = presetPin || getSavedPin(id);
+                let res = await apiCall('getUserData', { userId: id, pin });
+                if (!res.success && res.needPin) {
+                    const entered = prompt(res.wrongPin ? '🔒 4 位數密碼錯誤，請重新輸入：' : '🔒 此 ID 已設定 4 位數密碼鎖，請輸入 4 位數字密碼：');
+                    if (entered === null) return;
+                    pin = String(entered || '').trim();
+                    res = await apiCall('getUserData', { userId: id, pin });
+                }
+                if (res.success) {
+                    S.currentUser = { userId: res.userId, attendedIds: res.attendedEvents ? res.attendedEvents.split(',').filter(Boolean) : [], nickname: res.nickname || '', secretNotes: res.secretNotes || {}, hasPin: Boolean(res.hasPin), pin: res.hasPin ? pin : '' };
+                    saveLoginHistory(res.userId);
+                    setSavedPin(res.userId, res.hasPin ? pin : '');
+                    onLoginSuccess(false);
+                } else {
+                    alert('登入失敗: ' + (res.error || '請確認 ID 或密碼'));
+                }
+            } catch (err) {
+                alert('連線失敗: ' + (err.message || err));
+            }
+        }
+
 document.getElementById('btn-login').addEventListener('click', () => {
             const id = document.getElementById('login-id').value.trim().toUpperCase();
             if (!id) return;
-
-            apiCall('getUserData', { userId: id })
-                .then(res => {
-                    if (res.success) {
-                        S.currentUser = { userId: res.userId, attendedIds: res.attendedEvents ? res.attendedEvents.split(',').filter(Boolean) : [], nickname: res.nickname || '', secretNotes: res.secretNotes || {} };
-                        saveLoginHistory(res.userId);
-                        onLoginSuccess(false);
-                    } else alert('登入失敗: ' + res.error);
-                })
-                .catch(err => alert('連線失敗: ' + (err.message || err)));
+            performUserLogin(id);
         });
 
 document.getElementById('btn-start-create').addEventListener('click', () => {
@@ -732,7 +761,7 @@ document.getElementById('btn-start-create').addEventListener('click', () => {
             apiCall('saveUserData', { userId: '', attendedEvents: selected.join(','), nickname: '' })
                 .then(res => {
                     if (res.success) {
-                        S.currentUser = { userId: res.userId, attendedIds: selected, nickname: '', secretNotes: res.secretNotes || {} };
+                        S.currentUser = { userId: res.userId, attendedIds: selected, nickname: '', secretNotes: res.secretNotes || {}, hasPin: false, pin: '' };
                         saveLoginHistory(res.userId);
                         onLoginSuccess(false);
                         showToast('專屬 ID 建立成功！');
@@ -744,12 +773,84 @@ document.getElementById('btn-start-create').addEventListener('click', () => {
 document.getElementById('btn-save-nickname').addEventListener('click', () => {
             if (!S.currentUser) return;
             const newNick = document.getElementById('user-nickname-input').value.trim();
-            apiCall('saveUserData', { userId: S.currentUser.userId, attendedEvents: S.currentUser.attendedIds.join(','), nickname: newNick })
+            apiCall('saveUserData', { userId: S.currentUser.userId, attendedEvents: S.currentUser.attendedIds.join(','), nickname: newNick, pin: S.currentUser.pin || '' })
                 .then(res => {
                     if (res.success) { S.currentUser.nickname = res.nickname; updateNavProfileDisplay(); showToast('暱稱儲存成功！'); }
                 })
                 .catch(err => showToast('儲存失敗: ' + (err.message || err)));
         });
+
+function updateUserPinUI() {
+            const hasPin = Boolean(S.currentUser && S.currentUser.hasPin);
+            const statusEl = document.getElementById('user-pin-status');
+            const toggleBtn = document.getElementById('btn-toggle-pin-form');
+            const curWrap = document.getElementById('user-pin-cur-wrap');
+            const lblNew = document.getElementById('lbl-pin-new');
+            const rmBtn = document.getElementById('btn-remove-user-pin');
+            if (statusEl) statusEl.textContent = hasPin
+                ? '目前狀態：已啟用 4 位數密碼鎖（以此 ID 登入或跨裝置使用須輸入密碼）'
+                : '目前未啟用（設定後，下次以此 ID 登入時須輸入 4 位數字密碼）';
+            if (toggleBtn) toggleBtn.textContent = hasPin ? '變更 / 解除' : '設定密碼鎖';
+            if (curWrap) curWrap.style.display = hasPin ? 'block' : 'none';
+            if (lblNew) lblNew.textContent = hasPin ? '設定新的 4 位數密碼' : '設定 4 位數密碼';
+            if (rmBtn) rmBtn.style.display = hasPin ? 'inline-block' : 'none';
+        }
+
+function toggleUserPinForm() {
+            const form = document.getElementById('user-pin-form');
+            if (!form) return;
+            const open = form.style.display === 'none';
+            form.style.display = open ? 'block' : 'none';
+            if (open) {
+                const c = document.getElementById('inp-pin-current');
+                const n = document.getElementById('inp-pin-new');
+                if (c) c.value = '';
+                if (n) n.value = '';
+                updateUserPinUI();
+            }
+        }
+
+async function saveUserPinSetting() {
+            if (!S.currentUser) return;
+            const curPin = S.currentUser.hasPin ? ((document.getElementById('inp-pin-current').value || '').trim() || S.currentUser.pin || '') : '';
+            const newPin = (document.getElementById('inp-pin-new').value || '').trim();
+            if (!/^\d{4}$/.test(newPin)) return showToast('請輸入 4 位數字密碼（0000–9999）');
+            const btn = document.getElementById('btn-save-user-pin');
+            btn.disabled = true; btn.textContent = '儲存中...';
+            try {
+                const res = await apiCall('setUserPin', { userId: S.currentUser.userId, currentPin: curPin, newPin });
+                if (!res || !res.success) return showToast((res && res.error) || '設定失敗');
+                S.currentUser.hasPin = true;
+                S.currentUser.pin = newPin;
+                setSavedPin(S.currentUser.userId, newPin);
+                document.getElementById('user-pin-form').style.display = 'none';
+                updateUserPinUI();
+                showToast('🔒 4 位數密碼鎖已啟用！');
+            } catch (e) {
+                showToast('設定失敗，請稍後再試');
+            } finally {
+                btn.disabled = false; btn.textContent = '儲存 4 位數密碼';
+            }
+        }
+
+async function removeUserPinSetting() {
+            if (!S.currentUser || !S.currentUser.hasPin) return;
+            const curPin = (document.getElementById('inp-pin-current').value || '').trim() || S.currentUser.pin || '';
+            if (!curPin) return showToast('請先輸入目前的 4 位數密碼');
+            if (!confirm('確定要解除 4 位數密碼鎖嗎？')) return;
+            try {
+                const res = await apiCall('setUserPin', { userId: S.currentUser.userId, currentPin: curPin, newPin: '' });
+                if (!res || !res.success) return showToast((res && res.error) || '解除失敗');
+                S.currentUser.hasPin = false;
+                S.currentUser.pin = '';
+                setSavedPin(S.currentUser.userId, '');
+                document.getElementById('user-pin-form').style.display = 'none';
+                updateUserPinUI();
+                showToast('已解除 4 位數密碼鎖');
+            } catch (e) {
+                showToast('解除失敗，請稍後再試');
+            }
+        }
 
 function onLoginSuccessBase(silent) {
             document.getElementById('events-login-status').innerText = `已登入: ${S.currentUser.nickname || S.currentUser.userId}`;
@@ -757,12 +858,16 @@ function onLoginSuccessBase(silent) {
             document.getElementById('journey-auth').style.display = 'none';
             document.getElementById('journey-dashboard').style.display = 'block';
             document.getElementById('user-nickname-input').value = S.currentUser.nickname || '';
+            const pinForm = document.getElementById('user-pin-form');
+            if (pinForm) pinForm.style.display = 'none';
+            updateUserPinUI();
             renderEventsList();
             renderEventsCalendar();
             updateDashboard();refreshSecretViews_();syncPublicPhotoWallIfActive();if (!silent) showToast(`歡迎回來！`);
         }
 
 document.getElementById('btn-logout').addEventListener('click', () => {
+            if (S.currentUser && S.currentUser.userId) setSavedPin(S.currentUser.userId, '');
             localStorage.removeItem(LS_AUTO); S.currentUser = null;
             S.photoWall.publicOnlyAttended = false;
             document.getElementById('events-login-status').innerText = '未登入';
@@ -785,7 +890,8 @@ function asDoSave() {
             apiCall('saveUserData', {
                 userId: uid,
                 attendedEvents: ids.join(','),
-                nickname: S.currentUser.nickname || ''
+                nickname: S.currentUser.nickname || '',
+                pin: S.currentUser.pin || ''
             })
                 .then(res => {
                     if (!res || res.success === false) throw new Error((res && res.error) || '伺服器未回應成功');
@@ -949,6 +1055,9 @@ Object.assign(window, {
   togglePublicOnlyAttended,
   refreshPhotoWall,
   toggleBetaArcade,
+  toggleUserPinForm,
+  saveUserPinSetting,
+  removeUserPinSetting,
 });
 // #endregion global-exposure
 

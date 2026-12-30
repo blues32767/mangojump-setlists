@@ -39,15 +39,16 @@ export function apiCall(action, payload) {
                     if (action === 'getInitialData') runner.getInitialData();
                     else if (action === 'getEventsData') runner.getEventsData();
                     else if (action === 'getSetlistData') runner.getSetlistData();
-                    else if (action === 'getUserData') runner.getUserData(payload.userId);
+                    else if (action === 'getUserData') runner.getUserData(payload.userId, payload.pin || '');
                     else if (action === 'verifyAdminId') runner.verifyAdminId(payload.userId);
                     else if (action === 'verifyAdminPassword') runner.verifyAdminPassword(payload.userId, payload.password);
-                    else if (action === 'saveUserData') runner.saveUserData(payload.userId || '', payload.attendedEvents || '', payload.nickname || '');
+                    else if (action === 'saveUserData') runner.saveUserData(payload.userId || '', payload.attendedEvents || '', payload.nickname || '', payload.pin || '');
+                    else if (action === 'setUserPin') runner.setUserPin(payload.userId || '', payload.currentPin || '', payload.newPin || '');
                     else if (action === 'getFanReports') runner.getFanReports();
                     else if (action === 'submitFanReport') runner.submitFanReport(payload);
                     else reject(new Error('未知操作: ' + action));
                 } else {
-                    const isPost = (action === 'saveUserData' || action === 'verifyAdminPassword' || action === 'submitFanReport');
+                    const isPost = (action === 'saveUserData' || action === 'setUserPin' || action === 'verifyAdminPassword' || action === 'submitFanReport');
                     if (isPost) {
                         fetch(GAS_API_URL, {
                             method: 'POST',

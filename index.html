@@ -726,6 +726,29 @@
                     <button class="btn btn-ghost" id="btn-logout"
                         style="flex:1;color:var(--dn);font-weight:800;">登出</button>
                 </div>
+                <div class="card" id="user-pin-card" style="margin-bottom:1.25rem;padding:1rem 1.25rem;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+                        <div>
+                            <div style="font-weight:900;font-size:0.9rem;color:var(--text-main);">🔒 登入 4 位數密碼鎖（選填）</div>
+                            <div id="user-pin-status" style="font-size:0.76rem;color:var(--text-secondary);margin-top:2px;">目前未啟用（設定後，下次以此 ID 登入時須輸入 4 位數字密碼）</div>
+                        </div>
+                        <button type="button" class="btn btn-outline" id="btn-toggle-pin-form" style="padding:0.4rem 0.8rem;font-size:0.78rem;" onclick="toggleUserPinForm()">設定密碼鎖</button>
+                    </div>
+                    <div id="user-pin-form" style="display:none;margin-top:0.85rem;padding-top:0.85rem;border-top:1px solid var(--border);">
+                        <div id="user-pin-cur-wrap" style="display:none;margin-bottom:0.6rem;">
+                            <label style="display:block;font-size:0.75rem;font-weight:700;margin-bottom:0.25rem;color:var(--text-secondary);">目前 4 位數密碼</label>
+                            <input type="password" id="inp-pin-current" inputmode="numeric" maxlength="4" placeholder="請輸入目前的 4 位數字密碼" style="width:100%;padding:0.55rem 0.75rem;border:1px solid var(--border);border-radius:8px;font-size:0.9rem;background:var(--bg-main);color:var(--text-main);">
+                        </div>
+                        <div style="margin-bottom:0.65rem;">
+                            <label style="display:block;font-size:0.75rem;font-weight:700;margin-bottom:0.25rem;color:var(--text-secondary);" id="lbl-pin-new">設定新的 4 位數密碼</label>
+                            <input type="password" id="inp-pin-new" inputmode="numeric" maxlength="4" placeholder="輸入 4 位數字（0000–9999）" style="width:100%;padding:0.55rem 0.75rem;border:1px solid var(--border);border-radius:8px;font-size:0.9rem;background:var(--bg-main);color:var(--text-main);">
+                        </div>
+                        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                            <button type="button" class="btn" id="btn-save-user-pin" style="flex:1;padding:0.5rem 0.8rem;font-size:0.82rem;" onclick="saveUserPinSetting()">儲存 4 位數密碼</button>
+                            <button type="button" class="btn btn-ghost" id="btn-remove-user-pin" style="display:none;color:var(--dn);font-weight:800;padding:0.5rem 0.8rem;font-size:0.82rem;" onclick="removeUserPinSetting()">解除密碼鎖</button>
+                        </div>
+                    </div>
+                </div>
                 <div class="card" id="beta-lab-card" style="margin-bottom:2rem;padding:1rem 1.25rem;border-style:dashed;background:var(--bg-subtle);">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;">
                         <div>
@@ -787,7 +810,7 @@
 <!-- #endregion photo-lightbox -->
 
 <div id="wrapped-modal-root"></div>
-<script type="module" src="app.js?v=20261220a"></script>
+<script type="module" src="app.js?v=20261230a"></script>
 </body>
 
 </html>

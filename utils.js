@@ -11,7 +11,7 @@ export function escapeHtml(str) {
         }
 // #endregion fn-escapeHtml
 // #region fn-esc
-export function esc(str) { return String(str || '').replace(/'/g, "\\'"); }
+export function esc(str) { return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
 // #endregion fn-esc
 // #region fn-getRarity
 export function getRarity(pct) {
