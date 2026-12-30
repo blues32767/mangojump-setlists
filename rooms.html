@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Red+Hat+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="rooms.css?v=20261230h">
+  <link rel="stylesheet" href="rooms.css?v=20261230i">
 </head>
 <body>
   <!-- 統一細線單色 SVG 圖示庫（Lucide 風格，stroke-width 1.9，自動繼承 currentColor） -->
@@ -165,10 +165,12 @@
         <div class="rm-chat-col" id="col-chat">
           <div class="rm-card rm-chat-card">
             <div class="rm-safety-banner"><svg class="rm-ic sm"><use href="#ic-shield"/></svg> 本站為匿名交流，切勿輕信自稱官方／團員或任何私下匯款讓票</div>
-            <!-- 私訊對象提示條（若有指定私訊對象） -->
+            <!-- LINE 式頻道／私訊切換列（有私訊對象時自動出現，支援多對象獨立切換與未讀紅點） -->
+            <div id="chat-channel-bar" class="rm-ch-bar" style="display:none;"></div>
+            <!-- 私訊對象提示條（目前在 1 對 1 私訊分頁時顯示） -->
             <div id="dm-target-bar" class="rm-dm-bar" style="display:none;">
-              <span><svg class="rm-ic sm"><use href="#ic-lock"/></svg> 私訊給 <strong id="dm-target-name"></strong>（僅雙方可見）</span>
-              <button type="button" class="rm-dm-cancel" onclick="clearDmTarget()">切換回公開 <svg class="rm-ic sm"><use href="#ic-x"/></svg></button>
+              <span><svg class="rm-ic sm"><use href="#ic-lock"/></svg> 與 <strong id="dm-target-name"></strong> 的 1 對 1 私訊（僅雙方可見）</span>
+              <button type="button" class="rm-dm-cancel" onclick="clearDmTarget()">回到公開 <svg class="rm-ic sm"><use href="#ic-x"/></svg></button>
             </div>
             <div id="chat-messages" class="rm-chat-messages"></div>
             <div class="rm-quick-reacts">
@@ -406,7 +408,7 @@
   </div>
 
   <div id="rm-toast" class="rm-toast"></div>
-  <script type="module" src="rooms.js?v=20261230l"></script>
+  <script type="module" src="rooms.js?v=20261230m"></script>
   <script src="cookie-consent.js?v=20261230b" defer></script>
 </body>
 </html>

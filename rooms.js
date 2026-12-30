@@ -152,6 +152,11 @@ const S = {
   dmTarget: null,
   publicMsgs: [],
   dmMsgsByPair: {},
+  activeChannel: 'public',
+  dmThreads: {},
+  dmReadTs: {},
+  publicReadTs: 0,
+  _lastNotifiedDmTs: 0,
   unsubDmMap: {},
   unsubLobby: null,
   unsubRoom: null,
@@ -564,6 +569,11 @@ async function enterRoom(roomId, channelKey = 'public') {
   S.dmTarget = null;
   S.publicMsgs = [];
   S.dmMsgsByPair = {};
+  S.activeChannel = 'public';
+  S.dmThreads = {};
+  S.dmReadTs = {};
+  S.publicReadTs = S.joinedAtMs;
+  S._lastNotifiedDmTs = S.joinedAtMs;
   S._chatScrolledInit = false;
   S._renderedMsgMap = {};
   if (!S.seenLog || S.seenLog.roomId !== roomId) {
@@ -691,22 +701,160 @@ function syncDmListeners() {
       delete S.unsubDmMap[pair];
     }
   }
-  for (const pair of wantPairs) {
+  for (const peerUid of players) {
+    const pair = dmPairId(S.uid, peerUid);
     if (S.unsubDmMap[pair]) continue;
     const dq = query(ref(db, `dms/${S.roomId}/${pair}`), limitToLast(40));
     S.unsubDmMap[pair] = onValue(dq, snap => {
       const val = snap.val() || {};
-      S.dmMsgsByPair[pair] = Object.entries(val).map(([k, v]) => Object.assign({ id: 'dm_' + k }, v));
+      const msgs = Object.entries(val).map(([k, v]) => Object.assign({ id: 'dm_' + k }, v))
+        .sort((a, b) => (a.ts || 0) - (b.ts || 0));
+      S.dmMsgsByPair[pair] = msgs;
+
+      // 自動偵測新私訊並建立獨立私訊分頁（類似 LINE）
+      const validMsgs = msgs.filter(m => {
+        if (m.uid !== S.uid && S.mutedUids[m.uid]) return false;
+        if (m.dmTo === S.uid && S.blockDm) return false;
+        return m.uid === S.uid || m.dmTo === S.uid;
+      });
+      if (validMsgs.length > 0) {
+        const latest = validMsgs[validMsgs.length - 1];
+        const pObj = (S.roomData && S.roomData.players && S.roomData.players[peerUid]) || null;
+        const peerName = (pObj && pObj.name) || (latest.uid === peerUid ? latest.name : latest.dmToName) || '房內成員';
+        const prev = S.dmThreads[peerUid];
+        const hasNewer = (latest.ts || 0) > ((prev && prev.lastTs) || 0);
+        if (!prev || (hasNewer && prev.closed)) {
+          S.dmThreads[peerUid] = {
+            uid: peerUid,
+            name: peerName,
+            color: (pObj && pObj.color) || latest.color || '#6D28D9',
+            tag: (pObj && pObj.tag) || uidToTag(peerUid),
+            closed: false,
+            lastTs: latest.ts || serverNow()
+          };
+        } else {
+          prev.name = peerName;
+          prev.lastTs = Math.max(prev.lastTs || 0, latest.ts || 0);
+        }
+        // 若收到別人傳來的新私訊且目前不在該分頁，輕提示一次
+        if (latest.uid === peerUid && S.activeChannel !== peerUid && (latest.ts || 0) > S._lastNotifiedDmTs) {
+          S._lastNotifiedDmTs = latest.ts || serverNow();
+          showToast(`收到來自「${peerName}」的新私訊`);
+        }
+      }
       renderCombinedMessages();
     }, () => {});
   }
 }
 
+function getDmUnreadCount(peerUid) {
+  if (S.activeChannel === peerUid) return 0;
+  const pair = dmPairId(S.uid, peerUid);
+  const msgs = S.dmMsgsByPair[pair] || [];
+  const readTs = S.dmReadTs[peerUid] || 0;
+  return msgs.filter(m => m.uid === peerUid && !S.mutedUids[peerUid] && !S.blockDm && (m.ts || 0) > readTs).length;
+}
+
+function getPublicUnreadCount() {
+  if (S.activeChannel === 'public') return 0;
+  const readTs = S.publicReadTs || 0;
+  return S.publicMsgs.filter(m => m.uid !== '_sys' && m.uid !== S.uid && !S.mutedUids[m.uid] && (m.ts || 0) > readTs).length;
+}
+
+function renderChannelBar() {
+  const bar = document.getElementById('chat-channel-bar');
+  if (!bar) return;
+  const openThreads = Object.values(S.dmThreads || {})
+    .filter(t => t && !t.closed && !S.mutedUids[t.uid])
+    .sort((a, b) => (b.lastTs || 0) - (a.lastTs || 0));
+
+  if (!openThreads.length) {
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+    return;
+  }
+
+  bar.style.display = 'flex';
+  const pubUnread = getPublicUnreadCount();
+  const pubActive = S.activeChannel === 'public';
+  const pubHtml = `
+    <button type="button" class="rm-ch-pill ${pubActive ? 'active' : ''}" onclick="switchChatChannel('public')">
+      ${ic('chat', 'sm')}<span>公開聊天</span>${pubUnread > 0 ? `<span class="rm-ch-badge">${pubUnread}</span>` : ''}
+    </button>`;
+
+  const pMap = (S.roomData && S.roomData.players) || {};
+  const dmHtml = openThreads.map(t => {
+    const isAct = S.activeChannel === t.uid;
+    const unread = getDmUnreadCount(t.uid);
+    const liveName = (pMap[t.uid] && pMap[t.uid].name) || t.name;
+    return `
+      <div class="rm-ch-pill dm ${isAct ? 'active' : ''}" onclick="switchChatChannel('${esc(t.uid)}')">
+        ${ic('lock', 'sm')}<span>${esc(liveName)}</span>
+        ${unread > 0 ? `<span class="rm-ch-badge">${unread}</span>` : ''}
+        <button type="button" class="rm-ch-close" title="關閉此私訊分頁" onclick="closeDmThread('${esc(t.uid)}', event)">${ic('x', 'sm')}</button>
+      </div>`;
+  }).join('');
+
+  bar.innerHTML = pubHtml + dmHtml;
+}
+
+export function switchChatChannel(chId) {
+  const bar = document.getElementById('dm-target-bar');
+  const inp = document.getElementById('inp-chat-msg');
+  S._chatScrolledInit = false;
+
+  if (!chId || chId === 'public') {
+    S.activeChannel = 'public';
+    S.dmTarget = null;
+    if (bar) bar.style.display = 'none';
+    if (inp && !inp.disabled) inp.placeholder = isLobbyRoom() ? '輸入訊息聊天（大廳禁止貼網址連結）...' : '輸入訊息聊天...';
+  } else {
+    const pObj = (S.roomData && S.roomData.players && S.roomData.players[chId]) || null;
+    const th = S.dmThreads[chId];
+    const name = (pObj && pObj.name) || (th && th.name) || '房內成員';
+    if (!S.dmThreads[chId]) {
+      S.dmThreads[chId] = { uid: chId, name, color: (pObj && pObj.color) || '#6D28D9', tag: (pObj && pObj.tag) || uidToTag(chId), closed: false, lastTs: serverNow() };
+    } else {
+      S.dmThreads[chId].closed = false;
+      S.dmThreads[chId].name = name;
+    }
+    S.activeChannel = chId;
+    S.dmTarget = { uid: chId, name };
+    if (bar) {
+      document.getElementById('dm-target-name').textContent = name;
+      bar.style.display = 'flex';
+    }
+    if (inp) {
+      inp.disabled = false;
+      inp.placeholder = `私訊給 ${name}（僅雙方可見）...`;
+    }
+  }
+  renderCombinedMessages();
+}
+
+export function closeDmThread(peerUid, ev) {
+  if (ev) ev.stopPropagation();
+  if (S.dmThreads[peerUid]) S.dmThreads[peerUid].closed = true;
+  if (S.activeChannel === peerUid) {
+    switchChatChannel('public');
+  } else {
+    renderChannelBar();
+  }
+}
+
 function renderCombinedMessages() {
-  const all = S.publicMsgs.slice();
-  for (const arr of Object.values(S.dmMsgsByPair)) all.push(...arr);
-  all.sort((a, b) => (a.ts || 0) - (b.ts || 0));
-  renderChatMessages(all);
+  if (S.activeChannel === 'public') {
+    const pub = S.publicMsgs.slice().sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    if (pub.length) S.publicReadTs = Math.max(S.publicReadTs || 0, pub[pub.length - 1].ts || 0);
+    renderChatMessages(pub, null);
+  } else {
+    const peerUid = S.activeChannel;
+    const pair = dmPairId(S.uid, peerUid);
+    const dms = (S.dmMsgsByPair[pair] || []).slice().sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    if (dms.length) S.dmReadTs[peerUid] = Math.max(S.dmReadTs[peerUid] || 0, dms[dms.length - 1].ts || 0);
+    renderChatMessages(dms, peerUid);
+  }
+  renderChannelBar();
 }
 
 function cleanupRoomLocal() {
@@ -725,7 +873,12 @@ function cleanupRoomLocal() {
   S.dmTarget = null;
   S.publicMsgs = [];
   S.dmMsgsByPair = {};
+  S.activeChannel = 'public';
+  S.dmThreads = {};
+  S.dmReadTs = {};
   S._chatScrolledInit = false;
+  const chBar = document.getElementById('chat-channel-bar');
+  if (chBar) { chBar.style.display = 'none'; chBar.innerHTML = ''; }
   closeMembersModal();
   closeBotCheckModal();
   document.getElementById('invite-modal').style.display = 'none';
@@ -955,19 +1108,24 @@ function renderMembersModal() {
 }
 
 export function startDmWith(uid, name) {
-  S.dmTarget = { uid, name };
   closeMembersModal();
-  document.getElementById('dm-target-name').textContent = name;
-  document.getElementById('dm-target-bar').style.display = 'flex';
-  document.getElementById('inp-chat-msg').placeholder = `私訊給 ${name}（僅雙方可見）...`;
-  setTimeout(() => document.getElementById('inp-chat-msg').focus(), 60);
+  const pObj = (S.roomData && S.roomData.players && S.roomData.players[uid]) || null;
+  S.dmThreads[uid] = {
+    uid,
+    name: (pObj && pObj.name) || name,
+    color: (pObj && pObj.color) || '#6D28D9',
+    tag: (pObj && pObj.tag) || uidToTag(uid),
+    closed: false,
+    lastTs: serverNow()
+  };
+  switchChatChannel(uid);
+  setTimeout(() => {
+    const inp = document.getElementById('inp-chat-msg');
+    if (inp) inp.focus();
+  }, 60);
 }
 export function clearDmTarget() {
-  S.dmTarget = null;
-  const bar = document.getElementById('dm-target-bar');
-  if (bar) bar.style.display = 'none';
-  const inp = document.getElementById('inp-chat-msg');
-  if (inp) inp.placeholder = isLobbyRoom() ? '輸入訊息聊天（大廳禁止貼網址連結）...' : '輸入訊息聊天...';
+  switchChatChannel('public');
 }
 
 export async function transferHost(uid, name) {
@@ -1379,7 +1537,7 @@ export function downloadSeenChatTxt() {
   showToast(`已下載 ${items.length} 則已閱覽對話紀錄（.txt）`);
 }
 
-function renderChatMessages(arr) {
+function renderChatMessages(arr, dmPeerUid = null) {
   const box = document.getElementById('chat-messages');
   if (!box) return;
   const wasNearBottom = !S._chatScrolledInit || (box.scrollHeight - box.scrollTop - box.clientHeight < 64);
@@ -1393,19 +1551,24 @@ function renderChatMessages(arr) {
     }
     return true;
   });
-  // 大廳不顯示進房前的舊對話（可由超管在大廳設定開關）
-  const hideHist = isLobbyRoom() && (!S.roomData || !S.roomData.meta || S.roomData.meta.hideHistory !== false);
+  // 大廳公頻不顯示進房前的舊對話（可由超管在大廳設定開關）
+  const hideHist = !dmPeerUid && isLobbyRoom() && (!S.roomData || !S.roomData.meta || S.roomData.meta.hideHistory !== false);
   if (hideHist) {
     visible = visible.filter(m => (m.ts || 0) >= (S.joinedAtMs - 1500));
   }
 
-  const lobbyHint = isLobbyRoom()
-    ? `<div class="rm-msg sys">${ic('lobby', 'sm')} 歡迎來到官方大廳！為防廣告詐騙，大廳不保留歷史紀錄且禁止張貼網址連結。</div>`
+  const peerName = dmPeerUid
+    ? ((S.roomData && S.roomData.players && S.roomData.players[dmPeerUid] && S.roomData.players[dmPeerUid].name) || (S.dmThreads[dmPeerUid] && S.dmThreads[dmPeerUid].name) || '對方')
     : '';
+  const topHint = dmPeerUid
+    ? `<div class="rm-msg sys">${ic('lock', 'sm')} 這是你與「${esc(peerName)}」的 1 對 1 私訊視窗，對話僅雙方可見。</div>`
+    : (isLobbyRoom()
+      ? `<div class="rm-msg sys">${ic('lobby', 'sm')} 歡迎來到官方大廳！為防廣告詐騙，大廳不保留歷史紀錄且禁止張貼網址連結。</div>`
+      : '');
 
   S._renderedMsgMap = {};
   const pMap = (S.roomData && S.roomData.players) || {};
-  box.innerHTML = lobbyHint + visible.map(m => {
+  box.innerHTML = topHint + visible.map(m => {
     if (m.uid === '_sys') return `<div class="rm-msg sys">${esc(m.text)}</div>`;
     S._renderedMsgMap[m.id] = m;
     const isMe = m.uid === S.uid, isDm = Boolean(m.dmTo);
@@ -1981,7 +2144,7 @@ async function initRoomsApp() {
     createRoom, joinByCodeInput, attemptJoinRoom, closePassModal, confirmPassJoin,
     copyInviteLink, leaveCurrentRoom, setRoomViewMode, toggleNoGameMode,
     openRoomSettingsModal, closeRoomSettingsModal, saveRoomSettings,
-    openMembersModal, closeMembersModal, toggleBlockDm, toggleMuteUser, reportUserToAdmin, startDmWith, clearDmTarget, transferHost, kickMember,
+    openMembersModal, closeMembersModal, toggleBlockDm, toggleMuteUser, reportUserToAdmin, startDmWith, clearDmTarget, switchChatChannel, closeDmThread, transferHost, kickMember,
     openSaveChatModal, closeSaveChatModal, downloadSeenChatTxt,
     requestLobbyVoteKick, closeBotCheckModal, submitBotCheck, castLobbyVote,
     sendDirectRpsInvite, respondGameInvite, joinCurrentRecruit, sendChatMessage, sendQuickChat,

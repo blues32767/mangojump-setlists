@@ -863,3 +863,72 @@ html, body {
 .rm-safety-banner { display: flex; align-items: center; justify-content: center; gap: 0.32rem; }
 .rm-scam-warn { display: flex; align-items: flex-start; gap: 0.32rem; }
 .rm-scam-warn .rm-ic { margin-top: 2px; }
+
+/* LINE 式頻道／多對象 1 對 1 私訊切換列 */
+.rm-ch-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  overflow-x: auto;
+  padding: 0.35rem 0.1rem 0.45rem;
+  margin-bottom: 0.35rem;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
+}
+.rm-ch-bar::-webkit-scrollbar { display: none; }
+.rm-ch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 0.28rem 0.62rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.rm-ch-pill.active {
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+}
+.rm-ch-pill.dm.active {
+  background: #6D28D9;
+  color: #fff;
+  border-color: #6D28D9;
+}
+.rm-ch-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #DC2626;
+  color: #fff;
+  font-size: 0.64rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.rm-ch-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  opacity: 0.65;
+  cursor: pointer;
+  padding: 0;
+  margin-left: 1px;
+}
+.rm-ch-close:hover { opacity: 1; background: rgba(128,128,128,0.2); }
