@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Red+Hat+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="rooms.css?v=20261230f">
+  <link rel="stylesheet" href="rooms.css?v=20261230g">
 </head>
 <body>
   <header class="rm-topbar">
@@ -51,6 +51,12 @@
         <button type="button" class="rm-btn outline" onclick="openJoinCodeModal()">🔑 輸入房號加入</button>
       </div>
 
+      <!-- 若剛離開／被移出／房間關閉且有已閱覽之對話暫存，顯示快捷下載列 -->
+      <div id="lobby-saved-log-bar" class="rm-saved-log-bar" style="display:none;">
+        <span id="lobby-saved-log-text">💾 尚有暫存的已閱覽對話紀錄</span>
+        <button type="button" class="rm-chip-btn accent" onclick="openSaveChatModal()">儲存 .txt</button>
+      </div>
+
       <!-- 3. 即時房間列表（直接放第一屏主視覺） -->
       <div class="rm-card">
         <div class="rm-card-head">
@@ -89,6 +95,7 @@
         <div class="rm-rb-right">
           <button type="button" class="rm-chip-btn" id="btn-room-settings" style="display:none;" onclick="openRoomSettingsModal()" title="房間防洗頻設定">⚙️</button>
           <button type="button" class="rm-chip-btn accent" id="btn-online-drawer" onclick="openMembersModal()">👥 <span id="rm-online-cnt">1</span> 人 ▾</button>
+          <button type="button" class="rm-chip-btn" onclick="openSaveChatModal()" title="儲存已閱覽的對話紀錄">💾 儲存</button>
           <button type="button" class="rm-chip-btn" onclick="copyInviteLink()" title="複製邀請連結">🔗</button>
           <button type="button" class="rm-chip-btn danger" onclick="leaveCurrentRoom()">離開</button>
         </div>
@@ -332,7 +339,7 @@
         <p style="margin:0 0 0.45rem;">歡迎使用芒果醬活動資訊站「即時連線房間（Beta）」，進入前請詳閱並同意以下規範：</p>
         <p style="margin:0 0 0.4rem;">1. <strong>禁止違法與騷擾行為</strong>：嚴禁色情、霸凌、人身攻擊、性騷擾、恐嚇、妨害名譽或散布惡意廣告／詐騙網址。</p>
         <p style="margin:0 0 0.4rem;">2. <strong>防範詐騙與交易免責</strong>：本站僅提供粉絲匿名交流與小遊戲娛樂，<strong>切勿輕信任何自稱團員／官方之帳號</strong>，亦不鼓勵於房內進行私下讓票、匯款或加入陌生外部帳號（如 LINE / IG）。任何私下交易糾紛概由當事人自行負責。</p>
-        <p style="margin:0 0 0.4rem;">3. <strong>安全稽核留存</strong>：為保護社群成員（含未成年歌迷）安全，系統將留存必要之對話與操作紀錄，若涉及違法或報案事宜，站方得依法提供予執法機關查驗。</p>
+        <p style="margin:0 0 0.4rem;">3. <strong>安全留存</strong>：為保護社群成員（含未成年歌迷）安全，若涉及違法或報案事宜，請按「儲存」按鈕下載本次對話紀錄。</p>
       </div>
       <label style="display:flex;align-items:flex-start;gap:0.45rem;margin-top:0.75rem;font-size:0.8rem;font-weight:700;cursor:pointer;">
         <input type="checkbox" id="chk-tos-agree" onchange="document.getElementById('btn-tos-confirm').disabled = !this.checked" style="margin-top:3px;accent-color:var(--accent);">
@@ -345,7 +352,28 @@
     </div>
   </div>
 
+  <!-- 彈窗 10：儲存已閱覽之對話紀錄（下載 .txt） -->
+  <div id="save-chat-modal" class="rm-modal-backdrop" style="display:none;" onclick="if(event.target===this) closeSaveChatModal()">
+    <div class="rm-modal">
+      <div class="rm-eyebrow">SAVE CHAT LOG</div>
+      <div class="rm-card-title" style="margin:0.2rem 0 0.45rem;">💾 儲存對話紀錄</div>
+      <p class="rm-sub" style="margin-bottom:0.55rem;line-height:1.65;">
+        系統將彙整您目前於畫面<strong>已閱覽過</strong>的對話紀錄，並匯出為 <code>.txt</code> 純文字檔保存於您的裝置。
+      </p>
+      <div class="rm-save-note">
+        <div>・收錄欄位：時間、聊天室暱稱、4 碼標籤及對話內容。</div>
+        <div>・未曾滑動閱覽的歷史訊息不會列入下載範圍。</div>
+        <div>・若稍後離開房間、被移出或房間關閉，本次已閱覽紀錄仍會暫存，方便您隨時下載留存。</div>
+      </div>
+      <div id="save-chat-summary" class="rm-save-summary">目前暫存：0 則已閱覽對話</div>
+      <div class="rm-modal-btns" style="margin-top:0.75rem;">
+        <button type="button" class="rm-btn outline" onclick="closeSaveChatModal()">取消</button>
+        <button type="button" id="btn-confirm-save-chat" class="rm-btn primary" onclick="downloadSeenChatTxt()">下載 .txt 紀錄</button>
+      </div>
+    </div>
+  </div>
+
   <div id="rm-toast" class="rm-toast"></div>
-  <script type="module" src="rooms.js?v=20261230i"></script>
+  <script type="module" src="rooms.js?v=20261230j"></script>
 </body>
 </html>

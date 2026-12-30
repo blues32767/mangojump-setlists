@@ -33,6 +33,7 @@ const LS_BLOCK_DM = 'mj_room_block_dm_v1';
 const LS_MUTED_UIDS = 'mj_room_muted_uids_v1';
 const LS_TOS_ACCEPTED = 'mj_room_tos_v1';
 const SS_UID = 'mj_room_uid_v1';
+const SS_SEEN_LOG = 'mj_room_seen_log_v1';
 
 // 禁止冒充之保留暱稱關鍵字（官方、管理員、團員與經紀）
 const RESERVED_NAME_PATTERNS = [
@@ -81,6 +82,16 @@ function loadMutedUids() {
 }
 function saveMutedUids(obj) {
   try { localStorage.setItem(LS_MUTED_UIDS, JSON.stringify(obj || {})); } catch (e) {}
+}
+function loadSeenChatLog() {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(SS_SEEN_LOG) || 'null');
+    if (raw && raw.roomId && raw.items && typeof raw.items === 'object') return raw;
+  } catch (e) {}
+  return { roomId: '', roomName: '', items: {} };
+}
+function persistSeenChatLog(logObj) {
+  try { sessionStorage.setItem(SS_SEEN_LOG, JSON.stringify(logObj || { roomId: '', roomName: '', items: {} })); } catch (e) {}
 }
 
 const ADJS = ['愛文', '金煌', '夏夜', '微風', '開圈', '滷三塊', '小肉舖', '阿基里斯', '寶島', '純愛'];
@@ -425,18 +436,7 @@ export async function createRoom() {
     const roomId = genRoomCode();
     const passHash = isPrivate ? await derivePassCheck(roomId, passRaw) : '';
     const chKey = isPrivate ? await deriveChannelKey(roomId, passRaw) : 'public';
-    if (isLobbyRoom() && S.roomData && S.roomData.meta && S.roomData.meta.readOnly && !isHost()) {
-    return showToast('🌙 官方大廳目前為休館唯讀狀態，暫停發言');
-  }
-  if (S.dmTarget) {
-    const tObj = S.roomData && S.roomData.players && S.roomData.players[S.dmTarget.uid];
-    if (tObj && tObj.blockDm) {
-      clearDmTarget();
-      return showToast('🔕 對方已開啟「拒收私訊」，無法傳送私訊');
-    }
-  }
-
-  const now = serverNow();
+    const now = serverNow();
     await set(ref(db, `rooms/${roomId}/meta`), {
       name, isPrivate, passHash, maxPlayers, hostUid: S.uid, createdAt: now, updatedAt: now,
       antiFlood: { windowSec: 5, maxMsgs: 4, muteSec: 10, blockDup: true, blockLinks: false }
@@ -470,18 +470,7 @@ export async function attemptJoinRoom(roomId) {
     const snap = await get(ref(db, `rooms/${roomId}`));
     if (!snap.exists()) {
       if (roomId === LOBBY_ROOM_ID) {
-        if (isLobbyRoom() && S.roomData && S.roomData.meta && S.roomData.meta.readOnly && !isHost()) {
-    return showToast('🌙 官方大廳目前為休館唯讀狀態，暫停發言');
-  }
-  if (S.dmTarget) {
-    const tObj = S.roomData && S.roomData.players && S.roomData.players[S.dmTarget.uid];
-    if (tObj && tObj.blockDm) {
-      clearDmTarget();
-      return showToast('🔕 對方已開啟「拒收私訊」，無法傳送私訊');
-    }
-  }
-
-  const now = serverNow();
+        const now = serverNow();
         await set(ref(db, `rooms/${LOBBY_ROOM_ID}/meta`), {
           name: '🏛️ 官方聊天大廳',
           isPrivate: false,
@@ -557,6 +546,12 @@ async function enterRoom(roomId, channelKey = 'public') {
   S.dmTarget = null;
   S.publicMsgs = [];
   S.dmMsgsByPair = {};
+  S._chatScrolledInit = false;
+  S._renderedMsgMap = {};
+  if (!S.seenLog || S.seenLog.roomId !== roomId) {
+    S.seenLog = { roomId, roomName: roomId === LOBBY_ROOM_ID ? '官方聊天大廳' : roomId, items: {} };
+    persistSeenChatLog(S.seenLog);
+  }
   clearDmListeners();
   S.rpsAutoSentRound = null;
   S.bombAutoSentTurn = null;
@@ -699,6 +694,8 @@ function renderCombinedMessages() {
 function cleanupRoomLocal() {
   if (S.unsubRoom) { S.unsubRoom(); S.unsubRoom = null; }
   if (S.unsubMsgs) { S.unsubMsgs(); S.unsubMsgs = null; }
+  if (S._msgObserver) { try { S._msgObserver.disconnect(); } catch (e) {} S._msgObserver = null; }
+  if (S.seenLog) persistSeenChatLog(S.seenLog);
   clearDmListeners();
   clearTimeout(S.awayTimer);
   S.awayTimer = null;
@@ -710,6 +707,7 @@ function cleanupRoomLocal() {
   S.dmTarget = null;
   S.publicMsgs = [];
   S.dmMsgsByPair = {};
+  S._chatScrolledInit = false;
   closeMembersModal();
   closeBotCheckModal();
   document.getElementById('invite-modal').style.display = 'none';
@@ -717,6 +715,7 @@ function cleanupRoomLocal() {
   try { history.replaceState(null, '', window.location.pathname); } catch (e) {}
   document.getElementById('view-room').classList.remove('active');
   document.getElementById('view-lobby').classList.add('active');
+  renderLobbySavedLogBar();
 }
 
 export function copyInviteLink() {
@@ -760,6 +759,10 @@ function renderRoomBar() {
   const r = S.roomData;
   if (!r || !r.meta) return;
   document.getElementById('rm-cur-name').textContent = r.meta.name;
+  if (S.seenLog && S.seenLog.roomId === S.roomId && r.meta.name && S.seenLog.roomName !== r.meta.name) {
+    S.seenLog.roomName = r.meta.name;
+    persistSeenChatLog(S.seenLog);
+  }
   document.getElementById('rm-cur-code').textContent = isLobbyRoom() ? '大廳' : S.roomId;
   document.getElementById('rm-lock-icon').style.display = r.meta.isPrivate ? 'inline' : 'none';
   const players = getSortedPlayers();
@@ -1247,9 +1250,123 @@ function fmtTimeHM(ts) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+function fmtFullDateTime(ts) {
+  const d = new Date(ts || Date.now());
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+function markMessageSeen(msgId) {
+  const m = S._renderedMsgMap && S._renderedMsgMap[msgId];
+  if (!m || m.uid === '_sys' || !S.seenLog) return;
+  if (S.seenLog.items[msgId]) return;
+  S.seenLog.items[msgId] = {
+    ts: m.ts || Date.now(),
+    name: m.name || '匿名',
+    tag: m.tag || uidToTag(m.uid),
+    text: m.text || '',
+    isDm: Boolean(m.dmTo),
+    dmToName: m.dmToName || ''
+  };
+  clearTimeout(S._seenPersistTimer);
+  S._seenPersistTimer = setTimeout(() => persistSeenChatLog(S.seenLog), 250);
+}
+
+function setupChatVisibilityObserver(box) {
+  if (S._msgObserver) { try { S._msgObserver.disconnect(); } catch (e) {} }
+  const nodes = box.querySelectorAll('.rm-msg[data-msg-id]');
+  if (!nodes.length) return;
+  if (typeof IntersectionObserver !== 'undefined') {
+    S._msgObserver = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          const mid = entry.target.getAttribute('data-msg-id');
+          if (mid) markMessageSeen(mid);
+        }
+      }
+    }, { root: box, threshold: 0.15 });
+    nodes.forEach(el => S._msgObserver.observe(el));
+  } else {
+    nodes.forEach(el => {
+      const mid = el.getAttribute('data-msg-id');
+      if (mid) markMessageSeen(mid);
+    });
+  }
+}
+
+function renderLobbySavedLogBar() {
+  const bar = document.getElementById('lobby-saved-log-bar');
+  const txt = document.getElementById('lobby-saved-log-text');
+  if (!bar || !txt) return;
+  const log = S.seenLog || loadSeenChatLog();
+  const cnt = log && log.items ? Object.keys(log.items).length : 0;
+  if (cnt > 0 && !S.roomId) {
+    txt.textContent = `💾 尚有「${log.roomName || log.roomId}」的 ${cnt} 則已閱覽對話暫存`;
+    bar.style.display = 'flex';
+  } else {
+    bar.style.display = 'none';
+  }
+}
+
+export function openSaveChatModal() {
+  if (S.seenLog) persistSeenChatLog(S.seenLog);
+  const log = (S.seenLog && Object.keys(S.seenLog.items || {}).length > 0) ? S.seenLog : loadSeenChatLog();
+  const cnt = log && log.items ? Object.keys(log.items).length : 0;
+  const sumEl = document.getElementById('save-chat-summary');
+  const btn = document.getElementById('btn-confirm-save-chat');
+  if (sumEl) {
+    sumEl.textContent = cnt > 0
+      ? `目前暫存：「${log.roomName || log.roomId}」共 ${cnt} 則已閱覽對話`
+      : '目前尚未閱覽任何對話訊息';
+  }
+  if (btn) btn.disabled = cnt === 0;
+  document.getElementById('save-chat-modal').style.display = 'flex';
+}
+
+export function closeSaveChatModal() {
+  document.getElementById('save-chat-modal').style.display = 'none';
+}
+
+export function downloadSeenChatTxt() {
+  const log = (S.seenLog && Object.keys(S.seenLog.items || {}).length > 0) ? S.seenLog : loadSeenChatLog();
+  const items = Object.values((log && log.items) || {}).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  if (!items.length) {
+    showToast('目前沒有已閱覽的對話可下載');
+    return;
+  }
+  const roomTitle = log.roomName || log.roomId || '未命名房間';
+  const lines = [
+    '=== 芒果醬即時連線房間｜對話紀錄存檔 ===',
+    `房間名稱：${roomTitle}${log.roomId ? `（${log.roomId}）` : ''}`,
+    `匯出時間：${fmtFullDateTime(Date.now())}`,
+    `收錄則數：${items.length} 則（僅含本次於畫面閱覽過之訊息）`,
+    '----------------------------------------'
+  ];
+  for (const it of items) {
+    const dmPrefix = it.isDm ? `[私訊${it.dmToName ? '→' + it.dmToName : ''}] ` : '';
+    lines.push(`[${fmtFullDateTime(it.ts)}] ${dmPrefix}${it.name} (${it.tag || '#0000'})：${it.text}`);
+  }
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/plain;charset=utf-8' });
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const safeRoom = String(roomTitle).replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 20) || 'room';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `mango-chat_${safeRoom}_${stamp}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  closeSaveChatModal();
+  showToast(`已下載 ${items.length} 則已閱覽對話紀錄（.txt）`);
+}
+
 function renderChatMessages(arr) {
   const box = document.getElementById('chat-messages');
   if (!box) return;
+  const wasNearBottom = !S._chatScrolledInit || (box.scrollHeight - box.scrollTop - box.clientHeight < 64);
+  const prevScrollTop = box.scrollTop;
+
   let visible = arr.filter(m => {
     if (m.uid !== '_sys' && m.uid !== S.uid && S.mutedUids[m.uid]) return false;
     if (m.dmTo) {
@@ -1268,9 +1385,11 @@ function renderChatMessages(arr) {
     ? `<div class="rm-msg sys">🏛️ 歡迎來到官方大廳！為防廣告詐騙，大廳不保留歷史紀錄且禁止張貼網址連結。</div>`
     : '';
 
+  S._renderedMsgMap = {};
   const pMap = (S.roomData && S.roomData.players) || {};
   box.innerHTML = lobbyHint + visible.map(m => {
     if (m.uid === '_sys') return `<div class="rm-msg sys">${esc(m.text)}</div>`;
+    S._renderedMsgMap[m.id] = m;
     const isMe = m.uid === S.uid, isDm = Boolean(m.dmTo);
     const pObj = pMap[m.uid];
     const senderDot = (!isMe && pObj) ? `<span class="rm-inline-dot ${pObj.away ? 'away' : ''}" title="${pObj.away ? '暫離中' : '使用中'}"></span>` : '';
@@ -1281,13 +1400,20 @@ function renderChatMessages(arr) {
       ? `<div class="rm-scam-warn">⚠️ 防詐提醒：此訊息疑似提及交易或外部聯絡方式（如 LINE / IG），可能為詐騙或犯罪，請勿任意加入陌生帳號或私下匯款！</div>`
       : '';
     return `
-      <div class="rm-msg ${isMe ? 'me' : ''} ${isDm ? 'dm' : ''}">
+      <div class="rm-msg ${isMe ? 'me' : ''} ${isDm ? 'dm' : ''}" data-msg-id="${esc(m.id)}">
         <div class="rm-msg-meta">${dmLabel}${dmLabel ? ' · ' : ''}${fmtTimeHM(m.ts)}</div>
         <div class="rm-msg-bubble">${esc(m.text)}</div>
         ${scamHtml}
       </div>`;
   }).join('');
-  box.scrollTop = box.scrollHeight;
+
+  if (wasNearBottom) {
+    box.scrollTop = box.scrollHeight;
+    S._chatScrolledInit = true;
+  } else {
+    box.scrollTop = prevScrollTop;
+  }
+  setupChatVisibilityObserver(box);
 }
 
 // ===== 遊戲切換 & 7 秒招募共用心臟 =====
@@ -1838,6 +1964,7 @@ async function initRoomsApp() {
     copyInviteLink, leaveCurrentRoom, setRoomViewMode, toggleNoGameMode,
     openRoomSettingsModal, closeRoomSettingsModal, saveRoomSettings,
     openMembersModal, closeMembersModal, toggleBlockDm, toggleMuteUser, reportUserToAdmin, startDmWith, clearDmTarget, transferHost, kickMember,
+    openSaveChatModal, closeSaveChatModal, downloadSeenChatTxt,
     requestLobbyVoteKick, closeBotCheckModal, submitBotCheck, castLobbyVote,
     sendDirectRpsInvite, respondGameInvite, joinCurrentRecruit, sendChatMessage, sendQuickChat,
     selectRoomGame, setRpsConfig, startRpsMatch, nextRpsRound, pickRpsMove,
@@ -1908,6 +2035,8 @@ async function initRoomsApp() {
     }
   });
 
+  S.seenLog = loadSeenChatLog();
+  renderLobbySavedLogBar();
   startLobbyListener();
 
   const inviteCode = (new URLSearchParams(window.location.search).get('room') || '').trim().toUpperCase();

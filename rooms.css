@@ -800,3 +800,40 @@ html, body {
   cursor: pointer;
 }
 .rm-dm-block-toggle input { accent-color: var(--accent); margin: 0; }
+.rm-saved-log-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  background: #FFF7ED;
+  border: 1px solid #FDBA74;
+  border-radius: 12px;
+  padding: 0.52rem 0.75rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #9A3412;
+}
+.rm-save-note {
+  background: var(--subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.55rem 0.7rem;
+  font-size: 0.74rem;
+  color: var(--muted);
+  line-height: 1.65;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+.rm-save-summary {
+  margin-top: 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--accent-dark);
+  background: #FFF7ED;
+  border: 1px solid #FED7AA;
+  border-radius: 9px;
+  padding: 0.45rem 0.65rem;
+  text-align: center;
+}
