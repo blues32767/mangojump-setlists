@@ -26,7 +26,7 @@
     wrap.innerHTML =
       '<div class="mj-cb-card">' +
         '<div>' +
-          '<div class="mj-cb-title">🍪 本網站使用 Cookie</div>' +
+          '<div class="mj-cb-title" style="display:flex;align-items:center;gap:6px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FB923C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/><path d="M8.5 8.5v.01"/><path d="M16 15.5v.01"/><path d="M12 12v.01"/><path d="M11 17v.01"/><path d="M7 14v.01"/></svg><span>本網站使用 Cookie</span></div>' +
           '<div class="mj-cb-desc">我們使用 Cookie 與基本連線技術來提升您的瀏覽體驗、保存個人設定與維護互動安全。點擊「同意」即表示您同意本網站使用 Cookie。</div>' +
         '</div>' +
         '<button type="button" class="mj-cb-btn" id="mj-cookie-accept-btn">同意</button>' +

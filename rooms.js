@@ -199,6 +199,9 @@ function serverNow() { return Date.now() + (S.serverOffset || 0); }
 function esc(str) {
   return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
+function ic(name, cls = '') {
+  return `<svg class="rm-ic${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#ic-${name}"/></svg>`;
+}
 function dmPairId(a, b) { return [String(a), String(b)].sort().join('__'); }
 async function derivePassCheck(roomId, pass) { return sha256Hex(roomId + ':verify:' + pass); }
 async function deriveChannelKey(roomId, pass) { return sha256Hex(roomId + ':ch:' + pass); }
@@ -340,25 +343,14 @@ export function setRoomVisibility(vis) {
   document.getElementById('room-pass-wrap').style.display = vis === 'private' ? 'block' : 'none';
 }
 
-// ===== 大廳即時監聽（永遠置頂常駐「🏛️ 官方大廳」房間） =====
-const GAME_NAMES = { rps: '✊ 猜拳大戰', bomb: '💣 終極密碼', reflex: '⚡ 開圈反應王', trivia: '🎵 芒果醬搶答' };
+// ===== 大廳即時監聽（永遠置頂常駐官方大廳房間） =====
+const GAME_NAMES = { rps: '猜拳大戰', bomb: '終極密碼', reflex: '開圈反應王', trivia: '芒果醬搶答' };
 
 function startLobbyListener() {
   if (S.unsubLobby) S.unsubLobby();
   S.unsubLobby = onValue(ref(db, 'rooms'), snap => {
     const val = snap.val() || {};
-    if (isLobbyRoom() && S.roomData && S.roomData.meta && S.roomData.meta.readOnly && !isHost()) {
-    return showToast('🌙 官方大廳目前為休館唯讀狀態，暫停發言');
-  }
-  if (S.dmTarget) {
-    const tObj = S.roomData && S.roomData.players && S.roomData.players[S.dmTarget.uid];
-    if (tObj && tObj.blockDm) {
-      clearDmTarget();
-      return showToast('🔕 對方已開啟「拒收私訊」，無法傳送私訊');
-    }
-  }
-
-  const now = serverNow();
+    const now = serverNow();
     const list = [];
     let totalOnline = 0;
 
@@ -369,7 +361,7 @@ function startLobbyListener() {
     list.push({
       id: LOBBY_ROOM_ID,
       isLobby: true,
-      meta: (lobbyObj && lobbyObj.meta) || { name: '🏛️ 官方聊天大廳', isPrivate: false, maxPlayers: 50, isLobby: true },
+      meta: (lobbyObj && lobbyObj.meta) || { name: '官方聊天大廳', isPrivate: false, maxPlayers: 50, isLobby: true },
       playerCount: lobbyCount,
       game: (lobbyObj && lobbyObj.game) || null
     });
@@ -409,12 +401,13 @@ function renderLobbyList(list, totalOnline) {
     const gKey = (r.game && r.game.type) || 'rps';
     const gStatus = isLobby
       ? '自由聊天・禁超連結・民主自治'
-      : ((r.game && r.game.phase && r.game.phase !== 'idle') ? `${GAME_NAMES[gKey] || '遊戲'}中` : '💬 聊天中');
+      : ((r.game && r.game.phase && r.game.phase !== 'idle') ? `${GAME_NAMES[gKey] || '遊戲'}中` : '聊天中');
+    const cleanName = String(r.meta.name || '').replace(/^🏛️\s*/, '');
     return `
       <div class="rm-room-item ${isLobby ? 'lobby-pin' : ''}">
         <div>
           <div class="rm-room-item-top">
-            <div class="rm-room-item-name">${isLobby ? '' : (isLocked ? '🔒 ' : '🌐 ')}${esc(r.meta.name)}</div>
+            <div class="rm-room-item-name">${isLobby ? ic('lobby') : (isLocked ? ic('lock') : ic('globe'))}<span>${esc(cleanName)}</span></div>
             <span class="rm-code-tag mono">${isLobby ? '常駐大廳' : esc(r.id)}</span>
           </div>
           <div class="rm-room-meta">
@@ -783,7 +776,7 @@ function getEligibleGamePlayers() { return getSortedPlayers().filter(p => !p.noG
 function renderRoomBar() {
   const r = S.roomData;
   if (!r || !r.meta) return;
-  document.getElementById('rm-cur-name').textContent = r.meta.name;
+  document.getElementById('rm-cur-name').textContent = String(r.meta.name || '').replace(/^🏛️\s*/, '');
   if (S.seenLog && S.seenLog.roomId === S.roomId && r.meta.name && S.seenLog.roomName !== r.meta.name) {
     S.seenLog.roomName = r.meta.name;
     persistSeenChatLog(S.seenLog);
@@ -924,8 +917,8 @@ function renderMembersModal() {
     const isMe = p.uid === S.uid;
     const targetIsAdmin = isRoomAdmin(p.uid);
     const isAway = Boolean(p.away);
-    const roleText = targetIsAdmin ? (lobby ? '🛡️ 大廳管理員' : '👑 房主') : '房內成員';
-    const statusText = isAway ? ' · 💤 暫離中' : ' · 使用中';
+    const roleText = targetIsAdmin ? (lobby ? '大廳管理員' : '房主') : '房內成員';
+    const statusText = isAway ? ' · 暫離中' : ' · 使用中';
     return `
       <div class="rm-member-row ${isAway ? 'is-away' : ''}">
         <div class="rm-member-top">
@@ -935,26 +928,26 @@ function renderMembersModal() {
               <span class="rm-status-dot ${isAway ? 'away' : ''}" title="${isAway ? '暫離中（背景／未聚焦）' : '使用中'}"></span>
             </span>
             <div style="min-width:0;">
-              <div style="font-weight:800;font-size:0.86rem;">
-                ${targetIsAdmin ? (lobby ? '🛡️ ' : '👑 ') : ''}${esc(p.name)}${isMe ? ' (我)' : ''}
+              <div style="font-weight:800;font-size:0.86rem;display:flex;align-items:center;gap:0.28rem;flex-wrap:wrap;">
+                ${targetIsAdmin ? (lobby ? ic('shield', 'sm') : ic('crown', 'sm')) : ''}<span>${esc(p.name)}${isMe ? ' (我)' : ''}</span>
                 <span class="rm-uid-tag mono">${esc(p.tag || uidToTag(p.uid))}</span>
               </div>
               <div style="font-size:0.7rem;color:var(--muted);">
-                ${roleText}${statusText}${!lobby ? (p.noGame ? ' · 🔇 不玩遊戲' : ' · 🎮 可玩遊戲') : ''}
+                ${roleText}${statusText}${!lobby ? (p.noGame ? ' · 不玩遊戲' : ' · 可玩遊戲') : ''}
               </div>
             </div>
           </div>
-          ${isMe ? `<button type="button" class="rm-chip-btn" onclick="closeMembersModal(); openProfileModal();">✏️ 改名</button>` : ''}
+          ${isMe ? `<button type="button" class="rm-chip-btn" onclick="closeMembersModal(); openProfileModal();">${ic('edit', 'sm')} 改名</button>` : ''}
         </div>
         ${!isMe ? `
           <div class="rm-member-actions">
-            ${!p.blockDm ? `<button type="button" class="rm-chip-btn" onclick="startDmWith('${esc(p.uid)}', '${esc(p.name)}')">💬 私訊</button>` : `<span class="rm-tag">🔕 拒收私訊</span>`}
-            ${!lobby && !p.noGame ? `<button type="button" class="rm-chip-btn accent" onclick="sendDirectRpsInvite('${esc(p.uid)}', '${esc(p.name)}')">✊ 邀 1v1 猜拳</button>` : ''}
-            <button type="button" class="rm-chip-btn" onclick="toggleMuteUser('${esc(p.uid)}', '${esc(p.name)}')">${S.mutedUids[p.uid] ? '🔊 解除封鎖' : '🔇 封鎖'}</button>
-            ${!targetIsAdmin ? `<button type="button" class="rm-chip-btn danger" onclick="reportUserToAdmin('${esc(p.uid)}', '${esc(p.name)}')">⚠️ 檢舉</button>` : ''}
-            ${!lobby && amAdmin ? `<button type="button" class="rm-chip-btn" onclick="transferHost('${esc(p.uid)}', '${esc(p.name)}')">👑 轉移房主</button>` : ''}
-            ${amAdmin && !targetIsAdmin ? `<button type="button" class="rm-chip-btn danger" onclick="kickMember('${esc(p.uid)}', '${esc(p.name)}')">🚫 踢出</button>` : ''}
-            ${lobby && !amAdmin && !targetIsAdmin ? `<button type="button" class="rm-chip-btn danger" onclick="requestLobbyVoteKick('${esc(p.uid)}', '${esc(p.name)}')">🗳️ 發起移除投票</button>` : ''}
+            ${!p.blockDm ? `<button type="button" class="rm-chip-btn" onclick="startDmWith('${esc(p.uid)}', '${esc(p.name)}')">${ic('chat', 'sm')} 私訊</button>` : `<span class="rm-tag">${ic('bell-off', 'sm')} 拒收私訊</span>`}
+            ${!lobby && !p.noGame ? `<button type="button" class="rm-chip-btn accent" onclick="sendDirectRpsInvite('${esc(p.uid)}', '${esc(p.name)}')">${ic('hand', 'sm')} 邀 1v1 猜拳</button>` : ''}
+            <button type="button" class="rm-chip-btn" onclick="toggleMuteUser('${esc(p.uid)}', '${esc(p.name)}')">${S.mutedUids[p.uid] ? `${ic('unmute', 'sm')} 解除封鎖` : `${ic('mute', 'sm')} 封鎖`}</button>
+            ${!targetIsAdmin ? `<button type="button" class="rm-chip-btn danger" onclick="reportUserToAdmin('${esc(p.uid)}', '${esc(p.name)}')">${ic('alert', 'sm')} 檢舉</button>` : ''}
+            ${!lobby && amAdmin ? `<button type="button" class="rm-chip-btn" onclick="transferHost('${esc(p.uid)}', '${esc(p.name)}')">${ic('crown', 'sm')} 轉移房主</button>` : ''}
+            ${amAdmin && !targetIsAdmin ? `<button type="button" class="rm-chip-btn danger" onclick="kickMember('${esc(p.uid)}', '${esc(p.name)}')">${ic('ban', 'sm')} 踢出</button>` : ''}
+            ${lobby && !amAdmin && !targetIsAdmin ? `<button type="button" class="rm-chip-btn danger" onclick="requestLobbyVoteKick('${esc(p.uid)}', '${esc(p.name)}')">${ic('vote', 'sm')} 發起移除投票</button>` : ''}
           </div>
         ` : ''}
       </div>`;
@@ -1326,7 +1319,7 @@ function renderLobbySavedLogBar() {
   const log = S.seenLog || loadSeenChatLog();
   const cnt = log && log.items ? Object.keys(log.items).length : 0;
   if (cnt > 0 && !S.roomId) {
-    txt.textContent = `💾 尚有「${log.roomName || log.roomId}」的 ${cnt} 則已閱覽對話暫存`;
+    txt.innerHTML = `${ic('download', 'sm')} 尚有「${esc(log.roomName || log.roomId)}」的 ${cnt} 則已閱覽對話暫存`;
     bar.style.display = 'flex';
   } else {
     bar.style.display = 'none';
@@ -1407,7 +1400,7 @@ function renderChatMessages(arr) {
   }
 
   const lobbyHint = isLobbyRoom()
-    ? `<div class="rm-msg sys">🏛️ 歡迎來到官方大廳！為防廣告詐騙，大廳不保留歷史紀錄且禁止張貼網址連結。</div>`
+    ? `<div class="rm-msg sys">${ic('lobby', 'sm')} 歡迎來到官方大廳！為防廣告詐騙，大廳不保留歷史紀錄且禁止張貼網址連結。</div>`
     : '';
 
   S._renderedMsgMap = {};
@@ -1419,10 +1412,10 @@ function renderChatMessages(arr) {
     const pObj = pMap[m.uid];
     const senderDot = (!isMe && pObj) ? `<span class="rm-inline-dot ${pObj.away ? 'away' : ''}" title="${pObj.away ? '暫離中' : '使用中'}"></span>` : '';
     const dmLabel = isDm
-      ? (isMe ? `🔒 私訊給 ${esc(m.dmToName || '')}` : `🔒 ${senderDot}${esc(m.name)} 私訊你`)
+      ? (isMe ? `${ic('lock', 'sm')} 私訊給 ${esc(m.dmToName || '')}` : `${ic('lock', 'sm')} ${senderDot}${esc(m.name)} 私訊你`)
       : `${isMe ? '' : `${senderDot}<strong style="color:${esc(m.color || '#EA580C')};">${esc(m.name)}</strong> ${esc(m.tag || '')}`}`;
     const scamHtml = detectScamKeywords(m.text)
-      ? `<div class="rm-scam-warn">⚠️ 防詐提醒：此訊息疑似提及交易或外部聯絡方式（如 LINE / IG），可能為詐騙或犯罪，請勿任意加入陌生帳號或私下匯款！</div>`
+      ? `<div class="rm-scam-warn">${ic('alert', 'sm')}<span>防詐提醒：此訊息疑似提及交易或外部聯絡方式（如 LINE / IG），可能為詐騙或犯罪，請勿任意加入陌生帳號或私下匯款！</span></div>`
       : '';
     return `
       <div class="rm-msg ${isMe ? 'me' : ''} ${isDm ? 'dm' : ''}" data-msg-id="${esc(m.id)}">

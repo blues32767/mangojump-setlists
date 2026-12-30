@@ -10,9 +10,41 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Red+Hat+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="rooms.css?v=20261230g">
+  <link rel="stylesheet" href="rooms.css?v=20261230h">
 </head>
 <body>
+  <!-- 統一細線單色 SVG 圖示庫（Lucide 風格，stroke-width 1.9，自動繼承 currentColor） -->
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden;">
+    <defs>
+      <symbol id="ic-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+      <symbol id="ic-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+      <symbol id="ic-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></symbol>
+      <symbol id="ic-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+      <symbol id="ic-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+      <symbol id="ic-lobby" viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></symbol>
+      <symbol id="ic-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+      <symbol id="ic-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+      <symbol id="ic-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+      <symbol id="ic-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+      <symbol id="ic-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+      <symbol id="ic-gamepad" viewBox="0 0 24 24"><line x1="6" x2="10" y1="12" y2="12"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="15" x2="15.01" y1="13" y2="13"/><line x1="18" x2="18.01" y1="11" y2="11"/><rect width="20" height="12" x="2" y="6" rx="2"/></symbol>
+      <symbol id="ic-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
+      <symbol id="ic-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></symbol>
+      <symbol id="ic-bell-off" viewBox="0 0 24 24"><path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"/><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="m2 2 20 20"/></symbol>
+      <symbol id="ic-mute" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></symbol>
+      <symbol id="ic-unmute" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol>
+      <symbol id="ic-crown" viewBox="0 0 24 24"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></symbol>
+      <symbol id="ic-shuffle" viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"/><line x1="4" x2="21" y1="20" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" x2="21" y1="15" y2="21"/><line x1="4" x2="9" y1="4" y2="9"/></symbol>
+      <symbol id="ic-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v1"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></symbol>
+      <symbol id="ic-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+      <symbol id="ic-zap" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+      <symbol id="ic-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+      <symbol id="ic-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" x2="19.07" y1="4.93" y2="19.07"/></symbol>
+      <symbol id="ic-vote" viewBox="0 0 24 24"><path d="m9 12 2 2 4-4"/><rect width="18" height="18" x="3" y="3" rx="2"/></symbol>
+      <symbol id="ic-x" viewBox="0 0 24 24"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></symbol>
+      <symbol id="ic-chevron-down" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+    </defs>
+  </svg>
   <header class="rm-topbar">
     <div class="rm-topbar-inner">
       <a href="index.html" class="rm-brand">
@@ -42,19 +74,19 @@
             <div style="font-size:0.7rem;color:var(--muted);">點右側可自訂暱稱與代表色</div>
           </div>
         </div>
-        <button type="button" class="rm-chip-btn" onclick="openProfileModal()">✏️ 改名 / 換色</button>
+        <button type="button" class="rm-chip-btn" onclick="openProfileModal()"><svg class="rm-ic"><use href="#ic-edit"/></svg> 改名 / 換色</button>
       </div>
 
       <!-- 2. 精簡雙主按鈕（不佔整個版面） -->
       <div class="rm-lobby-actions">
-        <button type="button" class="rm-btn primary" onclick="openCreateModal()">＋ 建立房間</button>
-        <button type="button" class="rm-btn outline" onclick="openJoinCodeModal()">🔑 輸入房號加入</button>
+        <button type="button" class="rm-btn primary" onclick="openCreateModal()"><svg class="rm-ic"><use href="#ic-plus"/></svg> 建立房間</button>
+        <button type="button" class="rm-btn outline" onclick="openJoinCodeModal()"><svg class="rm-ic"><use href="#ic-key"/></svg> 輸入房號加入</button>
       </div>
 
       <!-- 若剛離開／被移出／房間關閉且有已閱覽之對話暫存，顯示快捷下載列 -->
       <div id="lobby-saved-log-bar" class="rm-saved-log-bar" style="display:none;">
-        <span id="lobby-saved-log-text">💾 尚有暫存的已閱覽對話紀錄</span>
-        <button type="button" class="rm-chip-btn accent" onclick="openSaveChatModal()">儲存 .txt</button>
+        <span id="lobby-saved-log-text"><svg class="rm-ic"><use href="#ic-download"/></svg> 尚有暫存的已閱覽對話紀錄</span>
+        <button type="button" class="rm-chip-btn accent" onclick="openSaveChatModal()"><svg class="rm-ic"><use href="#ic-download"/></svg> 儲存 .txt</button>
       </div>
 
       <!-- 3. 即時房間列表（直接放第一屏主視覺） -->
@@ -76,10 +108,10 @@
 
       <!-- 4. 精簡小遊戲介紹條 -->
       <div class="rm-feature-pills">
-        <div class="rm-fp-item"><strong>✊✌️🖐️ 猜拳大戰</strong><span>1v1 血條／多人亂鬥・5 秒自動出拳</span></div>
-        <div class="rm-fp-item"><strong>💣 終極密碼</strong><span>1–100 爆彈縮圈・15 秒回合</span></div>
-        <div class="rm-fp-item"><strong>⚡ 開圈反應王</strong><span>毫秒級手速對決・抓偷跑</span></div>
-        <div class="rm-fp-item"><strong>🎵 芒果醬搶答</strong><span>百題題庫即時連線搶答</span></div>
+        <div class="rm-fp-item"><strong><svg class="rm-ic"><use href="#ic-hand"/></svg> 猜拳大戰</strong><span>1v1 血條／多人亂鬥・5 秒自動出拳</span></div>
+        <div class="rm-fp-item"><strong><svg class="rm-ic"><use href="#ic-target"/></svg> 終極密碼</strong><span>1–100 爆彈縮圈・15 秒回合</span></div>
+        <div class="rm-fp-item"><strong><svg class="rm-ic"><use href="#ic-zap"/></svg> 開圈反應王</strong><span>毫秒級手速對決・抓偷跑</span></div>
+        <div class="rm-fp-item"><strong><svg class="rm-ic"><use href="#ic-music"/></svg> 芒果醬搶答</strong><span>百題題庫即時連線搶答</span></div>
       </div>
     </section>
 
@@ -88,24 +120,24 @@
       <!-- 緊湊房間頂部列（線上名單縮成可點擊膠囊，不佔版面） -->
       <div class="rm-room-bar">
         <div class="rm-rb-left">
-          <span id="rm-lock-icon" style="display:none;">🔒</span>
+          <span id="rm-lock-icon" style="display:none;"><svg class="rm-ic"><use href="#ic-lock"/></svg></span>
           <strong id="rm-cur-name" class="rm-rb-name">房間名稱</strong>
           <span id="rm-cur-code" class="rm-code-tag mono" onclick="copyInviteLink()" title="點此複製邀請連結">------</span>
         </div>
         <div class="rm-rb-right">
-          <button type="button" class="rm-chip-btn" id="btn-room-settings" style="display:none;" onclick="openRoomSettingsModal()" title="房間防洗頻設定">⚙️</button>
-          <button type="button" class="rm-chip-btn accent" id="btn-online-drawer" onclick="openMembersModal()">👥 <span id="rm-online-cnt">1</span> 人 ▾</button>
-          <button type="button" class="rm-chip-btn" onclick="openSaveChatModal()" title="儲存已閱覽的對話紀錄">💾 儲存</button>
-          <button type="button" class="rm-chip-btn" onclick="copyInviteLink()" title="複製邀請連結">🔗</button>
+          <button type="button" class="rm-chip-btn" id="btn-room-settings" style="display:none;" onclick="openRoomSettingsModal()" title="房間與防洗頻設定" aria-label="房間設定"><svg class="rm-ic"><use href="#ic-settings"/></svg></button>
+          <button type="button" class="rm-chip-btn accent" id="btn-online-drawer" onclick="openMembersModal()"><svg class="rm-ic"><use href="#ic-users"/></svg> <span id="rm-online-cnt">1</span> 人 <svg class="rm-ic sm"><use href="#ic-chevron-down"/></svg></button>
+          <button type="button" class="rm-chip-btn" onclick="openSaveChatModal()" title="儲存已閱覽的對話紀錄"><svg class="rm-ic"><use href="#ic-download"/></svg> 儲存</button>
+          <button type="button" class="rm-chip-btn" onclick="copyInviteLink()" title="複製邀請連結" aria-label="複製邀請連結"><svg class="rm-ic"><use href="#ic-link"/></svg></button>
           <button type="button" class="rm-chip-btn danger" onclick="leaveCurrentRoom()">離開</button>
         </div>
       </div>
 
       <!-- 模式切換列（預設：即時對話；切換遊戲舞台：手遊模式「上遊戲＋下對話」） -->
       <div class="rm-mode-bar">
-        <button type="button" class="rm-mode-btn active" id="mtab-chat" onclick="setRoomViewMode('chat')">💬 即時對話</button>
+        <button type="button" class="rm-mode-btn active" id="mtab-chat" onclick="setRoomViewMode('chat')"><svg class="rm-ic"><use href="#ic-chat"/></svg> 即時對話</button>
         <button type="button" class="rm-mode-btn" id="mtab-game" onclick="setRoomViewMode('game')">
-          🎮 遊戲舞台 <span id="game-live-dot" class="rm-live-dot" style="display:none;"></span>
+          <svg class="rm-ic"><use href="#ic-gamepad"/></svg> 遊戲舞台 <span id="game-live-dot" class="rm-live-dot" style="display:none;"></span>
         </button>
         <label class="rm-optout-pill" title="開啟後只聊天、不參加遊戲也不接收遊戲邀請">
           <input type="checkbox" id="chk-no-game" onchange="toggleNoGameMode(this.checked)">
@@ -121,10 +153,10 @@
         <!-- 遊戲舞台（在 mode-game 時顯示在上方；桌機永遠並排在左） -->
         <div class="rm-stage-col" id="col-game">
           <div class="rm-game-tabs" id="rm-game-tabs">
-            <button type="button" class="rm-gtab active" data-game="rps" onclick="selectRoomGame('rps')">✊ 猜拳</button>
-            <button type="button" class="rm-gtab" data-game="bomb" onclick="selectRoomGame('bomb')">💣 密碼</button>
-            <button type="button" class="rm-gtab" data-game="reflex" onclick="selectRoomGame('reflex')">⚡ 開圈</button>
-            <button type="button" class="rm-gtab" data-game="trivia" onclick="selectRoomGame('trivia')">🎵 搶答</button>
+            <button type="button" class="rm-gtab active" data-game="rps" onclick="selectRoomGame('rps')"><svg class="rm-ic"><use href="#ic-hand"/></svg> 猜拳</button>
+            <button type="button" class="rm-gtab" data-game="bomb" onclick="selectRoomGame('bomb')"><svg class="rm-ic"><use href="#ic-target"/></svg> 密碼</button>
+            <button type="button" class="rm-gtab" data-game="reflex" onclick="selectRoomGame('reflex')"><svg class="rm-ic"><use href="#ic-zap"/></svg> 開圈</button>
+            <button type="button" class="rm-gtab" data-game="trivia" onclick="selectRoomGame('trivia')"><svg class="rm-ic"><use href="#ic-music"/></svg> 搶答</button>
           </div>
           <div id="game-stage-root" class="rm-card rm-stage-card"></div>
         </div>
@@ -132,11 +164,11 @@
         <!-- 即時對話窗（在 mode-chat 時全高；在 mode-game 時緊貼遊戲下方同時看聊天！） -->
         <div class="rm-chat-col" id="col-chat">
           <div class="rm-card rm-chat-card">
-            <div class="rm-safety-banner">🛡️ 本站為匿名交流，切勿輕信自稱官方／團員或任何私下匯款讓票</div>
+            <div class="rm-safety-banner"><svg class="rm-ic sm"><use href="#ic-shield"/></svg> 本站為匿名交流，切勿輕信自稱官方／團員或任何私下匯款讓票</div>
             <!-- 私訊對象提示條（若有指定私訊對象） -->
             <div id="dm-target-bar" class="rm-dm-bar" style="display:none;">
-              <span>🔒 私訊給 <strong id="dm-target-name"></strong>（僅雙方可見）</span>
-              <button type="button" class="rm-dm-cancel" onclick="clearDmTarget()">切換回公開 ✕</button>
+              <span><svg class="rm-ic sm"><use href="#ic-lock"/></svg> 私訊給 <strong id="dm-target-name"></strong>（僅雙方可見）</span>
+              <button type="button" class="rm-dm-cancel" onclick="clearDmTarget()">切換回公開 <svg class="rm-ic sm"><use href="#ic-x"/></svg></button>
             </div>
             <div id="chat-messages" class="rm-chat-messages"></div>
             <div class="rm-quick-reacts">
@@ -159,8 +191,8 @@
   <div id="profile-modal" class="rm-modal-backdrop" style="display:none;" onclick="if(event.target===this) closeProfileModal()">
     <div class="rm-modal">
       <div class="rm-card-head" style="margin-bottom:0.5rem;">
-        <div class="rm-card-title">✏️ 修改匿名 ID</div>
-        <button type="button" class="rm-chip-btn" onclick="randomizeAnonName()">🎲 隨機</button>
+        <div class="rm-card-title"><svg class="rm-ic"><use href="#ic-edit"/></svg> 修改匿名 ID</div>
+        <button type="button" class="rm-chip-btn" onclick="randomizeAnonName()"><svg class="rm-ic"><use href="#ic-shuffle"/></svg> 隨機</button>
       </div>
       <p class="rm-sub" style="margin-bottom:0.65rem;">你的唯一識別碼為 <strong id="modal-uid-tag" class="mono">#0000</strong>（改名時會在房內同步通知）。</p>
       <div class="rm-identity-row">
@@ -185,7 +217,7 @@
   <!-- 彈窗 2：建立新房間 -->
   <div id="create-modal" class="rm-modal-backdrop" style="display:none;" onclick="if(event.target===this) closeCreateModal()">
     <div class="rm-modal">
-      <div class="rm-card-title" style="margin-bottom:0.75rem;">＋ 建立新房間</div>
+      <div class="rm-card-title" style="margin-bottom:0.75rem;"><svg class="rm-ic"><use href="#ic-plus"/></svg> 建立新房間</div>
       <div class="rm-field">
         <label for="inp-room-name">房間名稱</label>
         <input type="text" id="inp-room-name" class="rm-input" maxlength="24" placeholder="例如：跨年排隊聊天猜拳房">
@@ -193,8 +225,8 @@
       <div class="rm-field">
         <label>房間類型</label>
         <div class="rm-seg-group">
-          <button type="button" class="rm-seg-btn active" id="btn-vis-public" onclick="setRoomVisibility('public')">🌐 公開房間</button>
-          <button type="button" class="rm-seg-btn" id="btn-vis-private" onclick="setRoomVisibility('private')">🔒 密碼房間</button>
+          <button type="button" class="rm-seg-btn active" id="btn-vis-public" onclick="setRoomVisibility('public')"><svg class="rm-ic"><use href="#ic-globe"/></svg> 公開房間</button>
+          <button type="button" class="rm-seg-btn" id="btn-vis-private" onclick="setRoomVisibility('private')"><svg class="rm-ic"><use href="#ic-lock"/></svg> 密碼房間</button>
         </div>
       </div>
       <div class="rm-field" id="room-pass-wrap" style="display:none;">
@@ -220,7 +252,7 @@
   <!-- 彈窗 3：輸入房號加入 -->
   <div id="join-code-modal" class="rm-modal-backdrop" style="display:none;" onclick="if(event.target===this) closeJoinCodeModal()">
     <div class="rm-modal">
-      <div class="rm-card-title" style="margin-bottom:0.35rem;">🔑 輸入房號加入</div>
+      <div class="rm-card-title" style="margin-bottom:0.35rem;"><svg class="rm-ic"><use href="#ic-key"/></svg> 輸入房號加入</div>
       <p class="rm-sub">輸入朋友提供的 6 碼房間代碼（密碼房會再跳出密碼輸入）。</p>
       <input type="text" id="inp-join-code" class="rm-input mono" maxlength="6" placeholder="例如：MJ8K2A" style="text-transform:uppercase;" onkeydown="if(event.key==='Enter') joinByCodeInput()">
       <div class="rm-modal-btns">
@@ -233,7 +265,7 @@
   <!-- 彈窗 4：密碼房輸入 -->
   <div id="pass-modal" class="rm-modal-backdrop" style="display:none;" onclick="if(event.target===this) closePassModal()">
     <div class="rm-modal">
-      <div class="rm-card-title">🔒 輸入房間密碼</div>
+      <div class="rm-card-title"><svg class="rm-ic"><use href="#ic-lock"/></svg> 輸入房間密碼</div>
       <p class="rm-sub" id="pass-modal-room">請輸入密碼以進入房間</p>
       <input type="password" id="inp-modal-pass" class="rm-input" maxlength="20" placeholder="房間密碼" onkeydown="if(event.key==='Enter') confirmPassJoin()">
       <div id="pass-modal-err" class="rm-error" style="display:none;margin-top:0.5rem;"></div>
@@ -248,12 +280,12 @@
   <div id="members-modal" class="rm-modal-backdrop" style="display:none;" onclick="if(event.target===this) closeMembersModal()">
     <div class="rm-modal rm-members-modal">
       <div class="rm-card-head" style="margin-bottom:0.45rem;">
-        <div class="rm-card-title">👥 房間線上名單</div>
-        <button type="button" class="rm-chip-btn" onclick="closeMembersModal()">關閉 ✕</button>
+        <div class="rm-card-title"><svg class="rm-ic"><use href="#ic-users"/></svg> 房間線上名單</div>
+        <button type="button" class="rm-chip-btn" onclick="closeMembersModal()">關閉 <svg class="rm-ic sm"><use href="#ic-x"/></svg></button>
       </div>
       <label class="rm-dm-block-toggle">
         <input type="checkbox" id="chk-block-dm" onchange="toggleBlockDm(this.checked)">
-        <span>🔕 拒收所有陌生私訊（開啟後他人無法私訊你）</span>
+        <span><svg class="rm-ic sm"><use href="#ic-bell-off"/></svg> 拒收所有陌生私訊（開啟後他人無法私訊你）</span>
       </label>
       <div id="members-list-root" class="rm-members-list"></div>
     </div>
@@ -263,11 +295,11 @@
   <div id="invite-modal" class="rm-modal-backdrop" style="display:none;">
     <div class="rm-modal">
       <div class="rm-eyebrow" id="invite-modal-eyebrow">GAME INVITE</div>
-      <div class="rm-card-title" id="invite-modal-title" style="margin:0.2rem 0 0.35rem;">🎮 遊戲即將開始！</div>
+      <div class="rm-card-title" id="invite-modal-title" style="margin:0.2rem 0 0.35rem;">遊戲即將開始</div>
       <p class="rm-sub" id="invite-modal-desc" style="margin-bottom:0.9rem;">房主開啟了小遊戲，你要一起加入嗎？</p>
       <div class="rm-modal-btns" style="justify-content:stretch;">
         <button type="button" class="rm-btn outline" style="flex:1;" onclick="respondGameInvite(false)">先旁觀聊天</button>
-        <button type="button" class="rm-btn primary" style="flex:1;" onclick="respondGameInvite(true)">立即加入 🎮</button>
+        <button type="button" class="rm-btn primary" style="flex:1;" onclick="respondGameInvite(true)"><svg class="rm-ic"><use href="#ic-gamepad"/></svg> 立即加入</button>
       </div>
     </div>
   </div>
@@ -276,7 +308,7 @@
   <div id="botcheck-modal" class="rm-modal-backdrop" style="display:none;" onclick="if(event.target===this) closeBotCheckModal()">
     <div class="rm-modal">
       <div class="rm-eyebrow">ANTI-BOT CHECK</div>
-      <div class="rm-card-title" style="margin:0.2rem 0 0.3rem;">🛡️ 確認發起移除投票</div>
+      <div class="rm-card-title" style="margin:0.2rem 0 0.3rem;"><svg class="rm-ic"><use href="#ic-shield"/></svg> 確認發起移除投票</div>
       <p class="rm-sub" id="botcheck-target-desc" style="margin-bottom:0.65rem;">為防範機器人惡意洗票，請回答 1 題簡單驗證：</p>
       <div id="botcheck-q" style="font-weight:800;font-size:0.9rem;margin-bottom:0.55rem;"></div>
       <div id="botcheck-opts" style="display:grid;gap:0.4rem;"></div>
@@ -290,7 +322,7 @@
   <!-- 彈窗 8：房主房間設定（含修改房間密碼與防洗頻） -->
   <div id="room-settings-modal" class="rm-modal-backdrop" style="display:none;" onclick="if(event.target===this) closeRoomSettingsModal()">
     <div class="rm-modal">
-      <div class="rm-card-title" style="margin-bottom:0.65rem;">⚙️ 房間與防洗頻設定</div>
+      <div class="rm-card-title" style="margin-bottom:0.65rem;"><svg class="rm-ic"><use href="#ic-settings"/></svg> 房間與防洗頻設定</div>
       <div class="rm-field" style="padding-bottom:0.65rem;border-bottom:1px dashed var(--border);">
         <label for="set-new-pass">修改房間密碼（輸入新密碼即啟用／更換密碼，留空不變更）</label>
         <input type="text" id="set-new-pass" class="rm-input" maxlength="20" placeholder="輸入 2–20 字新密碼（忘記舊密碼可直接覆蓋）" autocomplete="off">
@@ -334,7 +366,7 @@
   <div id="tos-modal" class="rm-modal-backdrop" style="display:none;">
     <div class="rm-modal">
       <div class="rm-eyebrow">COMMUNITY GUIDELINES</div>
-      <div class="rm-card-title" style="margin:0.2rem 0 0.5rem;">🛡️ 即時連線房間使用規範與免責聲明</div>
+      <div class="rm-card-title" style="margin:0.2rem 0 0.5rem;"><svg class="rm-ic"><use href="#ic-shield"/></svg> 即時連線房間使用規範與免責聲明</div>
       <div style="font-size:0.78rem;color:var(--muted);line-height:1.65;max-height:50dvh;overflow-y:auto;padding-right:4px;">
         <p style="margin:0 0 0.45rem;">歡迎使用芒果醬活動資訊站「即時連線房間（Beta）」，進入前請詳閱並同意以下規範：</p>
         <p style="margin:0 0 0.4rem;">1. <strong>禁止違法與騷擾行為</strong>：嚴禁色情、霸凌、人身攻擊、性騷擾、恐嚇、妨害名譽或散布惡意廣告／詐騙網址。</p>
@@ -356,7 +388,7 @@
   <div id="save-chat-modal" class="rm-modal-backdrop" style="display:none;" onclick="if(event.target===this) closeSaveChatModal()">
     <div class="rm-modal">
       <div class="rm-eyebrow">SAVE CHAT LOG</div>
-      <div class="rm-card-title" style="margin:0.2rem 0 0.45rem;">💾 儲存對話紀錄</div>
+      <div class="rm-card-title" style="margin:0.2rem 0 0.45rem;"><svg class="rm-ic"><use href="#ic-download"/></svg> 儲存對話紀錄</div>
       <p class="rm-sub" style="margin-bottom:0.55rem;line-height:1.65;">
         系統將彙整您目前於畫面<strong>已閱覽過</strong>的對話紀錄，並匯出為 <code>.txt</code> 純文字檔保存於您的裝置。
       </p>
@@ -374,7 +406,7 @@
   </div>
 
   <div id="rm-toast" class="rm-toast"></div>
-  <script type="module" src="rooms.js?v=20261230k"></script>
-  <script src="cookie-consent.js?v=20261230a" defer></script>
+  <script type="module" src="rooms.js?v=20261230l"></script>
+  <script src="cookie-consent.js?v=20261230b" defer></script>
 </body>
 </html>

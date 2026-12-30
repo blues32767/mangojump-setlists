@@ -837,3 +837,29 @@ html, body {
   padding: 0.45rem 0.65rem;
   text-align: center;
 }
+
+/* 統一細線單色 SVG 圖示系統 */
+.rm-ic {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.15em;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rm-ic.sm { width: 13px; height: 13px; }
+.rm-ic.md { width: 15px; height: 15px; }
+.rm-btn, .rm-chip-btn, .rm-mode-btn, .rm-gtab, .rm-seg-btn, .rm-card-title, .rm-fp-item strong, .rm-room-item-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+}
+.rm-btn, .rm-mode-btn, .rm-gtab, .rm-seg-btn { justify-content: center; }
+.rm-card-title, .rm-fp-item strong, .rm-room-item-name { display: flex; }
+.rm-safety-banner { display: flex; align-items: center; justify-content: center; gap: 0.32rem; }
+.rm-scam-warn { display: flex; align-items: flex-start; gap: 0.32rem; }
+.rm-scam-warn .rm-ic { margin-top: 2px; }
