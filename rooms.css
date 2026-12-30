@@ -1095,10 +1095,30 @@ html, body {
   border-color: var(--accent);
 }
 .rm-dev-notice {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--muted);
-  margin: -0.25rem 0 0.65rem 0.15rem;
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: #A8A29E;
+  margin: -0.25rem 0 0.45rem 0.1rem;
+  line-height: 1.35;
+}
+.rm-msg.sys {
+  font-size: 0.67rem;
+  padding: 0.16rem 0.55rem;
+}
+.rm-quick-reacts {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 0.28rem;
+  scrollbar-width: none;
+  padding-bottom: 1px;
+}
+.rm-quick-reacts::-webkit-scrollbar { display: none; }
+.rm-react-btn {
+  font-size: 0.68rem;
+  padding: 0.2rem 0.5rem;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .rm-guidelines-footnote {
   margin-top: 0.85rem;

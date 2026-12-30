@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Red+Hat+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="rooms.css?v=20261230q">
+  <link rel="stylesheet" href="rooms.css?v=20261230r">
 </head>
 <body>
   <!-- 統一細線單色 SVG 圖示庫（Lucide 風格，stroke-width 1.9，自動繼承 currentColor） -->
@@ -60,7 +60,7 @@
   </header>
 
   <main class="rm-container">
-    <div class="rm-dev-notice">此為開發中測試中之功能</div>
+    <div class="rm-dev-notice">測試中功能 · 匿名交流，請勿輕信自稱官方／團員或私下匯款讓票</div>
     <!-- ===== 大廳視圖（手機優先：精簡身份列 → 雙操作鈕 → 即時房間列表放最上） ===== -->
     <section id="view-lobby" class="rm-view active">
       <!-- 1. 精簡身份列 -->
@@ -176,7 +176,6 @@
         <!-- 即時對話窗（在 mode-chat 時全高；在 mode-game 時緊貼遊戲下方同時看聊天！） -->
         <div class="rm-chat-col" id="col-chat">
           <div class="rm-card rm-chat-card">
-            <div class="rm-safety-banner"><svg class="rm-ic sm"><use href="#ic-shield"/></svg> 本站為匿名交流，切勿輕信自稱官方／團員或任何私下匯款讓票</div>
             <!-- LINE 式頻道／私訊切換列（有私訊對象時自動出現，支援多對象獨立切換與未讀紅點） -->
             <div id="chat-channel-bar" class="rm-ch-bar" style="display:none;"></div>
             <!-- 1 對 1 私訊提示條（目前在私訊分頁時顯示） -->
@@ -199,10 +198,15 @@
             <div id="dm-duel-panel" class="rm-dm-duel" style="display:none;"></div>
             <div id="chat-messages" class="rm-chat-messages"></div>
             <div class="rm-quick-reacts">
-              <button type="button" class="rm-react-btn" onclick="sendQuickChat('開圈！🔥')">開圈！🔥</button>
-              <button type="button" class="rm-react-btn" onclick="sendQuickChat('再來一局！')">再來一局！</button>
-              <button type="button" class="rm-react-btn" onclick="sendQuickChat('笑死哈哈')">笑死哈哈</button>
-              <button type="button" class="rm-react-btn" onclick="sendQuickChat('GG 👏')">GG 👏</button>
+              <button type="button" class="rm-react-btn" onclick="sendQuickChat('再一局')">再一局</button>
+              <button type="button" class="rm-react-btn" onclick="sendQuickChat('給我錢')">給我錢</button>
+              <button type="button" class="rm-react-btn" onclick="sendQuickChat('抱歉')">抱歉</button>
+              <button type="button" class="rm-react-btn" onclick="sendQuickChat('OOOI')">OOOI</button>
+              <button type="button" class="rm-react-btn" onclick="sendQuickChat('世界第一')">世界第一</button>
+              <button type="button" class="rm-react-btn" onclick="sendQuickChat('下大雨了')">下大雨了</button>
+              <button type="button" class="rm-react-btn" onclick="sendQuickChat('321 GO!')">321 GO!</button>
+              <button type="button" class="rm-react-btn" onclick="sendQuickChat('讓我照顧你')">讓我照顧你</button>
+              <button type="button" class="rm-react-btn" onclick="sendQuickChat('我的愛人你在哪呢')">我的愛人你在哪呢</button>
             </div>
             <form class="rm-chat-form" onsubmit="event.preventDefault(); sendChatMessage();">
               <input type="text" id="inp-chat-msg" class="rm-input" maxlength="200" placeholder="輸入訊息聊天..." autocomplete="off">
