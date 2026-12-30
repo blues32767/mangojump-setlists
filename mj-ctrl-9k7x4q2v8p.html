@@ -106,7 +106,7 @@
 <body>
   <header>
     <div class="brand">
-      <span>🛡️ 超級管理員控制台</span>
+      <span>🛡️ 超級管理員控制台</span> <span class="tag mono" style="font-size:0.66rem;">v2.2</span>
     </div>
     <div style="display:flex;align-items:center;gap:0.45rem;">
       <span id="admin-email-pill" class="tag mono" style="display:none;"></span>
@@ -466,13 +466,16 @@
       }
       document.getElementById('stat-users-cnt').textContent = `${all.length} 人`;
       if (!all.length) { el.innerHTML = '<div style="color:var(--muted);font-size:0.82rem;">目前全站無在線使用者</div>'; return; }
-      el.innerHTML = all.map(u => `
+      el.innerHTML = all.map(u => {
+        const ip = (ST.uidIpCache && ST.uidIpCache[u.uid]) || '';
+        return `
         <div class="row-item">
           <div class="row-top">
             <div>
               <strong>${esc(u.name)}</strong>
               <span class="tag room mono">${esc(uidTag(u.uid, u.tag))}</span>
               <span class="tag mono">${esc(u.uid)}</span>
+              ${ip ? `<span class="tag mono" style="background:rgba(14,165,233,0.16);color:#7DD3FC;">IP ${esc(ip)}</span>` : ''}
               ${u.siteId ? `<span class="tag mono">資訊站:${esc(u.siteId)}</span>` : ''}
               <span class="tag room">所在：${esc(u.rName)} (${esc(u.rid)})</span>
               ${u.isAdmin ? '<span class="tag admin">🛡️ 管理員</span>' : ''}
@@ -483,7 +486,8 @@
               <button class="btn sm danger" onclick="adminGlobalBan('${esc(u.uid)}','${esc(u.name)}')">⛔ 全站封鎖 ID</button>
             </div>
           </div>
-        </div>`).join('');
+        </div>`;
+      }).join('');
     }
 
     async function deleteRoom(roomId) {
@@ -541,10 +545,12 @@
         // 先從所有 create_room 或 roomName 欄位反推出各房號的房間名稱（連舊紀錄也能顯示房名！）
         const nameMap = Object.assign({ LOBBY: '🏛️ 官方聊天大廳' }, ST.roomNameCache);
         const passByRoom = {}; // 依時間順序追蹤每個房間最新密碼
+        const ipByUid = {};    // 依時間順序追蹤每個 UID 最新 IP
         for (const [rid, logs] of Object.entries(val)) {
           const ordered = Object.values(logs || {}).sort((a, b) => (a.ts || 0) - (b.ts || 0));
           for (const item of ordered) {
             if (!item) continue;
+            if (item.uid && item.ip) ipByUid[item.uid] = item.ip;
             if (item.roomName) nameMap[rid] = item.roomName;
             else if (item.type === 'create_room' && item.text) {
               const m = String(item.text).match(/建立房間：(.+?)\s*\(/);
@@ -556,7 +562,9 @@
           }
         }
         ST.roomPassCache = passByRoom;
+        ST.uidIpCache = ipByUid;
         renderRooms();
+        renderAllUsers();
         if (ST.spectateId) renderSpectateRoom(ST.spectateId);
         for (const [rid, logs] of Object.entries(val)) {
           for (const [lid, item] of Object.entries(logs || {})) {
@@ -597,7 +605,8 @@
           <span class="tag ${x.type === 'dm' ? 'dm' : (x.type === 'report' ? 'admin' : '')}" style="${x.type === 'report' ? 'background:#DC2626;color:#fff;' : ''}">${x.type === 'report' ? '⚠️檢舉' : esc(x.type)}</span>
           <strong style="color:var(--accent);">${esc(x.name)}</strong>
           <span class="tag room mono">${esc(uidTag(x.uid, x.tag))}</span>
-          <span class="mono" style="color:var(--muted);font-size:0.7rem;">(${esc(x.uid)}${x.siteId ? ' / 主站:' + esc(x.siteId) : ''}${x.ip ? ' / IP:' + esc(x.ip) : ''})</span>
+          ${x.ip ? `<span class="tag mono" style="background:rgba(14,165,233,0.16);color:#7DD3FC;">IP ${esc(x.ip)}</span>` : ''}
+          <span class="mono" style="color:var(--muted);font-size:0.7rem;">(${esc(x.uid)}${x.siteId ? ' / 主站:' + esc(x.siteId) : ''})</span>
           ${x.targetName ? `<span class="tag dm">→ ${esc(x.targetName)} (${esc(x.targetUid || '')})</span>` : ''}：
           <span>${esc(x.text)}</span>
         </div>`).join('');

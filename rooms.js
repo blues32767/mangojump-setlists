@@ -204,25 +204,35 @@ const S = {
   clientIp: ''
 };
 
-// 僅供後台稽核紀錄使用（寫入唯寫 audit_logs，絕不顯示於前台或寫入公開 rooms 節點）
 async function resolveClientIpSilent() {
   if (S.clientIp) return S.clientIp;
-  try {
-    const r = await fetch('https://1.1.1.1/cdn-cgi/trace', { cache: 'no-store' });
-    if (r.ok) {
-      const txt = await r.text();
-      const m = txt.match(/^ip=(.+)$/m);
-      if (m && m[1]) { S.clientIp = m[1].trim().slice(0, 64); return S.clientIp; }
+  if (S._ipPromise) return S._ipPromise;
+  S._ipPromise = (async () => {
+    const endpoints = [
+      { url: 'https://api.ipify.org?format=json', type: 'json' },
+      { url: 'https://1.1.1.1/cdn-cgi/trace', type: 'trace' },
+      { url: 'https://www.cloudflare.com/cdn-cgi/trace', type: 'trace' },
+      { url: 'https://api64.ipify.org?format=json', type: 'json' }
+    ];
+    for (const ep of endpoints) {
+      try {
+        const r = await fetch(ep.url);
+        if (!r.ok) continue;
+        if (ep.type === 'json') {
+          const j = await r.json();
+          if (j && j.ip) { S.clientIp = String(j.ip).trim().slice(0, 64); return S.clientIp; }
+        } else {
+          const txt = await r.text();
+          const m = txt.match(/^ip=(.+)$/m);
+          if (m && m[1]) { S.clientIp = m[1].trim().slice(0, 64); return S.clientIp; }
+        }
+      } catch (e) {}
     }
-  } catch (e) {}
-  try {
-    const r2 = await fetch('https://api.ipify.org?format=json', { cache: 'no-store' });
-    if (r2.ok) {
-      const j = await r2.json();
-      if (j && j.ip) { S.clientIp = String(j.ip).trim().slice(0, 64); return S.clientIp; }
-    }
-  } catch (e) {}
-  return '';
+    return '';
+  })();
+  const res = await S._ipPromise;
+  if (!res) S._ipPromise = null;
+  return res;
 }
 
 function serverNow() { return Date.now() + (S.serverOffset || 0); }
