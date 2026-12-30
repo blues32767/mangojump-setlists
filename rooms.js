@@ -177,6 +177,9 @@ const S = {
   roomViewMode: 'chat',
   dmTarget: null,
   publicMsgs: [],
+  sideLobbyMsgs: [],
+  sideLobbyReadTs: 0,
+  unsubSideLobby: null,
   dmMsgsByPair: {},
   dmDuelByPair: {},
   activeChannel: 'public',
@@ -631,6 +634,9 @@ async function enterRoom(roomId, channelKey = 'public') {
   S.joinedAtMs = serverNow();
   S.dmTarget = null;
   S.publicMsgs = [];
+  S.sideLobbyMsgs = [];
+  S.sideLobbyReadTs = S.joinedAtMs;
+  if (S.unsubSideLobby) { try { S.unsubSideLobby(); } catch (e) {} S.unsubSideLobby = null; }
   S.dmMsgsByPair = {};
   S.activeChannel = 'public';
   S.dmThreads = {};
@@ -700,6 +706,18 @@ async function enterRoom(roomId, channelKey = 'public') {
     renderCombinedMessages();
   });
 
+  // 在自建房間內同步訂閱官方大廳公頻，讓使用者免離房即可一鍵切去大廳聊天／招生
+  if (!isLobbyRoom()) {
+    const sideQ = query(ref(db, `room_channels/${LOBBY_ROOM_ID}/public/messages`), limitToLast(40));
+    S.unsubSideLobby = onValue(sideQ, snap => {
+      const val = snap.val() || {};
+      S.sideLobbyMsgs = Object.entries(val)
+        .map(([k, v]) => Object.assign({ id: 'lb_' + k }, v))
+        .filter(m => (m.ts || 0) >= (S.joinedAtMs - 1500));
+      renderCombinedMessages();
+    }, () => {});
+  }
+
   if (S.tickTimer) clearInterval(S.tickTimer);
   S.tickTimer = setInterval(onRoomTick, 100);
 
@@ -720,15 +738,32 @@ function ensureHostAlive() {
   }
 }
 
-export async function leaveCurrentRoom(silent = false) {
+export function closeLeaveConfirmModal() {
+  document.getElementById('leave-confirm-modal').style.display = 'none';
+}
+export async function confirmLeaveAndCloseRoom() {
+  closeLeaveConfirmModal();
+  await leaveCurrentRoom(false, true);
+}
+
+export async function leaveCurrentRoom(silent = false, forceConfirm = false) {
   const rid = S.roomId;
   if (!rid) return;
+  // 自建房間的最後一位成員按離開時，跳出確認關閉房間視窗（類似 Google Meet，防誤觸並乾淨釋放房間）
+  if (!silent && !forceConfirm && rid !== LOBBY_ROOM_ID) {
+    const othersOnline = getSortedPlayers().filter(p => p.uid !== S.uid);
+    if (othersOnline.length === 0) {
+      document.getElementById('leave-confirm-modal').style.display = 'flex';
+      return;
+    }
+  }
   try {
     const pSnap = await get(ref(db, `rooms/${rid}/players`));
     const players = pSnap.val() || {};
-    const otherKeys = Object.keys(players).filter(k => k !== S.uid);
+    const otherKeys = Object.entries(players).filter(([k, v]) => k !== S.uid && v && v.name).map(([k]) => k);
     if (otherKeys.length === 0 && rid !== LOBBY_ROOM_ID) {
       await remove(ref(db, `rooms/${rid}`));
+      await remove(ref(db, `room_channels/${rid}`)).catch(() => {});
     } else {
       if (!silent && rid !== LOBBY_ROOM_ID) await pushSysMsg(rid, `${S.name} 離開了房間`);
       await remove(ref(db, `rooms/${rid}/players/${S.uid}`));
@@ -838,6 +873,12 @@ function getPublicUnreadCount() {
   return S.publicMsgs.filter(m => m.uid !== '_sys' && m.uid !== S.uid && !S.mutedUids[m.uid] && (m.ts || 0) > readTs).length;
 }
 
+function getSideLobbyUnreadCount() {
+  if (isLobbyRoom() || S.activeChannel === '__LOBBY__') return 0;
+  const readTs = S.sideLobbyReadTs || 0;
+  return (S.sideLobbyMsgs || []).filter(m => m.uid !== '_sys' && m.uid !== S.uid && !S.mutedUids[m.uid] && (m.ts || 0) > readTs).length;
+}
+
 function renderChannelBar() {
   const bar = document.getElementById('chat-channel-bar');
   if (!bar) return;
@@ -845,7 +886,8 @@ function renderChannelBar() {
     .filter(t => t && !t.closed && !S.mutedUids[t.uid])
     .sort((a, b) => (b.lastTs || 0) - (a.lastTs || 0));
 
-  if (!openThreads.length) {
+  // 在自建房間永遠顯示「本房聊天 ↔ 官方大廳」切換列；在官方大廳僅在有私訊分頁時顯示
+  if (isLobbyRoom() && !openThreads.length) {
     bar.style.display = 'none';
     bar.innerHTML = '';
     return;
@@ -856,8 +898,16 @@ function renderChannelBar() {
   const pubActive = S.activeChannel === 'public';
   const pubHtml = `
     <button type="button" class="rm-ch-pill ${pubActive ? 'active' : ''}" onclick="switchChatChannel('public')">
-      ${ic('chat', 'sm')}<span>公開聊天</span>${pubUnread > 0 ? `<span class="rm-ch-badge">${pubUnread}</span>` : ''}
+      ${ic('chat', 'sm')}<span>${isLobbyRoom() ? '公開聊天' : '本房聊天'}</span>${pubUnread > 0 ? `<span class="rm-ch-badge">${pubUnread}</span>` : ''}
     </button>`;
+
+  const lobbyUnread = getSideLobbyUnreadCount();
+  const lobbyActive = S.activeChannel === '__LOBBY__';
+  const sideLobbyHtml = !isLobbyRoom()
+    ? `<button type="button" class="rm-ch-pill lobby ${lobbyActive ? 'active' : ''}" onclick="switchChatChannel('__LOBBY__')">
+        ${ic('lobby', 'sm')}<span>官方大廳</span>${lobbyUnread > 0 ? `<span class="rm-ch-badge">${lobbyUnread}</span>` : ''}
+      </button>`
+    : '';
 
   const pMap = (S.roomData && S.roomData.players) || {};
   const dmHtml = openThreads.map(t => {
@@ -872,7 +922,7 @@ function renderChannelBar() {
       </div>`;
   }).join('');
 
-  bar.innerHTML = pubHtml + dmHtml;
+  bar.innerHTML = pubHtml + sideLobbyHtml + dmHtml;
 
   // 同步更新「即時對話」分頁按鈕上的未讀紅點（在遊戲舞台時也不漏訊）
   const totalDmUnread = openThreads.reduce((acc, t) => acc + getDmUnreadCount(t.uid), 0);
@@ -890,7 +940,7 @@ function renderChannelBar() {
 
 function updateDmTargetStatusBar() {
   const stEl = document.getElementById('dm-target-status');
-  if (!stEl || S.activeChannel === 'public') return;
+  if (!stEl || S.activeChannel === 'public' || S.activeChannel === '__LOBBY__') return;
   const pObj = S.roomData && S.roomData.players && S.roomData.players[S.activeChannel];
   if (pObj && pObj.name) {
     stEl.className = 'rm-dm-status';
@@ -901,8 +951,18 @@ function updateDmTargetStatusBar() {
   }
 }
 
+export function fillRecruitRoomCode() {
+  if (!S.roomId || isLobbyRoom()) return;
+  const rName = (S.roomData && S.roomData.meta && S.roomData.meta.name) || '芒果房';
+  const inp = document.getElementById('inp-chat-msg');
+  if (!inp) return;
+  inp.value = `歡迎來「${rName}」一起玩！房號：${S.roomId}`;
+  inp.focus();
+}
+
 export function switchChatChannel(chId) {
   const bar = document.getElementById('dm-target-bar');
+  const lbBar = document.getElementById('lobby-bridge-bar');
   const inp = document.getElementById('inp-chat-msg');
   S._chatScrolledInit = false;
 
@@ -910,7 +970,17 @@ export function switchChatChannel(chId) {
     S.activeChannel = 'public';
     S.dmTarget = null;
     if (bar) bar.style.display = 'none';
+    if (lbBar) lbBar.style.display = 'none';
     if (inp && !inp.disabled) inp.placeholder = isLobbyRoom() ? '輸入訊息聊天（大廳禁止貼網址連結）...' : '輸入訊息聊天...';
+  } else if (chId === '__LOBBY__' && !isLobbyRoom()) {
+    S.activeChannel = '__LOBBY__';
+    S.dmTarget = null;
+    if (bar) bar.style.display = 'none';
+    if (lbBar) lbBar.style.display = 'flex';
+    if (inp) {
+      inp.disabled = false;
+      inp.placeholder = '在官方大廳發言（禁貼網址連結，不離開原房間）...';
+    }
   } else {
     const pObj = (S.roomData && S.roomData.players && S.roomData.players[chId]) || null;
     const th = S.dmThreads[chId];
@@ -923,6 +993,7 @@ export function switchChatChannel(chId) {
     }
     S.activeChannel = chId;
     S.dmTarget = { uid: chId, name };
+    if (lbBar) lbBar.style.display = 'none';
     if (bar) {
       document.getElementById('dm-target-name').textContent = name;
       bar.style.display = 'flex';
@@ -950,6 +1021,10 @@ function renderCombinedMessages() {
     const pub = S.publicMsgs.slice().sort((a, b) => (a.ts || 0) - (b.ts || 0));
     if (pub.length) S.publicReadTs = Math.max(S.publicReadTs || 0, pub[pub.length - 1].ts || 0);
     renderChatMessages(pub, null);
+  } else if (S.activeChannel === '__LOBBY__') {
+    const lbs = (S.sideLobbyMsgs || []).slice().sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    if (lbs.length) S.sideLobbyReadTs = Math.max(S.sideLobbyReadTs || 0, lbs[lbs.length - 1].ts || 0);
+    renderChatMessages(lbs, '__LOBBY__');
   } else {
     const peerUid = S.activeChannel;
     const pair = dmPairId(S.uid, peerUid);
@@ -1096,7 +1171,7 @@ export async function rematchDmDuel() {
 function renderDmDuelPanel() {
   const panel = document.getElementById('dm-duel-panel');
   if (!panel) return;
-  if (!S.roomId || !S.activeChannel || S.activeChannel === 'public') {
+  if (!S.roomId || !S.activeChannel || S.activeChannel === 'public' || S.activeChannel === '__LOBBY__') {
     panel.style.display = 'none';
     return;
   }
@@ -1213,7 +1288,7 @@ function renderDmDuelPanel() {
 }
 
 function tickDmDuel(now) {
-  if (!S.roomId || !S.activeChannel || S.activeChannel === 'public') return;
+  if (!S.roomId || !S.activeChannel || S.activeChannel === 'public' || S.activeChannel === '__LOBBY__') return;
   const peerUid = S.activeChannel;
   const pair = dmPairId(S.uid, peerUid);
   const d = S.dmDuelByPair[pair];
@@ -1289,6 +1364,10 @@ function tickDmDuel(now) {
 function cleanupRoomLocal() {
   if (S.unsubRoom) { S.unsubRoom(); S.unsubRoom = null; }
   if (S.unsubMsgs) { S.unsubMsgs(); S.unsubMsgs = null; }
+  if (S.unsubSideLobby) { try { S.unsubSideLobby(); } catch (e) {} S.unsubSideLobby = null; }
+  S.sideLobbyMsgs = [];
+  const lbBar = document.getElementById('lobby-bridge-bar');
+  if (lbBar) lbBar.style.display = 'none';
   if (S._msgObserver) { try { S._msgObserver.disconnect(); } catch (e) {} S._msgObserver = null; }
   if (S.seenLog) persistSeenChatLog(S.seenLog);
   clearDmListeners();
@@ -1301,6 +1380,9 @@ function cleanupRoomLocal() {
   S.roomData = null;
   S.dmTarget = null;
   S.publicMsgs = [];
+  S.sideLobbyMsgs = [];
+  S.sideLobbyReadTs = S.joinedAtMs;
+  if (S.unsubSideLobby) { try { S.unsubSideLobby(); } catch (e) {} S.unsubSideLobby = null; }
   S.dmMsgsByPair = {};
   S.activeChannel = 'public';
   S.dmThreads = {};
@@ -1870,13 +1952,19 @@ export async function sendChatMessage() {
   S.lastChatSentAt = now;
   inp.value = '';
 
-  const dmTargetUid = (S.activeChannel && S.activeChannel !== 'public') ? S.activeChannel : (S.dmTarget && S.dmTarget.uid ? S.dmTarget.uid : null);
+  const isBridgeLobby = S.activeChannel === '__LOBBY__' && !isLobbyRoom();
+  const dmTargetUid = (!isBridgeLobby && S.activeChannel && S.activeChannel !== 'public') ? S.activeChannel : (S.dmTarget && S.dmTarget.uid ? S.dmTarget.uid : null);
+  if (isBridgeLobby && containsUrlOrLink(text)) {
+    return showToast('官方大廳禁止張貼網址或超連結');
+  }
   const dmTargetName = dmTargetUid
     ? ((S.roomData && S.roomData.players && S.roomData.players[dmTargetUid] && S.roomData.players[dmTargetUid].name) || (S.dmTarget && S.dmTarget.name) || (S.dmThreads[dmTargetUid] && S.dmThreads[dmTargetUid].name) || '對方')
     : '';
   const msgObj = { uid: S.uid, tag: S.tag, name: S.name, color: S.color, text: text.slice(0, 240), ts: now };
   try {
-    if (dmTargetUid) {
+    if (isBridgeLobby) {
+      await push(ref(db, `room_channels/${LOBBY_ROOM_ID}/public/messages`), msgObj);
+    } else if (dmTargetUid) {
       msgObj.dmTo = dmTargetUid;
       msgObj.dmToName = dmTargetName;
       const pair = dmPairId(S.uid, dmTargetUid);
@@ -1887,7 +1975,7 @@ export async function sendChatMessage() {
   } catch (e) {
     return showToast('訊息送出被拒絕（可能觸發大廳禁網址或權限限制）');
   }
-  writeAuditLog(S.roomId, dmTargetUid ? 'dm' : 'chat', text, dmTargetUid ? { targetUid: dmTargetUid, targetName: dmTargetName } : {});
+  writeAuditLog(isBridgeLobby ? LOBBY_ROOM_ID : S.roomId, dmTargetUid ? 'dm' : 'chat', text, dmTargetUid ? { targetUid: dmTargetUid, targetName: dmTargetName } : {});
   if (isHost()) update(ref(db, `rooms/${S.roomId}/meta`), { updatedAt: now }).catch(() => {});
 }
 
@@ -2037,11 +2125,15 @@ function renderChatMessages(arr, dmPeerUid = null) {
   const peerName = dmPeerUid
     ? ((S.roomData && S.roomData.players && S.roomData.players[dmPeerUid] && S.roomData.players[dmPeerUid].name) || (S.dmThreads[dmPeerUid] && S.dmThreads[dmPeerUid].name) || '對方')
     : '';
-  const topHint = dmPeerUid
-    ? `<div class="rm-msg sys">${ic('lock', 'sm')} 1 對 1 私訊僅暫存於本裝置，更換裝置即不保留；如需留存請按「儲存」下載。</div>`
-    : (isLobbyRoom()
-      ? `<div class="rm-msg sys">${ic('lobby', 'sm')} 歡迎來到官方大廳！為防廣告詐騙，大廳不保留歷史紀錄且禁止張貼網址連結。</div>`
-      : '');
+  const isBridge = dmPeerUid === '__LOBBY__';
+  const isRealDm = Boolean(dmPeerUid && !isBridge);
+  const topHint = isBridge
+    ? `<div class="rm-msg sys">${ic('lobby', 'sm')} 已切換至「官方聊天大廳」（你仍保留在原房間內；大廳不保留歷史紀錄且禁貼網址）。</div>`
+    : (isRealDm
+      ? `<div class="rm-msg sys">${ic('lock', 'sm')} 1 對 1 私訊僅暫存於本裝置，更換裝置即不保留；如需留存請按「儲存」下載。</div>`
+      : (isLobbyRoom()
+        ? `<div class="rm-msg sys">${ic('lobby', 'sm')} 歡迎來到官方大廳！為防廣告詐騙，大廳不保留歷史紀錄且禁止張貼網址連結。</div>`
+        : ''));
 
   S._renderedMsgMap = {};
   const pMap = (S.roomData && S.roomData.players) || {};
@@ -2052,9 +2144,11 @@ function renderChatMessages(arr, dmPeerUid = null) {
     const pObj = pMap[m.uid];
     const senderDot = (!isMe && pObj) ? `<span class="rm-inline-dot ${pObj.away ? 'away' : ''}" title="${pObj.away ? '暫離中' : '使用中'}"></span>` : '';
     // 1 對 1 私訊視窗內採 LINE 精簡風格（只顯示時間）；公開頻道點暱稱可直接開啟操作選單
-    const metaLabel = dmPeerUid
+    const metaLabel = isRealDm
       ? ''
-      : (isMe ? '' : `<button type="button" class="rm-msg-sender-btn" style="color:${esc(m.color || '#EA580C')};" onclick="openUserActionModal('${esc(m.uid)}', '${esc(m.name)}')">${senderDot}${esc(m.name)}</button> ${esc(m.tag || '')}`);
+      : (isMe ? '' : (isBridge
+        ? `<strong style="color:${esc(m.color || '#EA580C')};">${esc(m.name)}</strong> ${esc(m.tag || '')}`
+        : `<button type="button" class="rm-msg-sender-btn" style="color:${esc(m.color || '#EA580C')};" onclick="openUserActionModal('${esc(m.uid)}', '${esc(m.name)}')">${senderDot}${esc(m.name)}</button> ${esc(m.tag || '')}`));
     const scamHtml = detectScamKeywords(m.text)
       ? `<div class="rm-scam-warn">${ic('alert', 'sm')}<span>防詐提醒：此訊息疑似提及交易或外部聯絡方式（如 LINE / IG），可能為詐騙或犯罪，請勿任意加入陌生帳號或私下匯款！</span></div>`
       : '';
@@ -2610,7 +2704,7 @@ async function initRoomsApp() {
     openProfileModal, closeProfileModal, previewAnonProfile, randomizeAnonName, pickAvatarColor, confirmProfileSave, acceptRoomTos,
     openCreateModal, closeCreateModal, stepRoomMax, clampRoomMax, openJoinCodeModal, closeJoinCodeModal, setRoomVisibility,
     createRoom, joinByCodeInput, attemptJoinRoom, closePassModal, confirmPassJoin,
-    copyInviteLink, leaveCurrentRoom, setRoomViewMode, toggleNoGameMode,
+    copyInviteLink, leaveCurrentRoom, closeLeaveConfirmModal, confirmLeaveAndCloseRoom, fillRecruitRoomCode, setRoomViewMode, toggleNoGameMode,
     openRoomSettingsModal, closeRoomSettingsModal, saveRoomSettings,
     openMembersModal, closeMembersModal, openUserActionModal, closeUserActionModal, toggleBlockDm, toggleMuteUser, reportUserToAdmin, startDmWith, clearDmTarget, switchChatChannel, closeDmThread, transferHost, kickMember,
     openSaveChatModal, closeSaveChatModal, downloadSeenChatTxt,

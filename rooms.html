@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Red+Hat+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="rooms.css?v=20261230m">
+  <link rel="stylesheet" href="rooms.css?v=20261230n">
 </head>
 <body>
   <!-- 統一細線單色 SVG 圖示庫（Lucide 風格，stroke-width 1.9，自動繼承 currentColor） -->
@@ -167,12 +167,20 @@
             <div class="rm-safety-banner"><svg class="rm-ic sm"><use href="#ic-shield"/></svg> 本站為匿名交流，切勿輕信自稱官方／團員或任何私下匯款讓票</div>
             <!-- LINE 式頻道／私訊切換列（有私訊對象時自動出現，支援多對象獨立切換與未讀紅點） -->
             <div id="chat-channel-bar" class="rm-ch-bar" style="display:none;"></div>
-            <!-- 私訊對象提示條（目前在 1 對 1 私訊分頁時顯示） -->
+            <!-- 1 對 1 私訊提示條（目前在私訊分頁時顯示） -->
             <div id="dm-target-bar" class="rm-dm-bar" style="display:none;">
               <span style="display:inline-flex;align-items:center;gap:0.3rem;flex-wrap:wrap;min-width:0;"><svg class="rm-ic sm"><use href="#ic-lock"/></svg> <strong id="dm-target-name"></strong> <span id="dm-target-status" class="rm-dm-status"></span></span>
               <div style="display:inline-flex;align-items:center;gap:0.3rem;flex-shrink:0;">
                 <button type="button" class="rm-dm-game-btn" onclick="openDmDuelModal()"><svg class="rm-ic sm"><use href="#ic-gamepad"/></svg> 雙人遊戲</button>
                 <button type="button" class="rm-dm-cancel" onclick="clearDmTarget()">回公開 <svg class="rm-ic sm"><use href="#ic-x"/></svg></button>
+              </div>
+            </div>
+            <!-- 房內切換至官方大廳提示條（免離房跨頻聊天與招生） -->
+            <div id="lobby-bridge-bar" class="rm-lobby-bridge-bar" style="display:none;">
+              <span style="display:inline-flex;align-items:center;gap:0.3rem;min-width:0;"><svg class="rm-ic sm"><use href="#ic-lobby"/></svg> 正在<strong>官方聊天大廳</strong>發言（保留原房間）</span>
+              <div style="display:inline-flex;align-items:center;gap:0.3rem;flex-shrink:0;">
+                <button type="button" class="rm-chip-btn accent" style="padding:0.18rem 0.5rem;font-size:0.72rem;" onclick="fillRecruitRoomCode()">貼上房號</button>
+                <button type="button" class="rm-chip-btn" style="padding:0.18rem 0.5rem;font-size:0.72rem;" onclick="switchChatChannel('public')">回本房</button>
               </div>
             </div>
             <!-- 1 對 1 私訊內嵌雙人小遊戲面板（不影響房主／公頻，下方仍可即時聊天） -->
@@ -448,8 +456,23 @@
     </div>
   </div>
 
+  <!-- 彈窗 13：最後一位離開自建房間確認關閉視窗 -->
+  <div id="leave-confirm-modal" class="rm-modal-backdrop" style="display:none;" onclick="if(event.target===this) closeLeaveConfirmModal()">
+    <div class="rm-modal">
+      <div class="rm-eyebrow">CLOSE ROOM</div>
+      <div class="rm-card-title" style="margin:0.2rem 0 0.45rem;"><svg class="rm-ic"><use href="#ic-alert"/></svg> 確認離開並關閉房間？</div>
+      <p class="rm-sub" style="margin-bottom:0.85rem;line-height:1.65;">
+        您是目前房內最後一位成員，離開後系統將自動關閉並釋放此房間（已閱覽的對話紀錄仍會暫存，回大廳後可下載）。
+      </p>
+      <div class="rm-modal-btns">
+        <button type="button" class="rm-btn outline" onclick="closeLeaveConfirmModal()">留在房間</button>
+        <button type="button" class="rm-btn primary" onclick="confirmLeaveAndCloseRoom()">離開並關閉房間</button>
+      </div>
+    </div>
+  </div>
+
   <div id="rm-toast" class="rm-toast"></div>
-  <script type="module" src="rooms.js?v=20261230t"></script>
+  <script type="module" src="rooms.js?v=20261230u"></script>
   <script src="cookie-consent.js?v=20261230b" defer></script>
 </body>
 </html>
