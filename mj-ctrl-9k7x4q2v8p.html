@@ -259,7 +259,7 @@
     const auth = getAuth(app);
     const db = getDatabase(app);
 
-    const ST = { rooms: {}, bans: {}, lobbyAdmins: {}, auditFlat: [], roomNameCache: { LOBBY: '🏛️ 官方聊天大廳' }, spectateId: null };
+    const ST = { rooms: {}, bans: {}, lobbyAdmins: {}, auditFlat: [], roomNameCache: { LOBBY: '🏛️ 官方聊天大廳' }, roomPassCache: {}, spectateId: null };
 
     function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
     function toast(msg) {
@@ -370,12 +370,14 @@
       entries.sort((a, b) => (a[0] === 'LOBBY' ? -1 : (b[0] === 'LOBBY' ? 1 : ((b[1].meta?.createdAt || 0) - (a[1].meta?.createdAt || 0)))));
       listEl.innerHTML = entries.map(([id, r]) => {
         const meta = r.meta || {}, pCnt = r.players ? Object.keys(r.players).length : 0, mCnt = r.messages ? Object.keys(r.messages).length : 0;
+        const passStr = meta.isPrivate ? (ST.roomPassCache[id] ? `🔑 密碼：${esc(ST.roomPassCache[id])}` : '🔑 密碼：(舊房未留明碼)') : '';
         return `
           <div class="row-item" style="${ST.spectateId === id ? 'border-color:var(--accent);' : ''}">
             <div class="row-top">
               <strong>${meta.isPrivate ? '🔒 ' : (id === 'LOBBY' ? '🏛️ ' : '🌐 ')}${esc(meta.name || id)}</strong>
               <span class="tag mono">${esc(id)} · ${pCnt}人 · ${mCnt}訊</span>
             </div>
+            ${passStr ? `<div style="margin-top:0.3rem;"><span class="tag room mono">${passStr}</span></div>` : ''}
             <div class="row-actions">
               <button class="btn sm primary" onclick="spectateRoom('${esc(id)}')">👁️ 進入檢視</button>
               ${id === 'LOBBY'
@@ -391,7 +393,8 @@
     function renderSpectateRoom(roomId) {
       const r = ST.rooms[roomId], titleEl = document.getElementById('spectate-title'), pEl = document.getElementById('spectate-players'), mEl = document.getElementById('spectate-msgs');
       if (!r) { titleEl.textContent = '👁️ 即時房間檢視（房間已關閉）'; pEl.innerHTML = ''; mEl.innerHTML = ''; return; }
-      titleEl.textContent = `👁️ 即時檢視：${r.meta?.name || roomId} (${roomId})`;
+      const passInfo = (r.meta && r.meta.isPrivate && ST.roomPassCache[roomId]) ? ` ｜ 🔑 密碼：${ST.roomPassCache[roomId]}` : '';
+      titleEl.textContent = `👁️ 即時檢視：${r.meta?.name || roomId} (${roomId})${passInfo}`;
       const players = r.players ? Object.values(r.players) : [];
       const admins = roomId === 'LOBBY' ? (ST.lobbyAdmins || {}) : {};
       pEl.innerHTML = players.length
@@ -503,15 +506,24 @@
         const val = snap.val() || {}, flat = [];
         // 先從所有 create_room 或 roomName 欄位反推出各房號的房間名稱（連舊紀錄也能顯示房名！）
         const nameMap = Object.assign({ LOBBY: '🏛️ 官方聊天大廳' }, ST.roomNameCache);
+        const passByRoom = {}; // 依時間順序追蹤每個房間最新密碼
         for (const [rid, logs] of Object.entries(val)) {
-          for (const item of Object.values(logs || {})) {
-            if (item && item.roomName) nameMap[rid] = item.roomName;
-            else if (item && item.type === 'create_room' && item.text) {
+          const ordered = Object.values(logs || {}).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+          for (const item of ordered) {
+            if (!item) continue;
+            if (item.roomName) nameMap[rid] = item.roomName;
+            else if (item.type === 'create_room' && item.text) {
               const m = String(item.text).match(/建立房間：(.+?)\s*\(/);
               if (m && m[1]) nameMap[rid] = m[1].trim();
             }
+            if ((item.type === 'create_room' || item.type === 'change_pass') && item.roomPass !== undefined) {
+              passByRoom[rid] = item.roomPass;
+            }
           }
         }
+        ST.roomPassCache = passByRoom;
+        renderRooms();
+        if (ST.spectateId) renderSpectateRoom(ST.spectateId);
         for (const [rid, logs] of Object.entries(val)) {
           for (const [lid, item] of Object.entries(logs || {})) {
             flat.push(Object.assign({ roomId: rid, logId: lid }, item, { resolvedRoomName: (item && item.roomName) || nameMap[rid] || rid }));

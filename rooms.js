@@ -319,7 +319,7 @@ export async function createRoom() {
     closeCreateModal();
     await enterRoom(roomId);
     await pushSysMsg(roomId, `${S.name} 建立了房間「${name}」`);
-    writeAuditLog(roomId, 'create_room', `建立房間：${name} (${isPrivate ? '密碼房' : '公開房'})`, { roomName: name });
+    writeAuditLog(roomId, 'create_room', `建立房間：${name} (${isPrivate ? '密碼房' : '公開房'})`, { roomName: name, roomPass: isPrivate ? passRaw : '' });
   } catch (e) {
     showErr('建立房間失敗：' + (e.message || '連線異常'));
   } finally {
@@ -600,6 +600,10 @@ function getRoomAntiFlood() {
 export function openRoomSettingsModal() {
   if (!S.roomId || isLobbyRoom() || !isHost()) return;
   const af = getRoomAntiFlood();
+  const isPriv = Boolean(S.roomData && S.roomData.meta && S.roomData.meta.isPrivate);
+  document.getElementById('set-new-pass').value = '';
+  document.getElementById('set-clear-pass').checked = false;
+  document.getElementById('set-clear-pass-wrap').style.display = isPriv ? 'flex' : 'none';
   document.getElementById('set-flood-sec').value = af.windowSec;
   document.getElementById('set-flood-max').value = af.maxMsgs;
   document.getElementById('set-flood-mute').value = af.muteSec;
@@ -611,18 +615,38 @@ export function closeRoomSettingsModal() { document.getElementById('room-setting
 
 export async function saveRoomSettings() {
   if (!S.roomId || isLobbyRoom() || !isHost()) return;
+  const newPass = (document.getElementById('set-new-pass').value || '').trim();
+  const clearPass = Boolean(document.getElementById('set-clear-pass').checked);
+  if (newPass && newPass.length < 2) return showToast('新密碼至少需要 2 個字元');
+
   const windowSec = Math.min(30, Math.max(1, parseInt(document.getElementById('set-flood-sec').value, 10) || 5));
   const maxMsgs = Math.min(15, Math.max(1, parseInt(document.getElementById('set-flood-max').value, 10) || 4));
   const muteSec = Math.min(60, Math.max(3, parseInt(document.getElementById('set-flood-mute').value, 10) || 10));
   const blockDup = Boolean(document.getElementById('set-block-dup').checked);
   const blockLinks = Boolean(document.getElementById('set-block-links').checked);
-  await update(ref(db, `rooms/${S.roomId}/meta`), {
+
+  const patch = {
     antiFlood: { windowSec, maxMsgs, muteSec, blockDup, blockLinks },
     updatedAt: serverNow()
-  });
+  };
+
+  let passNotice = '';
+  if (clearPass) {
+    patch.isPrivate = false;
+    patch.passHash = '';
+    passNotice = '・已移除房間密碼（轉為公開房）';
+    writeAuditLog(S.roomId, 'change_pass', '移除房間密碼（轉為公開房）', { roomPass: '' });
+  } else if (newPass) {
+    patch.isPrivate = true;
+    patch.passHash = await sha256Hex(newPass);
+    passNotice = '・已更新房間密碼';
+    writeAuditLog(S.roomId, 'change_pass', '房主更新房間密碼', { roomPass: newPass });
+  }
+
+  await update(ref(db, `rooms/${S.roomId}/meta`), patch);
   closeRoomSettingsModal();
-  await pushSysMsg(S.roomId, `⚙️ 房主更新了防洗頻規則：${windowSec} 秒內限 ${maxMsgs} 則（超速冷卻 ${muteSec} 秒）${blockLinks ? '・禁止網址' : ''}`);
-  showToast('已套用房間設定');
+  await pushSysMsg(S.roomId, `⚙️ 房主更新設定：${windowSec} 秒內限 ${maxMsgs} 則（冷卻 ${muteSec} 秒）${blockLinks ? '・禁網址' : ''}${passNotice}`);
+  showToast(newPass ? '已更新房間密碼與設定' : '已套用房間設定');
 }
 
 // ===== 線上名單彈窗（私訊、邀玩、改名、房主權限、大廳民主投票踢人） =====

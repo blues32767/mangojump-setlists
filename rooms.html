@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Red+Hat+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="rooms.css?v=20261230c">
+  <link rel="stylesheet" href="rooms.css?v=20261230d">
 </head>
 <body>
   <header class="rm-topbar">
@@ -89,7 +89,7 @@
         <div class="rm-rb-right">
           <button type="button" class="rm-chip-btn" id="btn-room-settings" style="display:none;" onclick="openRoomSettingsModal()" title="房間防洗頻設定">⚙️</button>
           <button type="button" class="rm-chip-btn accent" id="btn-online-drawer" onclick="openMembersModal()">👥 <span id="rm-online-cnt">1</span> 人 ▾</button>
-          <button type="button" class="rm-chip-btn" onclick="copyInviteLink()" title="複製邀請連結">📋</button>
+          <button type="button" class="rm-chip-btn" onclick="copyInviteLink()" title="複製邀請連結">🔗</button>
           <button type="button" class="rm-chip-btn danger" onclick="leaveCurrentRoom()">離開</button>
         </div>
       </div>
@@ -276,10 +276,18 @@
     </div>
   </div>
 
-  <!-- 彈窗 8：房主房間防洗頻設定 -->
+  <!-- 彈窗 8：房主房間設定（含修改房間密碼與防洗頻） -->
   <div id="room-settings-modal" class="rm-modal-backdrop" style="display:none;" onclick="if(event.target===this) closeRoomSettingsModal()">
     <div class="rm-modal">
-      <div class="rm-card-title" style="margin-bottom:0.65rem;">⚙️ 房間聊天與防洗頻設定</div>
+      <div class="rm-card-title" style="margin-bottom:0.65rem;">⚙️ 房間與防洗頻設定</div>
+      <div class="rm-field" style="padding-bottom:0.65rem;border-bottom:1px dashed var(--border);">
+        <label for="set-new-pass">修改房間密碼（輸入新密碼即啟用／更換密碼，留空不變更）</label>
+        <input type="text" id="set-new-pass" class="rm-input" maxlength="20" placeholder="輸入 2–20 字新密碼（忘記舊密碼可直接覆蓋）" autocomplete="off">
+        <label id="set-clear-pass-wrap" style="display:none;align-items:center;gap:0.45rem;margin-top:0.4rem;cursor:pointer;font-size:0.76rem;color:var(--muted);">
+          <input type="checkbox" id="set-clear-pass" style="accent-color:var(--accent);">
+          <span>移除密碼（改為公開房間）</span>
+        </label>
+      </div>
       <div class="rm-field" style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
         <div>
           <label for="set-flood-sec">偵測秒數（秒）</label>
@@ -312,6 +320,6 @@
   </div>
 
   <div id="rm-toast" class="rm-toast"></div>
-  <script type="module" src="rooms.js?v=20261230d"></script>
+  <script type="module" src="rooms.js?v=20261230e"></script>
 </body>
 </html>
