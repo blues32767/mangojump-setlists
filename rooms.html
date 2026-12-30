@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Red+Hat+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="rooms.css?v=20261230r">
+  <link rel="stylesheet" href="rooms.css?v=20261230s">
 </head>
 <body>
   <!-- 統一細線單色 SVG 圖示庫（Lucide 風格，stroke-width 1.9，自動繼承 currentColor） -->
@@ -197,17 +197,7 @@
             <!-- 1 對 1 私訊內嵌雙人小遊戲面板（不影響房主／公頻，下方仍可即時聊天） -->
             <div id="dm-duel-panel" class="rm-dm-duel" style="display:none;"></div>
             <div id="chat-messages" class="rm-chat-messages"></div>
-            <div class="rm-quick-reacts">
-              <button type="button" class="rm-react-btn" onclick="sendQuickChat('再一局')">再一局</button>
-              <button type="button" class="rm-react-btn" onclick="sendQuickChat('給我錢')">給我錢</button>
-              <button type="button" class="rm-react-btn" onclick="sendQuickChat('抱歉')">抱歉</button>
-              <button type="button" class="rm-react-btn" onclick="sendQuickChat('OOOI')">OOOI</button>
-              <button type="button" class="rm-react-btn" onclick="sendQuickChat('世界第一')">世界第一</button>
-              <button type="button" class="rm-react-btn" onclick="sendQuickChat('下大雨了')">下大雨了</button>
-              <button type="button" class="rm-react-btn" onclick="sendQuickChat('321 GO!')">321 GO!</button>
-              <button type="button" class="rm-react-btn" onclick="sendQuickChat('讓我照顧你')">讓我照顧你</button>
-              <button type="button" class="rm-react-btn" onclick="sendQuickChat('我的愛人你在哪呢')">我的愛人你在哪呢</button>
-            </div>
+            <div id="quick-reacts-bar" class="rm-quick-reacts"></div>
             <form class="rm-chat-form" onsubmit="event.preventDefault(); sendChatMessage();">
               <input type="text" id="inp-chat-msg" class="rm-input" maxlength="200" placeholder="輸入訊息聊天..." autocomplete="off">
               <button type="submit" class="rm-btn primary" style="padding:0.52rem 0.9rem;white-space:nowrap;">送出</button>
@@ -493,7 +483,7 @@
   </div>
 
   <div id="rm-toast" class="rm-toast"></div>
-  <script type="module" src="rooms.js?v=20261230aa"></script>
+  <script type="module" src="rooms.js?v=20261230ab"></script>
   <script src="cookie-consent.js?v=20261230b" defer></script>
 </body>
 </html>

@@ -34,6 +34,8 @@ const LS_BLOCK_DM = 'mj_room_block_dm_v1';
 const LS_MUTED_UIDS = 'mj_room_muted_uids_v1';
 const LS_TOS_ACCEPTED = 'mj_room_tos_v1';
 const LS_LOCAL_DM = 'mj_room_local_dm_v1';
+const LS_QR_FREQ = 'mj_room_qr_freq_v1';
+const QUICK_REPLIES = ['再一局', '給我錢', '抱歉', 'OOOI', '世界第一', '下大雨了', '321 GO!', '讓我照顧你', '我的愛人你在哪呢'];
 const SS_UID = 'mj_room_uid_v1';
 const SS_SEEN_LOG = 'mj_room_seen_log_v1';
 
@@ -2018,7 +2020,36 @@ export async function sendChatMessage() {
   if (isHost()) update(ref(db, `rooms/${S.roomId}/meta`), { updatedAt: now }).catch(() => {});
 }
 
+function loadQuickReplyFreq() {
+  try { return JSON.parse(localStorage.getItem(LS_QR_FREQ) || '{}') || {}; } catch (e) { return {}; }
+}
+function saveQuickReplyFreq(obj) {
+  try { localStorage.setItem(LS_QR_FREQ, JSON.stringify(obj || {})); } catch (e) {}
+}
+function renderQuickRepliesBar() {
+  const bar = document.getElementById('quick-reacts-bar');
+  if (!bar) return;
+  const freq = loadQuickReplyFreq();
+  const sorted = QUICK_REPLIES.slice().sort((a, b) => (freq[b] || 0) - (freq[a] || 0));
+  const expanded = Boolean(S.quickRepliesExpanded);
+  const visible = expanded ? sorted : sorted.slice(0, 4);
+  const btns = visible.map(txt =>
+    `<button type="button" class="rm-react-btn" onclick="sendQuickChat('${esc(txt)}')">${esc(txt)}</button>`
+  ).join('');
+  const toggleBtn = `<button type="button" class="rm-react-btn more" onclick="toggleQuickRepliesMore()" title="${expanded ? '收合快捷語' : '顯示更多快捷語'}">${expanded ? '收合' : '⋯'}</button>`;
+  bar.innerHTML = btns + toggleBtn;
+}
+export function toggleQuickRepliesMore() {
+  S.quickRepliesExpanded = !S.quickRepliesExpanded;
+  renderQuickRepliesBar();
+}
+
 export function sendQuickChat(txt) {
+  const freq = loadQuickReplyFreq();
+  freq[txt] = (Number(freq[txt]) || 0) + 1;
+  saveQuickReplyFreq(freq);
+  S.quickRepliesExpanded = false;
+  renderQuickRepliesBar();
   const inp = document.getElementById('inp-chat-msg');
   if (!inp) return;
   inp.value = txt;
@@ -2753,7 +2784,7 @@ async function initRoomsApp() {
     openSaveChatModal, closeSaveChatModal, downloadSeenChatTxt,
     openDmDuelModal, closeDmDuelModal, proposeDmDuel, dismissDmDuel, acceptDmDuel, pickDmRps, nextDmRpsRound, submitDmBombGuess, tapDmReflex, rematchDmDuel,
     requestLobbyVoteKick, closeBotCheckModal, submitBotCheck, castLobbyVote,
-    sendDirectRpsInvite, respondGameInvite, joinCurrentRecruit, sendChatMessage, sendQuickChat,
+    sendDirectRpsInvite, respondGameInvite, joinCurrentRecruit, sendChatMessage, sendQuickChat, toggleQuickRepliesMore,
     selectRoomGame, setRpsConfig, startRpsMatch, nextRpsRound, pickRpsMove,
     startBombGame, submitBombGuess, startReflexRound, tapReflexPad,
     startTriviaMatch, pickTriviaAns, nextTriviaQuestion, resetCurrentGame
@@ -2832,6 +2863,7 @@ async function initRoomsApp() {
 
   S.seenLog = loadSeenChatLog();
   renderLobbySavedLogBar();
+  renderQuickRepliesBar();
   resolveClientIpSilent();
   startLobbyListener();
 

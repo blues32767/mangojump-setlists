@@ -406,8 +406,9 @@ html, body {
   gap: 0.75rem;
   align-items: start;
 }
+.rm-stage-col, .rm-chat-col { min-width: 0; max-width: 100%; }
 .rm-workspace.mode-chat {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 .rm-workspace.mode-chat .rm-stage-col { display: none; }
 .rm-workspace.mode-chat .rm-chat-card {
@@ -1107,18 +1108,24 @@ html, body {
 }
 .rm-quick-reacts {
   display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 0.28rem;
-  scrollbar-width: none;
-  padding-bottom: 1px;
+  max-width: 100%;
+  margin-bottom: 0.35rem;
 }
-.rm-quick-reacts::-webkit-scrollbar { display: none; }
 .rm-react-btn {
   font-size: 0.68rem;
   padding: 0.2rem 0.5rem;
   white-space: nowrap;
   flex-shrink: 0;
+}
+.rm-react-btn.more {
+  font-weight: 900;
+  color: var(--accent);
+  border-color: rgba(234, 88, 12, 0.35);
+  background: var(--accent-soft);
+  padding: 0.2rem 0.52rem;
 }
 .rm-guidelines-footnote {
   margin-top: 0.85rem;
