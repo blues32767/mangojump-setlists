@@ -762,3 +762,41 @@ html, body {
   opacity: 0.72;
   transition: opacity 0.8s ease;
 }
+
+/* ===== 社群安全警語、防詐提醒、拒收私訊開關 ===== */
+.rm-safety-banner {
+  font-size: 0.7rem;
+  color: var(--muted);
+  background: #FAF8F5;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.3rem 0.55rem;
+  margin-bottom: 0.35rem;
+  text-align: center;
+  line-height: 1.4;
+}
+.rm-scam-warn {
+  margin-top: 3px;
+  font-size: 0.69rem;
+  line-height: 1.45;
+  color: #92400E;
+  background: #FEF3C7;
+  border: 1px solid #FCD34D;
+  border-radius: 8px;
+  padding: 0.28rem 0.55rem;
+  max-width: 100%;
+}
+.rm-dm-block-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--subtle);
+  padding: 0.45rem 0.65rem;
+  border-radius: 9px;
+  margin-bottom: 0.55rem;
+  cursor: pointer;
+}
+.rm-dm-block-toggle input { accent-color: var(--accent); margin: 0; }

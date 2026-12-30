@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Red+Hat+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="rooms.css?v=20261230e">
+  <link rel="stylesheet" href="rooms.css?v=20261230f">
 </head>
 <body>
   <header class="rm-topbar">
@@ -125,6 +125,7 @@
         <!-- 即時對話窗（在 mode-chat 時全高；在 mode-game 時緊貼遊戲下方同時看聊天！） -->
         <div class="rm-chat-col" id="col-chat">
           <div class="rm-card rm-chat-card">
+            <div class="rm-safety-banner">🛡️ 本站為匿名交流，切勿輕信自稱官方／團員或任何私下匯款讓票</div>
             <!-- 私訊對象提示條（若有指定私訊對象） -->
             <div id="dm-target-bar" class="rm-dm-bar" style="display:none;">
               <span>🔒 私訊給 <strong id="dm-target-name"></strong>（僅雙方可見）</span>
@@ -236,13 +237,17 @@
     </div>
   </div>
 
-  <!-- 彈窗 5：房間線上名單（可點他人私訊、邀玩 1v1 猜拳、房主轉移權限／踢人；自己可改名） -->
+  <!-- 彈窗 5：房間線上名單（可點他人私訊、邀玩 1v1 猜拳、封鎖、檢舉、房主轉移權限／踢人；自己可改名與拒收私訊） -->
   <div id="members-modal" class="rm-modal-backdrop" style="display:none;" onclick="if(event.target===this) closeMembersModal()">
     <div class="rm-modal rm-members-modal">
-      <div class="rm-card-head" style="margin-bottom:0.55rem;">
+      <div class="rm-card-head" style="margin-bottom:0.45rem;">
         <div class="rm-card-title">👥 房間線上名單</div>
         <button type="button" class="rm-chip-btn" onclick="closeMembersModal()">關閉 ✕</button>
       </div>
+      <label class="rm-dm-block-toggle">
+        <input type="checkbox" id="chk-block-dm" onchange="toggleBlockDm(this.checked)">
+        <span>🔕 拒收所有陌生私訊（開啟後他人無法私訊你）</span>
+      </label>
       <div id="members-list-root" class="rm-members-list"></div>
     </div>
   </div>
@@ -318,7 +323,29 @@
     </div>
   </div>
 
+  <!-- 彈窗 9：首次進入社群規範與法律免責同意書（本機記住，僅顯示一次） -->
+  <div id="tos-modal" class="rm-modal-backdrop" style="display:none;">
+    <div class="rm-modal">
+      <div class="rm-eyebrow">COMMUNITY GUIDELINES</div>
+      <div class="rm-card-title" style="margin:0.2rem 0 0.5rem;">🛡️ 即時連線房間使用規範與免責聲明</div>
+      <div style="font-size:0.78rem;color:var(--muted);line-height:1.65;max-height:50dvh;overflow-y:auto;padding-right:4px;">
+        <p style="margin:0 0 0.45rem;">歡迎使用芒果醬活動資訊站「即時連線房間（Beta）」，進入前請詳閱並同意以下規範：</p>
+        <p style="margin:0 0 0.4rem;">1. <strong>禁止違法與騷擾行為</strong>：嚴禁色情、霸凌、人身攻擊、性騷擾、恐嚇、妨害名譽或散布惡意廣告／詐騙網址。</p>
+        <p style="margin:0 0 0.4rem;">2. <strong>防範詐騙與交易免責</strong>：本站僅提供粉絲匿名交流與小遊戲娛樂，<strong>切勿輕信任何自稱團員／官方之帳號</strong>，亦不鼓勵於房內進行私下讓票、匯款或加入陌生外部帳號（如 LINE / IG）。任何私下交易糾紛概由當事人自行負責。</p>
+        <p style="margin:0 0 0.4rem;">3. <strong>安全稽核留存</strong>：為保護社群成員（含未成年歌迷）安全，系統將留存必要之對話與操作紀錄，若涉及違法或報案事宜，站方得依法提供予執法機關查驗。</p>
+      </div>
+      <label style="display:flex;align-items:flex-start;gap:0.45rem;margin-top:0.75rem;font-size:0.8rem;font-weight:700;cursor:pointer;">
+        <input type="checkbox" id="chk-tos-agree" onchange="document.getElementById('btn-tos-confirm').disabled = !this.checked" style="margin-top:3px;accent-color:var(--accent);">
+        <span>我已閱讀並同意上述使用規範與免責聲明</span>
+      </label>
+      <div class="rm-modal-btns" style="margin-top:0.75rem;">
+        <a href="index.html" class="rm-btn outline" style="text-decoration:none;">返回主站</a>
+        <button type="button" id="btn-tos-confirm" class="rm-btn primary" disabled onclick="acceptRoomTos()">同意並進入</button>
+      </div>
+    </div>
+  </div>
+
   <div id="rm-toast" class="rm-toast"></div>
-  <script type="module" src="rooms.js?v=20261230h"></script>
+  <script type="module" src="rooms.js?v=20261230i"></script>
 </body>
 </html>

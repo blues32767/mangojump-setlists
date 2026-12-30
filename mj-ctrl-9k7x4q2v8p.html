@@ -220,6 +220,7 @@
           <label class="chk-row"><input type="checkbox" id="lb-block-dup" checked><span>禁止連續重複洗字（15 秒內同句限 2 次）</span></label>
           <label class="chk-row"><input type="checkbox" id="lb-hide-hist" checked><span>新進大廳者看不到進房前的歷史對話（防殘留廣告）</span></label>
           <label class="chk-row"><input type="checkbox" id="lb-allow-vote" checked><span>開放 15 秒民主投票踢人（需登入資訊站 ID＋在線滿 5 分鐘）</span></label>
+          <label class="chk-row"><input type="checkbox" id="lb-read-only"><span>🌙 休館／唯讀模式（開啟後暫停一般使用者在大廳發言，管理員不受影響）</span></label>
           <button type="button" class="btn primary" style="margin-top:0.5rem;" onclick="saveLobbySettings()">💾 儲存並立即套用到大廳</button>
         </div>
       </section>
@@ -357,11 +358,12 @@
       document.getElementById('lb-block-dup').checked = af.blockDup !== undefined ? Boolean(af.blockDup) : true;
       document.getElementById('lb-hide-hist').checked = m.hideHistory !== undefined ? Boolean(m.hideHistory) : true;
       document.getElementById('lb-allow-vote').checked = m.allowVoteKick !== undefined ? Boolean(m.allowVoteKick) : true;
+      document.getElementById('lb-read-only').checked = Boolean(m.readOnly);
     }
 
     async function saveLobbySettings() {
       const name = (document.getElementById('lb-name').value || '').trim() || '🏛️ 官方聊天大廳';
-      const maxPlayers = Math.min(5000, Math.max(10, parseInt(document.getElementById('lb-max').value, 10) || 1000));
+      const maxPlayers = Math.min(5000, Math.max(10, parseInt(document.getElementById('lb-max').value, 10) || 50));
       const windowSec = Math.min(30, Math.max(1, parseInt(document.getElementById('lb-flood-sec').value, 10) || 5));
       const maxMsgs = Math.min(15, Math.max(1, parseInt(document.getElementById('lb-flood-max').value, 10) || 3));
       const muteSec = Math.min(120, Math.max(3, parseInt(document.getElementById('lb-flood-mute').value, 10) || 10));
@@ -369,9 +371,10 @@
       const blockDup = Boolean(document.getElementById('lb-block-dup').checked);
       const hideHistory = Boolean(document.getElementById('lb-hide-hist').checked);
       const allowVoteKick = Boolean(document.getElementById('lb-allow-vote').checked);
+      const readOnly = Boolean(document.getElementById('lb-read-only').checked);
 
       await update(ref(db, 'rooms/LOBBY/meta'), {
-        name, isPrivate: false, isLobby: true, maxPlayers, hideHistory, allowVoteKick,
+        name, isPrivate: false, isLobby: true, maxPlayers, hideHistory, allowVoteKick, readOnly,
         antiFlood: { windowSec, maxMsgs, muteSec, blockDup, blockLinks },
         updatedAt: Date.now()
       });
@@ -587,11 +590,11 @@
       const box = document.getElementById('audit-logs-box');
       if (!list.length) { box.innerHTML = '<div style="color:var(--muted);font-size:0.8rem;text-align:center;padding:1.5rem 0;">無符合條件的紀錄</div>'; return; }
       box.innerHTML = list.slice(0, 300).map(x => `
-        <div class="msg-line">
+        <div class="msg-line" style="${x.type === 'report' ? 'background:rgba(239,68,68,0.14);padding:0.4rem 0.5rem;border-radius:8px;border:1px solid rgba(239,68,68,0.4);' : ''}">
           <span class="mono" style="color:var(--muted);font-size:0.7rem;">[${fmtTime(x.ts)}]</span>
           <span class="tag room">${esc(x.resolvedRoomName)}</span>
           <span class="tag mono">${esc(x.roomId)}</span>
-          <span class="tag ${x.type === 'dm' ? 'dm' : ''}">${esc(x.type)}</span>
+          <span class="tag ${x.type === 'dm' ? 'dm' : (x.type === 'report' ? 'admin' : '')}" style="${x.type === 'report' ? 'background:#DC2626;color:#fff;' : ''}">${x.type === 'report' ? '⚠️檢舉' : esc(x.type)}</span>
           <strong style="color:var(--accent);">${esc(x.name)}</strong>
           <span class="tag room mono">${esc(uidTag(x.uid, x.tag))}</span>
           <span class="mono" style="color:var(--muted);font-size:0.7rem;">(${esc(x.uid)}${x.siteId ? ' / 主站:' + esc(x.siteId) : ''})</span>
