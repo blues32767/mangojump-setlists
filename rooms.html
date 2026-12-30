@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <title>即時連線房間（Beta）｜MANGO JUMP 活動資訊站</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261213">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Red+Hat+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="rooms.css?v=20261230a">
+</head>
+<body>
+  <header class="rm-topbar">
+    <div class="rm-topbar-inner">
+      <a href="index.html" class="rm-brand">
+        <span class="rm-dot"></span>
+        <span>MANGO JUMP 即時連線房間</span>
+        <span class="rm-beta-tag">BETA</span>
+      </a>
+      <div class="rm-topbar-right">
+        <span id="conn-pill" class="rm-conn-pill"><i class="rm-conn-dot"></i><span id="conn-text">連線中</span></span>
+        <a href="index.html" class="rm-back-link">返回資訊站 ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="rm-container">
+    <!-- ===== 大廳視圖：設定匿名 ID、建立房間、公開房列表 ===== -->
+    <section id="view-lobby" class="rm-view active">
+      <!-- 匿名身份設定 -->
+      <div class="rm-card rm-identity-card">
+        <div class="rm-card-head">
+          <div>
+            <div class="rm-eyebrow">ANONYMOUS IDENTITY</div>
+            <div class="rm-card-title">我的匿名 ID</div>
+          </div>
+          <button type="button" class="rm-chip-btn" onclick="randomizeAnonName()">🎲 隨機換一個</button>
+        </div>
+        <div class="rm-identity-row">
+          <div id="my-avatar-preview" class="rm-avatar" style="background:#EA580C;">芒</div>
+          <input type="text" id="inp-anon-name" class="rm-input" maxlength="16" placeholder="輸入自訂匿名 ID（例：芒果小果子）" oninput="saveAnonProfile()">
+        </div>
+        <div class="rm-color-row" id="avatar-color-row" aria-label="頭像代表色">
+          <button type="button" class="rm-color-dot active" data-color="#EA580C" style="background:#EA580C;" onclick="pickAvatarColor('#EA580C')"></button>
+          <button type="button" class="rm-color-dot" data-color="#D97706" style="background:#D97706;" onclick="pickAvatarColor('#D97706')"></button>
+          <button type="button" class="rm-color-dot" data-color="#16A34A" style="background:#16A34A;" onclick="pickAvatarColor('#16A34A')"></button>
+          <button type="button" class="rm-color-dot" data-color="#0284C7" style="background:#0284C7;" onclick="pickAvatarColor('#0284C7')"></button>
+          <button type="button" class="rm-color-dot" data-color="#7C3AED" style="background:#7C3AED;" onclick="pickAvatarColor('#7C3AED')"></button>
+          <button type="button" class="rm-color-dot" data-color="#E11D48" style="background:#E11D48;" onclick="pickAvatarColor('#E11D48')"></button>
+        </div>
+      </div>
+
+      <!-- 房號快速加入 & 建立房間 -->
+      <div class="rm-lobby-grid">
+        <div class="rm-card">
+          <div class="rm-eyebrow">CREATE ROOM</div>
+          <div class="rm-card-title">建立新房間</div>
+          <div class="rm-field">
+            <label for="inp-room-name">房間名稱</label>
+            <input type="text" id="inp-room-name" class="rm-input" maxlength="24" placeholder="例如：跨年排隊聊天猜拳房">
+          </div>
+          <div class="rm-field">
+            <label>房間類型</label>
+            <div class="rm-seg-group">
+              <button type="button" class="rm-seg-btn active" id="btn-vis-public" onclick="setRoomVisibility('public')">🌐 公開房間</button>
+              <button type="button" class="rm-seg-btn" id="btn-vis-private" onclick="setRoomVisibility('private')">🔒 密碼房間</button>
+            </div>
+          </div>
+          <div class="rm-field" id="room-pass-wrap" style="display:none;">
+            <label for="inp-room-pass">設定房間密碼</label>
+            <input type="password" id="inp-room-pass" class="rm-input" maxlength="20" placeholder="輸入 2–20 字密碼">
+          </div>
+          <div class="rm-field">
+            <label for="sel-room-max">人數上限</label>
+            <select id="sel-room-max" class="rm-input">
+              <option value="2">2 人（雙人專屬）</option>
+              <option value="6">6 人</option>
+              <option value="12" selected>12 人（推薦）</option>
+              <option value="16">16 人</option>
+            </select>
+          </div>
+          <div id="create-error" class="rm-error" style="display:none;"></div>
+          <button type="button" id="btn-create-room" class="rm-btn primary full" onclick="createRoom()">建立並進入房間</button>
+        </div>
+
+        <div class="rm-card">
+          <div class="rm-eyebrow">JOIN BY CODE</div>
+          <div class="rm-card-title">輸入房號加入</div>
+          <p class="rm-sub">朋友開了房間？輸入 6 碼房號就能直接進入（密碼房會再跳出密碼輸入視窗）。</p>
+          <div class="rm-join-row">
+            <input type="text" id="inp-join-code" class="rm-input mono" maxlength="6" placeholder="例如：MJ8K2A" style="text-transform:uppercase;">
+            <button type="button" class="rm-btn primary" onclick="joinByCodeInput()">加入</button>
+          </div>
+
+          <div class="rm-feature-pills">
+            <div class="rm-fp-item"><strong>✊✌️🖐️ 猜拳大戰</strong><span>1v1 血條／多人亂鬥・5 秒倒數自動出拳</span></div>
+            <div class="rm-fp-item"><strong>💣 終極密碼</strong><span>1–100 爆彈縮圈・15 秒回合</span></div>
+            <div class="rm-fp-item"><strong>⚡ 開圈反應王</strong><span>毫秒級手速對決・抓偷跑</span></div>
+            <div class="rm-fp-item"><strong>🎵 芒果醬搶答</strong><span>百題題庫即時連線搶答</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 公開房間即時列表 -->
+      <div class="rm-card">
+        <div class="rm-card-head">
+          <div>
+            <div class="rm-eyebrow">LIVE LOBBY</div>
+            <div class="rm-card-title">即時房間列表 <span id="lobby-count-badge" class="rm-count-pill mono">0</span></div>
+          </div>
+          <span class="rm-sub" style="margin:0;">即時同步・空房自動回收</span>
+        </div>
+        <div id="lobby-rooms-list" class="rm-rooms-list">
+          <div class="rm-empty">連線大廳中...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 房間內視圖：玩家名單 + 小遊戲舞台 + 即時對話窗 ===== -->
+    <section id="view-room" class="rm-view">
+      <!-- 房間頂部資訊列 -->
+      <div class="rm-room-header">
+        <div class="rm-room-title-block">
+          <div class="rm-room-name-row">
+            <span id="rm-lock-icon" style="display:none;">🔒</span>
+            <h1 id="rm-cur-name" class="rm-room-name">房間名稱</h1>
+            <span id="rm-cur-code" class="rm-code-tag mono">------</span>
+          </div>
+          <div class="rm-room-actions">
+            <button type="button" class="rm-chip-btn" onclick="copyInviteLink()">📋 複製邀請連結</button>
+            <button type="button" class="rm-chip-btn danger" onclick="leaveCurrentRoom()">離開房間</button>
+          </div>
+        </div>
+        <div id="rm-players-bar" class="rm-players-bar"></div>
+      </div>
+
+      <!-- 手機版快速切換：遊戲舞台 / 即時對話窗（桌機自動並排） -->
+      <div class="rm-mobile-tabs" id="rm-mobile-tabs">
+        <button type="button" class="rm-mtab active" id="mtab-game" onclick="setMobileRoomTab('game')">🎮 遊戲舞台</button>
+        <button type="button" class="rm-mtab" id="mtab-chat" onclick="setMobileRoomTab('chat')">💬 即時對話 <span id="chat-unread-badge" class="rm-unread" style="display:none;">0</span></button>
+      </div>
+
+      <!-- 房間雙欄主體 -->
+      <div class="rm-workspace">
+        <!-- 左欄：小遊戲舞台 -->
+        <div class="rm-stage-col active" id="col-game">
+          <!-- 遊戲切換列 -->
+          <div class="rm-game-tabs" id="rm-game-tabs">
+            <button type="button" class="rm-gtab active" data-game="rps" onclick="selectRoomGame('rps')">✊ 猜拳大戰</button>
+            <button type="button" class="rm-gtab" data-game="bomb" onclick="selectRoomGame('bomb')">💣 終極密碼</button>
+            <button type="button" class="rm-gtab" data-game="reflex" onclick="selectRoomGame('reflex')">⚡ 開圈反應王</button>
+            <button type="button" class="rm-gtab" data-game="trivia" onclick="selectRoomGame('trivia')">🎵 芒果醬搶答</button>
+          </div>
+
+          <!-- 動態遊戲舞台容器 -->
+          <div id="game-stage-root" class="rm-card rm-stage-card"></div>
+        </div>
+
+        <!-- 右欄：即時對話窗 -->
+        <div class="rm-chat-col" id="col-chat">
+          <div class="rm-card rm-chat-card">
+            <div class="rm-chat-head">
+              <span style="font-weight:800;font-size:0.88rem;">💬 即時對話窗</span>
+              <span class="rm-sub" style="margin:0;font-size:0.72rem;" id="rm-chat-online">1 人在線</span>
+            </div>
+            <div id="chat-messages" class="rm-chat-messages"></div>
+            <div class="rm-quick-reacts">
+              <button type="button" class="rm-react-btn" onclick="sendQuickChat('開圈！🔥')">開圈！🔥</button>
+              <button type="button" class="rm-react-btn" onclick="sendQuickChat('再來一局！')">再來一局！</button>
+              <button type="button" class="rm-react-btn" onclick="sendQuickChat('太扯了哈哈')">太扯了哈哈</button>
+              <button type="button" class="rm-react-btn" onclick="sendQuickChat('GG 👏')">GG 👏</button>
+            </div>
+            <form class="rm-chat-form" onsubmit="event.preventDefault(); sendChatMessage();">
+              <input type="text" id="inp-chat-msg" class="rm-input" maxlength="200" placeholder="輸入訊息聊天..." autocomplete="off">
+              <button type="submit" class="rm-btn primary" style="padding:0.55rem 0.95rem;white-space:nowrap;">送出</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 密碼房輸入彈窗 -->
+  <div id="pass-modal" class="rm-modal-backdrop" style="display:none;" onclick="if(event.target===this) closePassModal()">
+    <div class="rm-modal">
+      <div class="rm-card-title">🔒 輸入房間密碼</div>
+      <p class="rm-sub" id="pass-modal-room">請輸入密碼以進入房間</p>
+      <input type="password" id="inp-modal-pass" class="rm-input" maxlength="20" placeholder="房間密碼" onkeydown="if(event.key==='Enter') confirmPassJoin()">
+      <div id="pass-modal-err" class="rm-error" style="display:none;margin-top:0.5rem;"></div>
+      <div class="rm-modal-btns">
+        <button type="button" class="rm-btn outline" onclick="closePassModal()">取消</button>
+        <button type="button" class="rm-btn primary" onclick="confirmPassJoin()">確認進入</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="rm-toast" class="rm-toast"></div>
+  <script type="module" src="rooms.js?v=20261230a"></script>
+</body>
+</html>
