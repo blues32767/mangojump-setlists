@@ -2722,4 +2722,8 @@ document.addEventListener('visibilitychange', () => handleVisibilityOrFocus(!doc
 window.addEventListener('blur', () => handleVisibilityOrFocus(false));
 window.addEventListener('focus', () => handleVisibilityOrFocus(true));
 
-document.addEventListener('DOMContentLoaded', initRoomsApp);
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initRoomsApp);
+} else {
+  initRoomsApp();
+}
