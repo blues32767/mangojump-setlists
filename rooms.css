@@ -893,9 +893,9 @@ html, body {
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 .rm-ch-pill.active {
-  background: var(--ink);
+  background: var(--text);
   color: #fff;
-  border-color: var(--ink);
+  border-color: var(--text);
 }
 .rm-ch-pill.dm.active {
   background: #6D28D9;
@@ -932,3 +932,4 @@ html, body {
   margin-left: 1px;
 }
 .rm-ch-close:hover { opacity: 1; background: rgba(128,128,128,0.2); }
+.rm-code-tag { white-space: nowrap; flex-shrink: 0; }

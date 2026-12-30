@@ -361,7 +361,9 @@ function startLobbyListener() {
 
     // 永遠把常駐官方「大廳」放在第一位（預設上限 50 人，保留其餘連線給子房間）
     const lobbyObj = val[LOBBY_ROOM_ID];
-    const lobbyCount = lobbyObj && lobbyObj.players ? Object.keys(lobbyObj.players).length : 0;
+    const lobbyCount = lobbyObj && lobbyObj.players
+      ? Object.values(lobbyObj.players).filter(v => v && v.name).length
+      : 0;
     totalOnline += lobbyCount;
     list.push({
       id: LOBBY_ROOM_ID,
@@ -373,7 +375,7 @@ function startLobbyListener() {
 
     for (const [id, r] of Object.entries(val)) {
       if (id === LOBBY_ROOM_ID || !r || !r.meta) continue;
-      const players = r.players ? Object.values(r.players) : [];
+      const players = r.players ? Object.values(r.players).filter(v => v && v.name) : [];
       if (players.length === 0) {
         if (now - (r.meta.createdAt || 0) > 60000) remove(ref(db, `rooms/${id}`)).catch(() => {});
         continue;
@@ -693,7 +695,9 @@ function clearDmListeners() {
 
 function syncDmListeners() {
   if (!S.roomId || !S.roomData || !S.roomData.players) return;
-  const players = Object.keys(S.roomData.players).filter(u => u !== S.uid);
+  const players = Object.entries(S.roomData.players)
+    .filter(([u, v]) => u !== S.uid && v && typeof v === 'object' && v.name)
+    .map(([u]) => u);
   const wantPairs = new Set(players.map(u => dmPairId(S.uid, u)));
   for (const pair of Object.keys(S.unsubDmMap)) {
     if (!wantPairs.has(pair)) {
@@ -922,7 +926,10 @@ export async function toggleNoGameMode(checked) {
 
 function getSortedPlayers() {
   const p = (S.roomData && S.roomData.players) || {};
-  return Object.values(p).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+  return Object.entries(p)
+    .filter(([k, v]) => v && typeof v === 'object' && v.name)
+    .map(([k, v]) => Object.assign({ uid: k }, v))
+    .sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
 }
 function getEligibleGamePlayers() { return getSortedPlayers().filter(p => !p.noGame); }
 
@@ -1109,10 +1116,12 @@ function renderMembersModal() {
 
 export function startDmWith(uid, name) {
   closeMembersModal();
+  if (!uid) return showToast('無法開啟私訊，請重新整理名單');
   const pObj = (S.roomData && S.roomData.players && S.roomData.players[uid]) || null;
+  const resolvedName = (pObj && pObj.name) || name || '房內成員';
   S.dmThreads[uid] = {
     uid,
-    name: (pObj && pObj.name) || name,
+    name: resolvedName,
     color: (pObj && pObj.color) || '#6D28D9',
     tag: (pObj && pObj.tag) || uidToTag(uid),
     closed: false,
@@ -1397,12 +1406,16 @@ export async function sendChatMessage() {
   S.lastChatSentAt = now;
   inp.value = '';
 
+  const dmTargetUid = (S.activeChannel && S.activeChannel !== 'public') ? S.activeChannel : (S.dmTarget && S.dmTarget.uid ? S.dmTarget.uid : null);
+  const dmTargetName = dmTargetUid
+    ? ((S.roomData && S.roomData.players && S.roomData.players[dmTargetUid] && S.roomData.players[dmTargetUid].name) || (S.dmTarget && S.dmTarget.name) || (S.dmThreads[dmTargetUid] && S.dmThreads[dmTargetUid].name) || '對方')
+    : '';
   const msgObj = { uid: S.uid, tag: S.tag, name: S.name, color: S.color, text: text.slice(0, 240), ts: now };
   try {
-    if (S.dmTarget) {
-      msgObj.dmTo = S.dmTarget.uid;
-      msgObj.dmToName = S.dmTarget.name;
-      const pair = dmPairId(S.uid, S.dmTarget.uid);
+    if (dmTargetUid) {
+      msgObj.dmTo = dmTargetUid;
+      msgObj.dmToName = dmTargetName;
+      const pair = dmPairId(S.uid, dmTargetUid);
       await push(ref(db, `dms/${S.roomId}/${pair}`), msgObj);
     } else {
       await push(ref(db, `room_channels/${S.roomId}/${S.channelKey}/messages`), msgObj);
@@ -1410,7 +1423,7 @@ export async function sendChatMessage() {
   } catch (e) {
     return showToast('訊息送出被拒絕（可能觸發大廳禁網址或權限限制）');
   }
-  writeAuditLog(S.roomId, S.dmTarget ? 'dm' : 'chat', text, S.dmTarget ? { targetUid: S.dmTarget.uid, targetName: S.dmTarget.name } : {});
+  writeAuditLog(S.roomId, dmTargetUid ? 'dm' : 'chat', text, dmTargetUid ? { targetUid: dmTargetUid, targetName: dmTargetName } : {});
   if (isHost()) update(ref(db, `rooms/${S.roomId}/meta`), { updatedAt: now }).catch(() => {});
 }
 
@@ -2228,6 +2241,8 @@ async function initRoomsApp() {
 // ===== 聚焦／背景狀態同步（綠點使用中 → 切背景 5 秒緩衝後平滑轉灰點暫離） =====
 function setMyAwayState(away) {
   if (!S.roomId || !S.uid || S.isAway === away) return;
+  // 僅在本人確實仍在房間名單內時更新 away，避免離房或斷線後產生只有 { away: true } 的幽靈節點 (#0000)
+  if (!S.roomData || !S.roomData.players || !S.roomData.players[S.uid] || !S.roomData.players[S.uid].name) return;
   S.isAway = away;
   update(ref(db, `rooms/${S.roomId}/players/${S.uid}`), { away: Boolean(away) }).catch(() => {});
 }
