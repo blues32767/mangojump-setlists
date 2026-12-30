@@ -262,6 +262,10 @@
     const ST = { rooms: {}, bans: {}, lobbyAdmins: {}, auditFlat: [], roomNameCache: { LOBBY: '🏛️ 官方聊天大廳' }, roomPassCache: {}, spectateId: null };
 
     function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function uidTag(uid, tag) {
+      if (tag) return tag;
+      return '#' + String(uid || '0000').replace(/^u_/, '').slice(0, 4).toUpperCase();
+    }
     function toast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg; el.classList.add('show');
@@ -403,7 +407,7 @@
             return `
               <div class="row-item" style="padding:0.45rem 0.6rem;margin-bottom:0.35rem;">
                 <div class="row-top">
-                  <span style="font-size:0.8rem;"><strong>${esc(p.name)}</strong> <span class="tag mono">${esc(p.uid)}</span> ${p.siteId ? `<span class="tag mono">主站:${esc(p.siteId)}</span>` : ''} ${isAd ? '<span class="tag admin">管理員</span>' : ''}</span>
+                  <span style="font-size:0.8rem;"><strong>${esc(p.name)}</strong> <span class="tag room mono">${esc(uidTag(p.uid, p.tag))}</span> <span class="tag mono">${esc(p.uid)}</span> ${p.siteId ? `<span class="tag mono">主站:${esc(p.siteId)}</span>` : ''} ${isAd ? '<span class="tag admin">管理員</span>' : ''}</span>
                   <div style="display:flex;gap:0.25rem;">
                     ${roomId === 'LOBBY' ? `<button class="btn sm ok" onclick="toggleLobbyAdmin('${esc(p.uid)}', ${!isAd})">${isAd ? '撤銷管理員' : '指派管理員'}</button>` : ''}
                     <button class="btn sm danger" onclick="adminKick('${esc(roomId)}','${esc(p.uid)}','${esc(p.name)}')">踢出</button>
@@ -421,7 +425,7 @@
               <span class="mono" style="color:var(--muted);font-size:0.7rem;">[${fmtTime(m.ts)}]</span>
               ${m.dmTo ? `<span class="tag dm">🔒私訊→${esc(m.dmToName || m.dmTo)}</span>` : ''}
               <strong style="color:var(--accent);">${esc(m.name)}</strong>
-              <span class="mono" style="color:var(--muted);font-size:0.7rem;">(${esc(m.uid)})</span>：
+              ${m.uid !== '_sys' ? `<span class="tag room mono">${esc(uidTag(m.uid, m.tag))}</span> <span class="mono" style="color:var(--muted);font-size:0.7rem;">(${esc(m.uid)})</span>` : ''}：
               <span>${esc(m.text)}</span>
             </div>`).join('')
         : '<div style="color:var(--muted);font-size:0.8rem;text-align:center;padding:1.5rem 0;">尚無對話紀錄</div>';
@@ -441,6 +445,7 @@
           <div class="row-top">
             <div>
               <strong>${esc(u.name)}</strong>
+              <span class="tag room mono">${esc(uidTag(u.uid, u.tag))}</span>
               <span class="tag mono">${esc(u.uid)}</span>
               ${u.siteId ? `<span class="tag mono">資訊站:${esc(u.siteId)}</span>` : ''}
               <span class="tag room">所在：${esc(u.rName)} (${esc(u.rid)})</span>
@@ -493,7 +498,7 @@
       if (!entries.length) { el.innerHTML = '<div style="color:var(--muted);font-size:0.82rem;">目前無封鎖名單</div>'; return; }
       el.innerHTML = entries.map(([uid, info]) => `
         <div class="row-item"><div class="row-top">
-          <div><strong class="mono">${esc(uid)}</strong> <span class="tag">${esc(info.name || '')}</span> <span style="font-size:0.78rem;color:var(--muted);margin-left:6px;">原因：${esc(info.reason || '')} · ${fmtTime(info.at)}</span></div>
+          <div><span class="tag room mono">${esc(uidTag(uid))}</span> <strong class="mono">${esc(uid)}</strong> <span class="tag">${esc(info.name || '')}</span> <span style="font-size:0.78rem;color:var(--muted);margin-left:6px;">原因：${esc(info.reason || '')} · ${fmtTime(info.at)}</span></div>
           <button class="btn sm ok" onclick="unbanUid('${esc(uid)}')">解除封鎖</button>
         </div></div>`).join('');
     }
@@ -562,6 +567,7 @@
           <span class="tag mono">${esc(x.roomId)}</span>
           <span class="tag ${x.type === 'dm' ? 'dm' : ''}">${esc(x.type)}</span>
           <strong style="color:var(--accent);">${esc(x.name)}</strong>
+          <span class="tag room mono">${esc(uidTag(x.uid, x.tag))}</span>
           <span class="mono" style="color:var(--muted);font-size:0.7rem;">(${esc(x.uid)}${x.siteId ? ' / 主站:' + esc(x.siteId) : ''})</span>
           ${x.targetName ? `<span class="tag dm">→ ${esc(x.targetName)} (${esc(x.targetUid || '')})</span>` : ''}：
           <span>${esc(x.text)}</span>
