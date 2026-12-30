@@ -95,6 +95,8 @@ const S = {
   unsubLobbyAdmins: null,
   lobbyAdmins: {},
   isGloballyBanned: false,
+  isAway: false,
+  awayTimer: null,
   tickTimer: null,
   pendingPassRoom: null,
   triviaBank: null,
@@ -441,6 +443,8 @@ async function enterRoom(roomId, channelKey = 'public') {
   S.siteId = getMainSiteId();
 
   const pRef = ref(db, `rooms/${roomId}/players/${S.uid}`);
+  S.isAway = false;
+  clearTimeout(S.awayTimer);
   await set(pRef, {
     uid: S.uid,
     tag: S.tag,
@@ -448,6 +452,7 @@ async function enterRoom(roomId, channelKey = 'public') {
     name: S.name,
     color: S.color,
     noGame: S.noGame,
+    away: false,
     joinedAt: S.joinedAtMs
   });
   onDisconnect(pRef).remove();
@@ -572,6 +577,9 @@ function cleanupRoomLocal() {
   if (S.unsubRoom) { S.unsubRoom(); S.unsubRoom = null; }
   if (S.unsubMsgs) { S.unsubMsgs(); S.unsubMsgs = null; }
   clearDmListeners();
+  clearTimeout(S.awayTimer);
+  S.awayTimer = null;
+  S.isAway = false;
   if (S.tickTimer) { clearInterval(S.tickTimer); S.tickTimer = null; }
   S.roomId = null;
   S.channelKey = 'public';
@@ -631,7 +639,9 @@ function renderRoomBar() {
   document.getElementById('rm-cur-name').textContent = r.meta.name;
   document.getElementById('rm-cur-code').textContent = isLobbyRoom() ? '大廳' : S.roomId;
   document.getElementById('rm-lock-icon').style.display = r.meta.isPrivate ? 'inline' : 'none';
-  document.getElementById('rm-online-cnt').textContent = String(getSortedPlayers().length);
+  const players = getSortedPlayers();
+  const activeCnt = players.filter(p => !p.away).length;
+  document.getElementById('rm-online-cnt').textContent = activeCnt < players.length ? `${activeCnt}/${players.length}` : String(players.length);
 
   const curGame = (r.game && r.game.type) || 'rps';
   const isLive = Boolean(r.game && r.game.phase && r.game.phase !== 'idle');
@@ -721,19 +731,24 @@ function renderMembersModal() {
   root.innerHTML = players.map(p => {
     const isMe = p.uid === S.uid;
     const targetIsAdmin = isRoomAdmin(p.uid);
+    const isAway = Boolean(p.away);
     const roleText = targetIsAdmin ? (lobby ? '🛡️ 大廳管理員' : '👑 房主') : '房內成員';
+    const statusText = isAway ? ' · 💤 暫離中' : ' · 使用中';
     return `
-      <div class="rm-member-row">
+      <div class="rm-member-row ${isAway ? 'is-away' : ''}">
         <div class="rm-member-top">
           <div style="display:flex;align-items:center;gap:0.5rem;min-width:0;">
-            <span class="rm-avatar sm" style="background:${esc(p.color || '#EA580C')};">${esc((p.name || '芒').slice(0, 1))}</span>
+            <span class="rm-avatar-wrap">
+              <span class="rm-avatar sm" style="background:${esc(p.color || '#EA580C')};">${esc((p.name || '芒').slice(0, 1))}</span>
+              <span class="rm-status-dot ${isAway ? 'away' : ''}" title="${isAway ? '暫離中（背景／未聚焦）' : '使用中'}"></span>
+            </span>
             <div style="min-width:0;">
               <div style="font-weight:800;font-size:0.86rem;">
                 ${targetIsAdmin ? (lobby ? '🛡️ ' : '👑 ') : ''}${esc(p.name)}${isMe ? ' (我)' : ''}
                 <span class="rm-uid-tag mono">${esc(p.tag || uidToTag(p.uid))}</span>
               </div>
               <div style="font-size:0.7rem;color:var(--muted);">
-                ${roleText}${!lobby ? (p.noGame ? ' · 🔇 不玩遊戲' : ' · 🎮 可玩遊戲') : ''}
+                ${roleText}${statusText}${!lobby ? (p.noGame ? ' · 🔇 不玩遊戲' : ' · 🎮 可玩遊戲') : ''}
               </div>
             </div>
           </div>
@@ -1069,12 +1084,15 @@ function renderChatMessages(arr) {
     ? `<div class="rm-msg sys">🏛️ 歡迎來到官方大廳！為防廣告詐騙，大廳不保留歷史紀錄且禁止張貼網址連結。</div>`
     : '';
 
+  const pMap = (S.roomData && S.roomData.players) || {};
   box.innerHTML = lobbyHint + visible.map(m => {
     if (m.uid === '_sys') return `<div class="rm-msg sys">${esc(m.text)}</div>`;
     const isMe = m.uid === S.uid, isDm = Boolean(m.dmTo);
+    const pObj = pMap[m.uid];
+    const senderDot = (!isMe && pObj) ? `<span class="rm-inline-dot ${pObj.away ? 'away' : ''}" title="${pObj.away ? '暫離中' : '使用中'}"></span>` : '';
     const dmLabel = isDm
-      ? (isMe ? `🔒 私訊給 ${esc(m.dmToName || '')}` : `🔒 ${esc(m.name)} 私訊你`)
-      : `${isMe ? '' : `<strong style="color:${esc(m.color || '#EA580C')};">${esc(m.name)}</strong> ${esc(m.tag || '')}`}`;
+      ? (isMe ? `🔒 私訊給 ${esc(m.dmToName || '')}` : `🔒 ${senderDot}${esc(m.name)} 私訊你`)
+      : `${isMe ? '' : `${senderDot}<strong style="color:${esc(m.color || '#EA580C')};">${esc(m.name)}</strong> ${esc(m.tag || '')}`}`;
     return `
       <div class="rm-msg ${isMe ? 'me' : ''} ${isDm ? 'dm' : ''}">
         <div class="rm-msg-meta">${dmLabel}${dmLabel ? ' · ' : ''}${fmtTimeHM(m.ts)}</div>
@@ -1289,8 +1307,9 @@ function renderRpsStage(root, g) {
   const revealCards = activeUids.map(u => {
     const ch = choices[u], mv = ch && MOVES[ch.move] ? MOVES[ch.move] : { emoji: '❓', label: '未出' };
     const name = (pMap[u] && pMap[u].name) || (g.names && g.names[u]) || '玩家';
+    const isAway = Boolean(pMap[u] && pMap[u].away);
     const cls = winners.has(u) ? 'winner' : (losers.has(u) ? 'loser' : '');
-    return `<div class="rps-reveal-card ${cls}"><div style="font-size:0.72rem;font-weight:800;">${esc(name)}</div><div style="font-size:1.85rem;">${mv.emoji}</div><div style="font-size:0.7rem;color:var(--muted);">${mv.label}${ch && ch.auto ? '(隨機)' : ''}</div></div>`;
+    return `<div class="rps-reveal-card ${cls}"><div style="font-size:0.72rem;font-weight:800;"><span class="rm-inline-dot ${isAway ? 'away' : ''}"></span>${esc(name)}</div><div style="font-size:1.85rem;">${mv.emoji}</div><div style="font-size:0.7rem;color:var(--muted);">${mv.label}${ch && ch.auto ? '(隨機)' : ''}</div></div>`;
   }).join('');
 
   let sbHtml = '';
@@ -1670,5 +1689,28 @@ async function initRoomsApp() {
   const inviteCode = (new URLSearchParams(window.location.search).get('room') || '').trim().toUpperCase();
   if (inviteCode) setTimeout(() => attemptJoinRoom(inviteCode), 450);
 }
+
+// ===== 聚焦／背景狀態同步（綠點使用中 → 切背景 5 秒緩衝後平滑轉灰點暫離） =====
+function setMyAwayState(away) {
+  if (!S.roomId || !S.uid || S.isAway === away) return;
+  S.isAway = away;
+  update(ref(db, `rooms/${S.roomId}/players/${S.uid}`), { away: Boolean(away) }).catch(() => {});
+}
+
+function handleVisibilityOrFocus(isFocused) {
+  clearTimeout(S.awayTimer);
+  if (isFocused) {
+    setMyAwayState(false);
+  } else {
+    // 5 秒防抖緩衝，避免拉通知列或短暫切視窗時燈號亂閃
+    S.awayTimer = setTimeout(() => {
+      if (document.hidden || !document.hasFocus()) setMyAwayState(true);
+    }, 5000);
+  }
+}
+
+document.addEventListener('visibilitychange', () => handleVisibilityOrFocus(!document.hidden));
+window.addEventListener('blur', () => handleVisibilityOrFocus(false));
+window.addEventListener('focus', () => handleVisibilityOrFocus(true));
 
 document.addEventListener('DOMContentLoaded', initRoomsApp);

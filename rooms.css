@@ -721,3 +721,44 @@ html, body {
   background: var(--accent-soft);
   border: 1px solid #F5D5B8;
 }
+
+/* ===== 活躍／暫離狀態點（綠點 → 5 秒緩衝後平滑漸變灰點） ===== */
+.rm-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.rm-status-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid var(--card);
+  background: #22C55E;
+  box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.25);
+  transition: background-color 1.2s ease, box-shadow 1.2s ease, opacity 1.2s ease;
+}
+.rm-status-dot.away {
+  background: #A8A29E;
+  box-shadow: none;
+}
+.rm-inline-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22C55E;
+  margin-right: 4px;
+  vertical-align: middle;
+  transition: background-color 1.2s ease, opacity 1.2s ease;
+}
+.rm-inline-dot.away {
+  background: #A8A29E;
+  opacity: 0.7;
+}
+.rm-member-row.is-away {
+  opacity: 0.72;
+  transition: opacity 0.8s ease;
+}
