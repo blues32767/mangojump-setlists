@@ -933,3 +933,27 @@ html, body {
 }
 .rm-ch-close:hover { opacity: 1; background: rgba(128,128,128,0.2); }
 .rm-code-tag { white-space: nowrap; flex-shrink: 0; }
+.rm-msg-sender-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.rm-msg-sender-btn:hover { text-decoration: underline; }
+.rm-dm-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(109,40,217,0.1);
+  color: #5B21B6;
+}
+.rm-dm-status.offline { background: rgba(120,113,108,0.14); color: var(--muted); }

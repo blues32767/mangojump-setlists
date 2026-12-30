@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Red+Hat+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="rooms.css?v=20261230j">
+  <link rel="stylesheet" href="rooms.css?v=20261230k">
 </head>
 <body>
   <!-- 統一細線單色 SVG 圖示庫（Lucide 風格，stroke-width 1.9，自動繼承 currentColor） -->
@@ -135,7 +135,7 @@
 
       <!-- 模式切換列（預設：即時對話；切換遊戲舞台：手遊模式「上遊戲＋下對話」） -->
       <div class="rm-mode-bar">
-        <button type="button" class="rm-mode-btn active" id="mtab-chat" onclick="setRoomViewMode('chat')"><svg class="rm-ic"><use href="#ic-chat"/></svg> 即時對話</button>
+        <button type="button" class="rm-mode-btn active" id="mtab-chat" onclick="setRoomViewMode('chat')"><svg class="rm-ic"><use href="#ic-chat"/></svg> 即時對話 <span id="chat-unread-badge" class="rm-ch-badge" style="display:none;"></span></button>
         <button type="button" class="rm-mode-btn" id="mtab-game" onclick="setRoomViewMode('game')">
           <svg class="rm-ic"><use href="#ic-gamepad"/></svg> 遊戲舞台 <span id="game-live-dot" class="rm-live-dot" style="display:none;"></span>
         </button>
@@ -169,7 +169,7 @@
             <div id="chat-channel-bar" class="rm-ch-bar" style="display:none;"></div>
             <!-- 私訊對象提示條（目前在 1 對 1 私訊分頁時顯示） -->
             <div id="dm-target-bar" class="rm-dm-bar" style="display:none;">
-              <span><svg class="rm-ic sm"><use href="#ic-lock"/></svg> 與 <strong id="dm-target-name"></strong> 的 1 對 1 私訊（僅雙方可見）</span>
+              <span style="display:inline-flex;align-items:center;gap:0.3rem;flex-wrap:wrap;"><svg class="rm-ic sm"><use href="#ic-lock"/></svg> <strong id="dm-target-name"></strong> <span id="dm-target-status" class="rm-dm-status"></span></span>
               <button type="button" class="rm-dm-cancel" onclick="clearDmTarget()">回到公開 <svg class="rm-ic sm"><use href="#ic-x"/></svg></button>
             </div>
             <div id="chat-messages" class="rm-chat-messages"></div>
@@ -407,8 +407,19 @@
     </div>
   </div>
 
+  <!-- 彈窗 11：點擊聊天室暱稱快速操作選單 -->
+  <div id="user-action-modal" class="rm-modal-backdrop" style="display:none;" onclick="if(event.target===this) closeUserActionModal()">
+    <div class="rm-modal">
+      <div class="rm-card-head" style="margin-bottom:0.55rem;">
+        <div class="rm-card-title" id="ua-title">成員操作</div>
+        <button type="button" class="rm-chip-btn" onclick="closeUserActionModal()">關閉 <svg class="rm-ic sm"><use href="#ic-x"/></svg></button>
+      </div>
+      <div id="ua-body"></div>
+    </div>
+  </div>
+
   <div id="rm-toast" class="rm-toast"></div>
-  <script type="module" src="rooms.js?v=20261230n"></script>
+  <script type="module" src="rooms.js?v=20261230o"></script>
   <script src="cookie-consent.js?v=20261230b" defer></script>
 </body>
 </html>

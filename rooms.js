@@ -32,6 +32,7 @@ const LS_NO_GAME = 'mj_room_no_game_v1';
 const LS_BLOCK_DM = 'mj_room_block_dm_v1';
 const LS_MUTED_UIDS = 'mj_room_muted_uids_v1';
 const LS_TOS_ACCEPTED = 'mj_room_tos_v1';
+const LS_LOCAL_DM = 'mj_room_local_dm_v1';
 const SS_UID = 'mj_room_uid_v1';
 const SS_SEEN_LOG = 'mj_room_seen_log_v1';
 
@@ -92,6 +93,30 @@ function loadSeenChatLog() {
 }
 function persistSeenChatLog(logObj) {
   try { sessionStorage.setItem(SS_SEEN_LOG, JSON.stringify(logObj || { roomId: '', roomName: '', items: {} })); } catch (e) {}
+}
+function loadLocalDmStore() {
+  try { return JSON.parse(localStorage.getItem(LS_LOCAL_DM) || '{}') || {}; } catch (e) { return {}; }
+}
+function getLocalDmMessages(roomId, peerUid) {
+  const store = loadLocalDmStore();
+  const arr = store[`${roomId}__${peerUid}`];
+  return Array.isArray(arr) ? arr : [];
+}
+function mergeAndSaveLocalDmMessages(roomId, peerUid, incomingArr) {
+  const key = `${roomId}__${peerUid}`;
+  const store = loadLocalDmStore();
+  const existing = Array.isArray(store[key]) ? store[key] : [];
+  const byId = {};
+  for (const m of existing) if (m && m.id) byId[m.id] = m;
+  for (const m of (incomingArr || [])) if (m && m.id) byId[m.id] = m;
+  const merged = Object.values(byId).sort((a, b) => (a.ts || 0) - (b.ts || 0)).slice(-80);
+  store[key] = merged;
+  const keys = Object.keys(store);
+  if (keys.length > 20) {
+    keys.slice(0, keys.length - 20).forEach(k => delete store[k]);
+  }
+  try { localStorage.setItem(LS_LOCAL_DM, JSON.stringify(store)); } catch (e) {}
+  return merged;
 }
 
 const ADJS = ['愛文', '金煌', '夏夜', '微風', '開圈', '滷三塊', '小肉舖', '阿基里斯', '寶島', '純愛'];
@@ -563,6 +588,25 @@ function isRoomAdmin(uid = S.uid) {
 }
 function isHost() { return isRoomAdmin(S.uid); }
 
+async function registerRoomPresence(roomId) {
+  if (!roomId || !S.uid) return;
+  const pRef = ref(db, `rooms/${roomId}/players/${S.uid}`);
+  try {
+    await onDisconnect(pRef).remove();
+    await set(pRef, {
+      uid: S.uid,
+      tag: S.tag,
+      siteId: S.siteId || '',
+      name: S.name,
+      color: S.color,
+      noGame: S.noGame,
+      blockDm: S.blockDm,
+      away: Boolean(S.isAway),
+      joinedAt: S.joinedAtMs || serverNow()
+    });
+  } catch (e) {}
+}
+
 async function enterRoom(roomId, channelKey = 'public') {
   if (S.roomId) await leaveCurrentRoom(true);
   S.roomId = roomId;
@@ -589,21 +633,9 @@ async function enterRoom(roomId, channelKey = 'public') {
   S.seenDirectInviteId = null;
   S.siteId = getMainSiteId();
 
-  const pRef = ref(db, `rooms/${roomId}/players/${S.uid}`);
   S.isAway = false;
   clearTimeout(S.awayTimer);
-  await set(pRef, {
-    uid: S.uid,
-    tag: S.tag,
-    siteId: S.siteId || '',
-    name: S.name,
-    color: S.color,
-    noGame: S.noGame,
-    blockDm: S.blockDm,
-    away: false,
-    joinedAt: S.joinedAtMs
-  });
-  onDisconnect(pRef).remove();
+  await registerRoomPresence(roomId);
 
   try { history.replaceState(null, '', `?room=${encodeURIComponent(roomId)}`); } catch (e) {}
 
@@ -711,18 +743,22 @@ function syncDmListeners() {
     const dq = query(ref(db, `dms/${S.roomId}/${pair}`), limitToLast(40));
     S.unsubDmMap[pair] = onValue(dq, snap => {
       const val = snap.val() || {};
-      const msgs = Object.entries(val).map(([k, v]) => Object.assign({ id: 'dm_' + k }, v))
-        .sort((a, b) => (a.ts || 0) - (b.ts || 0));
-      S.dmMsgsByPair[pair] = msgs;
+      // 僅接收本次進房後的即時私訊，並與本機暫存合併（換裝置即不顯示歷史私訊）
+      const liveMsgs = Object.entries(val)
+        .map(([k, v]) => Object.assign({ id: 'dm_' + k }, v))
+        .filter(m => {
+          if ((m.ts || 0) < (S.joinedAtMs - 3000)) return false;
+          if (m.uid !== S.uid && S.mutedUids[m.uid]) return false;
+          if (m.dmTo === S.uid && S.blockDm) return false;
+          return m.uid === S.uid || m.dmTo === S.uid;
+        });
+      const merged = liveMsgs.length > 0
+        ? mergeAndSaveLocalDmMessages(S.roomId, peerUid, liveMsgs)
+        : getLocalDmMessages(S.roomId, peerUid);
+      S.dmMsgsByPair[pair] = merged;
 
-      // 自動偵測新私訊並建立獨立私訊分頁（類似 LINE）
-      const validMsgs = msgs.filter(m => {
-        if (m.uid !== S.uid && S.mutedUids[m.uid]) return false;
-        if (m.dmTo === S.uid && S.blockDm) return false;
-        return m.uid === S.uid || m.dmTo === S.uid;
-      });
-      if (validMsgs.length > 0) {
-        const latest = validMsgs[validMsgs.length - 1];
+      if (liveMsgs.length > 0) {
+        const latest = liveMsgs[liveMsgs.length - 1];
         const pObj = (S.roomData && S.roomData.players && S.roomData.players[peerUid]) || null;
         const peerName = (pObj && pObj.name) || (latest.uid === peerUid ? latest.name : latest.dmToName) || '房內成員';
         const prev = S.dmThreads[peerUid];
@@ -741,7 +777,7 @@ function syncDmListeners() {
           prev.lastTs = Math.max(prev.lastTs || 0, latest.ts || 0);
         }
         // 若收到別人傳來的新私訊且目前不在該分頁，輕提示一次
-        if (latest.uid === peerUid && S.activeChannel !== peerUid && (latest.ts || 0) > S._lastNotifiedDmTs) {
+        if (latest.uid === peerUid && (S.activeChannel !== peerUid || S.roomViewMode === 'game') && (latest.ts || 0) > S._lastNotifiedDmTs) {
           S._lastNotifiedDmTs = latest.ts || serverNow();
           showToast(`收到來自「${peerName}」的新私訊`);
         }
@@ -800,6 +836,32 @@ function renderChannelBar() {
   }).join('');
 
   bar.innerHTML = pubHtml + dmHtml;
+
+  // 同步更新「即時對話」分頁按鈕上的未讀紅點（在遊戲舞台時也不漏訊）
+  const totalDmUnread = openThreads.reduce((acc, t) => acc + getDmUnreadCount(t.uid), 0);
+  const tabBadge = document.getElementById('chat-unread-badge');
+  if (tabBadge) {
+    if (totalDmUnread > 0) {
+      tabBadge.textContent = String(totalDmUnread);
+      tabBadge.style.display = 'inline-flex';
+    } else {
+      tabBadge.style.display = 'none';
+    }
+  }
+  updateDmTargetStatusBar();
+}
+
+function updateDmTargetStatusBar() {
+  const stEl = document.getElementById('dm-target-status');
+  if (!stEl || S.activeChannel === 'public') return;
+  const pObj = S.roomData && S.roomData.players && S.roomData.players[S.activeChannel];
+  if (pObj && pObj.name) {
+    stEl.className = 'rm-dm-status';
+    stEl.innerHTML = `<span class="rm-inline-dot ${pObj.away ? 'away' : ''}"></span>${pObj.away ? '暫離中' : '使用中'}`;
+  } else {
+    stEl.className = 'rm-dm-status offline';
+    stEl.textContent = '已離開房間';
+  }
 }
 
 export function switchChatChannel(chId) {
@@ -854,7 +916,8 @@ function renderCombinedMessages() {
   } else {
     const peerUid = S.activeChannel;
     const pair = dmPairId(S.uid, peerUid);
-    const dms = (S.dmMsgsByPair[pair] || []).slice().sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    const liveOrCached = S.dmMsgsByPair[pair] || getLocalDmMessages(S.roomId, peerUid);
+    const dms = liveOrCached.slice().sort((a, b) => (a.ts || 0) - (b.ts || 0));
     if (dms.length) S.dmReadTs[peerUid] = Math.max(S.dmReadTs[peerUid] || 0, dms[dms.length - 1].ts || 0);
     renderChatMessages(dms, peerUid);
   }
@@ -929,7 +992,16 @@ function getSortedPlayers() {
   return Object.entries(p)
     .filter(([k, v]) => v && typeof v === 'object' && v.name)
     .map(([k, v]) => Object.assign({ uid: k }, v))
-    .sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+    .sort((a, b) => {
+      // 排序：自己 → 房主／管理員 → 使用中（綠點）→ 暫離中（灰點）→ 進房先後
+      if (a.uid === S.uid) return -1;
+      if (b.uid === S.uid) return 1;
+      const aAdm = isRoomAdmin(a.uid) ? 1 : 0, bAdm = isRoomAdmin(b.uid) ? 1 : 0;
+      if (aAdm !== bAdm) return bAdm - aAdm;
+      const aAway = a.away ? 1 : 0, bAway = b.away ? 1 : 0;
+      if (aAway !== bAway) return aAway - bAway;
+      return (a.joinedAt || 0) - (b.joinedAt || 0);
+    });
 }
 function getEligibleGamePlayers() { return getSortedPlayers().filter(p => !p.noGame); }
 
@@ -963,6 +1035,7 @@ function renderRoomBar() {
   const setBtn = document.getElementById('btn-room-settings');
   if (setBtn) setBtn.style.display = (!isLobbyRoom() && isHost()) ? 'inline-block' : 'none';
   document.querySelectorAll('#rm-game-tabs .rm-gtab').forEach(b => b.classList.toggle('active', b.dataset.game === curGame));
+  updateDmTargetStatusBar();
 }
 
 function getRoomAntiFlood() {
@@ -1112,6 +1185,32 @@ function renderMembersModal() {
         ` : ''}
       </div>`;
   }).join('');
+}
+
+export function openUserActionModal(uid, fallbackName = '') {
+  if (!uid || uid === S.uid) return;
+  const p = (S.roomData && S.roomData.players && S.roomData.players[uid]) || { uid, name: fallbackName || '房內成員', color: '#EA580C', tag: uidToTag(uid) };
+  const name = p.name || fallbackName || '房內成員';
+  const amAdmin = isHost(), lobby = isLobbyRoom(), targetIsAdmin = isRoomAdmin(uid);
+  const inRoom = Boolean(S.roomData && S.roomData.players && S.roomData.players[uid] && S.roomData.players[uid].name);
+  document.getElementById('ua-title').innerHTML = `${ic('users')} ${esc(name)} <span class="rm-uid-tag mono">${esc(p.tag || uidToTag(uid))}</span>`;
+  document.getElementById('ua-body').innerHTML = `
+    <div style="font-size:0.75rem;color:var(--muted);margin-bottom:0.65rem;">
+      ${inRoom ? (p.away ? '目前暫離中' : '目前在線使用中') : '對方目前已離開房間'}
+    </div>
+    <div class="rm-member-actions" style="gap:0.45rem;">
+      ${inRoom && !p.blockDm ? `<button type="button" class="rm-chip-btn accent" onclick="closeUserActionModal(); startDmWith('${esc(uid)}', '${esc(name)}')">${ic('chat', 'sm')} 1 對 1 私訊</button>` : (p.blockDm ? `<span class="rm-tag">${ic('bell-off', 'sm')} 對方拒收私訊</span>` : '')}
+      ${inRoom && !lobby && !p.noGame ? `<button type="button" class="rm-chip-btn" onclick="closeUserActionModal(); sendDirectRpsInvite('${esc(uid)}', '${esc(name)}')">${ic('hand', 'sm')} 邀 1v1 猜拳</button>` : ''}
+      <button type="button" class="rm-chip-btn" onclick="toggleMuteUser('${esc(uid)}', '${esc(name)}'); closeUserActionModal();">${S.mutedUids[uid] ? `${ic('unmute', 'sm')} 解除封鎖` : `${ic('mute', 'sm')} 封鎖`}</button>
+      ${!targetIsAdmin ? `<button type="button" class="rm-chip-btn danger" onclick="closeUserActionModal(); reportUserToAdmin('${esc(uid)}', '${esc(name)}')">${ic('alert', 'sm')} 檢舉</button>` : ''}
+      ${inRoom && !lobby && amAdmin ? `<button type="button" class="rm-chip-btn" onclick="closeUserActionModal(); transferHost('${esc(uid)}', '${esc(name)}')">${ic('crown', 'sm')} 轉移房主</button>` : ''}
+      ${inRoom && amAdmin && !targetIsAdmin ? `<button type="button" class="rm-chip-btn danger" onclick="closeUserActionModal(); kickMember('${esc(uid)}', '${esc(name)}')">${ic('ban', 'sm')} 踢出</button>` : ''}
+      ${inRoom && lobby && !amAdmin && !targetIsAdmin ? `<button type="button" class="rm-chip-btn danger" onclick="closeUserActionModal(); requestLobbyVoteKick('${esc(uid)}', '${esc(name)}')">${ic('vote', 'sm')} 發起移除投票</button>` : ''}
+    </div>`;
+  document.getElementById('user-action-modal').style.display = 'flex';
+}
+export function closeUserActionModal() {
+  document.getElementById('user-action-modal').style.display = 'none';
 }
 
 export function startDmWith(uid, name) {
@@ -1574,7 +1673,7 @@ function renderChatMessages(arr, dmPeerUid = null) {
     ? ((S.roomData && S.roomData.players && S.roomData.players[dmPeerUid] && S.roomData.players[dmPeerUid].name) || (S.dmThreads[dmPeerUid] && S.dmThreads[dmPeerUid].name) || '對方')
     : '';
   const topHint = dmPeerUid
-    ? `<div class="rm-msg sys">${ic('lock', 'sm')} 這是你與「${esc(peerName)}」的 1 對 1 私訊視窗，對話僅雙方可見。</div>`
+    ? `<div class="rm-msg sys">${ic('lock', 'sm')} 1 對 1 私訊僅暫存於本裝置，更換裝置即不保留；如需留存請按「儲存」下載。</div>`
     : (isLobbyRoom()
       ? `<div class="rm-msg sys">${ic('lobby', 'sm')} 歡迎來到官方大廳！為防廣告詐騙，大廳不保留歷史紀錄且禁止張貼網址連結。</div>`
       : '');
@@ -1587,15 +1686,16 @@ function renderChatMessages(arr, dmPeerUid = null) {
     const isMe = m.uid === S.uid, isDm = Boolean(m.dmTo);
     const pObj = pMap[m.uid];
     const senderDot = (!isMe && pObj) ? `<span class="rm-inline-dot ${pObj.away ? 'away' : ''}" title="${pObj.away ? '暫離中' : '使用中'}"></span>` : '';
-    const dmLabel = isDm
-      ? (isMe ? `${ic('lock', 'sm')} 私訊給 ${esc(m.dmToName || '')}` : `${ic('lock', 'sm')} ${senderDot}${esc(m.name)} 私訊你`)
-      : `${isMe ? '' : `${senderDot}<strong style="color:${esc(m.color || '#EA580C')};">${esc(m.name)}</strong> ${esc(m.tag || '')}`}`;
+    // 1 對 1 私訊視窗內採 LINE 精簡風格（只顯示時間）；公開頻道點暱稱可直接開啟操作選單
+    const metaLabel = dmPeerUid
+      ? ''
+      : (isMe ? '' : `<button type="button" class="rm-msg-sender-btn" style="color:${esc(m.color || '#EA580C')};" onclick="openUserActionModal('${esc(m.uid)}', '${esc(m.name)}')">${senderDot}${esc(m.name)}</button> ${esc(m.tag || '')}`);
     const scamHtml = detectScamKeywords(m.text)
       ? `<div class="rm-scam-warn">${ic('alert', 'sm')}<span>防詐提醒：此訊息疑似提及交易或外部聯絡方式（如 LINE / IG），可能為詐騙或犯罪，請勿任意加入陌生帳號或私下匯款！</span></div>`
       : '';
     return `
       <div class="rm-msg ${isMe ? 'me' : ''} ${isDm ? 'dm' : ''}" data-msg-id="${esc(m.id)}">
-        <div class="rm-msg-meta">${dmLabel}${dmLabel ? ' · ' : ''}${fmtTimeHM(m.ts)}</div>
+        <div class="rm-msg-meta">${metaLabel}${metaLabel ? ' · ' : ''}${fmtTimeHM(m.ts)}</div>
         <div class="rm-msg-bubble">${esc(m.text)}</div>
         ${scamHtml}
       </div>`;
@@ -2157,7 +2257,7 @@ async function initRoomsApp() {
     createRoom, joinByCodeInput, attemptJoinRoom, closePassModal, confirmPassJoin,
     copyInviteLink, leaveCurrentRoom, setRoomViewMode, toggleNoGameMode,
     openRoomSettingsModal, closeRoomSettingsModal, saveRoomSettings,
-    openMembersModal, closeMembersModal, toggleBlockDm, toggleMuteUser, reportUserToAdmin, startDmWith, clearDmTarget, switchChatChannel, closeDmThread, transferHost, kickMember,
+    openMembersModal, closeMembersModal, openUserActionModal, closeUserActionModal, toggleBlockDm, toggleMuteUser, reportUserToAdmin, startDmWith, clearDmTarget, switchChatChannel, closeDmThread, transferHost, kickMember,
     openSaveChatModal, closeSaveChatModal, downloadSeenChatTxt,
     requestLobbyVoteKick, closeBotCheckModal, submitBotCheck, castLobbyVote,
     sendDirectRpsInvite, respondGameInvite, joinCurrentRecruit, sendChatMessage, sendQuickChat,
@@ -2198,6 +2298,10 @@ async function initRoomsApp() {
       pill.classList.toggle('online', S.connected);
       pill.classList.toggle('offline', !S.connected);
       txt.textContent = S.connected ? '即時連線中' : '等待連線';
+    }
+    if (S.connected && S.roomId && S.uid) {
+      // 手機切 App（尤其是 Edge）斷線重連後，立即自動補寫回房間名單與 onDisconnect，徹底避免變 0 人
+      registerRoomPresence(S.roomId);
     }
     clearTimeout(S._connWarnTimer);
     if (!S.connected) {
@@ -2250,7 +2354,12 @@ function setMyAwayState(away) {
 function handleVisibilityOrFocus(isFocused) {
   clearTimeout(S.awayTimer);
   if (isFocused) {
-    setMyAwayState(false);
+    if (S.roomId && S.connected && (!S.roomData || !S.roomData.players || !S.roomData.players[S.uid] || !S.roomData.players[S.uid].name)) {
+      S.isAway = false;
+      registerRoomPresence(S.roomId);
+    } else {
+      setMyAwayState(false);
+    }
   } else {
     // 5 秒防抖緩衝，避免拉通知列或短暫切視窗時燈號亂閃
     S.awayTimer = setTimeout(() => {
