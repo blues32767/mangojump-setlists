@@ -1,6 +1,6 @@
 // MANGO JUMP 即時連線房間（Beta v4 安全強化版）— Firebase 匿名驗證、密碼房獨立加密頻道、私訊伺服器端隔離、XSS 單引號防護
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import { initializeAuth, signInAnonymously, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { initializeAuth, signInAnonymously, browserLocalPersistence } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {
   getDatabase, ref, set, get, push, update, remove, onValue, onDisconnect, query, limitToLast, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
@@ -15,9 +15,9 @@ const FIREBASE_CONFIG = {
   appId: '1:933376879487:web:eb55c26228e67baf88084a'
 };
 
-// 使用獨立命名 App + 純 sessionStorage 驗證，完全不碰 IndexedDB，避免與同瀏覽器 Google 管理員登入分頁衝突卡死
+// 正式上線模式：使用獨立命名 App + localStorage 持久化（單一瀏覽器固定單一 UID，防多分頁洗票／繞過封鎖，且不碰 IndexedDB 避免與管理員分頁衝突）
 const app = initializeApp(FIREBASE_CONFIG, 'mj-rooms-player');
-const auth = initializeAuth(app, { persistence: browserSessionPersistence });
+const auth = initializeAuth(app, { persistence: browserLocalPersistence });
 const db = getDatabase(app);
 
 // ===== 常數與身份 =====

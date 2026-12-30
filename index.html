@@ -227,10 +227,10 @@
             <div class="nav-item active" data-target="view-home">首頁</div>
             <div class="nav-item" data-target="view-events">詳細場次</div>
             <div class="nav-item" data-target="view-analysis">歌單分析</div>
-            <div class="nav-item" data-target="view-map">現場版圖</div>
-            <div class="nav-item" data-target="view-gallery" data-feature="gallery-tab">大合照</div>
-            <div class="nav-item" data-target="view-random">隨機聆聽</div>
-            <a class="nav-item" id="nav-beta-arcade" href="rooms.html" style="display:none;text-decoration:none;color:var(--accent);">🧪 連線房間</a>
+            <div class="nav-item" data-target="view-map">版圖</div>
+            <div class="nav-item" data-target="view-gallery" data-feature="gallery-tab">合照</div>
+            <div class="nav-item" data-target="view-random">聽歌</div>
+            <a class="nav-item" id="nav-beta-arcade" href="rooms.html" style="text-decoration:none;color:var(--accent);font-weight:800;">聊天室</a>
         </div>
         <div class="mobile-menu-dropdown" id="mobile-menu-dropdown">
             <div class="mobile-menu-item" data-target="view-journey" onclick="handleMobileMenuClick('view-journey')">
@@ -247,11 +247,10 @@
             </div>
             <div class="mobile-menu-item" data-target="view-analysis" onclick="handleMobileMenuClick('view-analysis')">
                 歌單分析</div>
-            <div class="mobile-menu-item" data-target="view-map" onclick="handleMobileMenuClick('view-map')">現場版圖</div>
-            <div class="mobile-menu-item" data-target="view-gallery" data-feature="gallery-tab" onclick="handleMobileMenuClick('view-gallery')">大合照</div>
-            <div class="mobile-menu-item" data-target="view-random" onclick="handleMobileMenuClick('view-random')">隨機聆聽
-                🎲</div>
-            <a class="mobile-menu-item" id="mobile-beta-arcade" href="rooms.html" style="display:none;text-decoration:none;color:var(--accent);font-weight:800;">🧪 即時連線房間（Beta）</a>
+            <div class="mobile-menu-item" data-target="view-map" onclick="handleMobileMenuClick('view-map')">版圖</div>
+            <div class="mobile-menu-item" data-target="view-gallery" data-feature="gallery-tab" onclick="handleMobileMenuClick('view-gallery')">合照</div>
+            <div class="mobile-menu-item" data-target="view-random" onclick="handleMobileMenuClick('view-random')">聽歌</div>
+            <a class="mobile-menu-item" id="mobile-beta-arcade" href="rooms.html" style="text-decoration:none;color:var(--accent);font-weight:800;">聊天室（小遊戲）</a>
         </div>
     </nav>
 
@@ -749,19 +748,10 @@
                         </div>
                     </div>
                 </div>
-                <div class="card" id="beta-lab-card" style="margin-bottom:2rem;padding:1rem 1.25rem;border-style:dashed;background:var(--bg-subtle);">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;">
-                        <div>
-                            <div style="font-weight:900;font-size:0.9rem;color:var(--text-main);">🧪 實驗室測試功能（Beta）</div>
-                            <div style="font-size:0.76rem;color:var(--text-secondary);margin-top:2px;">開啟後解鎖「即時連線房間」：自訂匿名 ID、開公開／密碼房、即時對話窗，以及猜拳大戰、終極密碼、手速反應王與芒果醬搶答（預設關閉，不影響主站瀏覽）</div>
-                        </div>
-                        <label style="display:inline-flex;align-items:center;cursor:pointer;flex-shrink:0;">
-                            <input type="checkbox" id="beta-arcade-toggle" onchange="toggleBetaArcade(this.checked)" style="width:20px;height:20px;accent-color:var(--accent);cursor:pointer;">
-                        </label>
-                    </div>
-                    <div id="beta-lab-expanded" style="display:none;margin-top:0.85rem;padding-top:0.85rem;border-top:1px solid var(--border);">
-                        <a href="rooms.html" class="btn" style="width:100%;text-align:center;display:block;text-decoration:none;">進入即時連線房間（Beta）→</a>
-                    </div>
+                <div class="card" id="beta-lab-card" style="margin-bottom:2rem;padding:1rem 1.25rem;background:var(--bg-subtle);">
+                    <div style="font-weight:900;font-size:0.9rem;color:var(--text-main);">MJ 即時連線聊天室、小遊戲（Beta）</div>
+                    <div style="font-size:0.76rem;color:var(--text-secondary);margin:3px 0 0.75rem;">匿名大廳聊天、自建公開／密碼房間、1 對 1 私訊，以及猜拳大戰、終極密碼、開圈反應王與芒果醬搶答。</div>
+                    <a href="rooms.html" class="btn" style="width:100%;text-align:center;display:block;text-decoration:none;">進入 MJ 即時連線聊天室、小遊戲 →</a>
                 </div>
             </div>
         </div>
@@ -778,7 +768,7 @@
             <span class="footer-sep">·</span>
             <a href="https://portaly.cc/mangojumptheband" target="_blank" rel="noopener noreferrer">官方行程總覽（Portaly）↗</a>
         </div>
-        <div style="margin-bottom: 0.3rem;">改版時間：20261226</div>
+        <div style="margin-bottom: 0.3rem;">改版時間：20261230</div>
         <div>Developer: <a href="https://www.threads.com/@blues_.g" target="_blank"
                 style="color: var(--accent); text-decoration: none;">blues</a></div>
     </footer>
@@ -810,7 +800,7 @@
 <!-- #endregion photo-lightbox -->
 
 <div id="wrapped-modal-root"></div>
-<script type="module" src="app.js?v=20261230a"></script>
+<script type="module" src="app.js?v=20261230b"></script>
 <script src="cookie-consent.js?v=20261230b" defer></script>
 </body>
 

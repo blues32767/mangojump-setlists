@@ -1061,26 +1061,7 @@ Object.assign(window, {
 });
 // #endregion global-exposure
 
-// ===== 🧪 實驗室測試功能（Beta）開關（預設關閉；開啟後顯示「即時連線房間」入口，一般訪客 0 負擔） =====
-const LS_BETA_ARCADE = 'mango_beta_arcade';
-
-function applyBetaLabState() {
-  const on = localStorage.getItem(LS_BETA_ARCADE) === '1';
-  const chk = document.getElementById('beta-arcade-toggle');
-  const exp = document.getElementById('beta-lab-expanded');
-  const navLink = document.getElementById('nav-beta-arcade');
-  const mobLink = document.getElementById('mobile-beta-arcade');
-  if (chk) chk.checked = on;
-  if (exp) exp.style.display = on ? 'block' : 'none';
-  if (navLink) navLink.style.display = on ? 'inline-flex' : 'none';
-  if (mobLink) mobLink.style.display = on ? 'flex' : 'none';
-}
-
-function initBetaLabUI() {
-  applyBetaLabState();
-}
-
-function toggleBetaArcade(checked) {
-  localStorage.setItem(LS_BETA_ARCADE, checked ? '1' : '0');
-  applyBetaLabState();
-}
+// ===== MJ 即時連線聊天室（已正式對所有人開放，保留空函式相容舊呼叫） =====
+function applyBetaLabState() {}
+function initBetaLabUI() {}
+function toggleBetaArcade() {}
