@@ -70,6 +70,9 @@ const S = {
   roomData: null,
   joinedAtMs: 0,
   lastChatSentAt: 0,
+  recentChatTimestamps: [],
+  recentChatTexts: [],
+  floodMuteUntil: 0,
   lastVoteInitAt: 0,
   roomViewMode: 'chat',
   dmTarget: null,
@@ -114,14 +117,16 @@ async function sha256Hex(str) {
   return 'f_' + (h >>> 0).toString(16);
 }
 
-// ===== 後台稽核（唯寫，一般玩家無法讀取，僅超級管理員可調閱） =====
+// ===== 後台稽核（唯寫，一般玩家無法讀取，僅超級管理員可調閱；含房間名稱） =====
 function writeAuditLog(roomId, type, text, extra = {}) {
   if (!roomId) return;
+  const rName = extra.roomName || (S.roomData && S.roomData.meta && S.roomData.meta.name) || (roomId === LOBBY_ROOM_ID ? '🏛️ 官方聊天大廳' : '');
   push(ref(db, `audit_logs/${roomId}`), Object.assign({
     uid: S.uid,
     tag: S.tag,
     siteId: S.siteId || '',
     name: S.name,
+    roomName: rName,
     type,
     text: String(text || '').slice(0, 360),
     ts: serverNow(),
@@ -305,13 +310,16 @@ export async function createRoom() {
     const passHash = isPrivate ? await sha256Hex(passRaw) : '';
     const now = serverNow();
     await set(ref(db, `rooms/${roomId}`), {
-      meta: { name, isPrivate, passHash, maxPlayers, hostUid: S.uid, createdAt: now, updatedAt: now },
+      meta: {
+        name, isPrivate, passHash, maxPlayers, hostUid: S.uid, createdAt: now, updatedAt: now,
+        antiFlood: { windowSec: 5, maxMsgs: 4, muteSec: 10, blockDup: true, blockLinks: false }
+      },
       game: { type: 'rps', phase: 'idle', mode: 'multi_score', maxHp: 3, round: 0 }
     });
     closeCreateModal();
     await enterRoom(roomId);
     await pushSysMsg(roomId, `${S.name} 建立了房間「${name}」`);
-    writeAuditLog(roomId, 'create_room', `建立房間：${name} (${isPrivate ? '密碼房' : '公開房'})`);
+    writeAuditLog(roomId, 'create_room', `建立房間：${name} (${isPrivate ? '密碼房' : '公開房'})`, { roomName: name });
   } catch (e) {
     showErr('建立房間失敗：' + (e.message || '連線異常'));
   } finally {
@@ -344,6 +352,9 @@ export async function attemptJoinRoom(roomId) {
           passHash: '',
           maxPlayers: 1000,
           hostUid: '',
+          hideHistory: true,
+          allowVoteKick: true,
+          antiFlood: { windowSec: 5, maxMsgs: 3, muteSec: 10, blockDup: true, blockLinks: true },
           createdAt: now,
           updatedAt: now
         });
@@ -568,7 +579,50 @@ function renderRoomBar() {
   const isLive = Boolean(r.game && r.game.phase && r.game.phase !== 'idle');
   const dot = document.getElementById('game-live-dot');
   if (dot) dot.style.display = (!isLobbyRoom() && isLive) ? 'inline-block' : 'none';
+  const setBtn = document.getElementById('btn-room-settings');
+  if (setBtn) setBtn.style.display = (!isLobbyRoom() && isHost()) ? 'inline-block' : 'none';
   document.querySelectorAll('#rm-game-tabs .rm-gtab').forEach(b => b.classList.toggle('active', b.dataset.game === curGame));
+}
+
+function getRoomAntiFlood() {
+  const meta = (S.roomData && S.roomData.meta) || {};
+  const af = meta.antiFlood || {};
+  const lobby = isLobbyRoom();
+  return {
+    windowSec: Math.max(1, Number(af.windowSec) || 5),
+    maxMsgs: Math.max(1, Number(af.maxMsgs) || (lobby ? 3 : 4)),
+    muteSec: Math.max(3, Number(af.muteSec) || 10),
+    blockDup: af.blockDup !== undefined ? Boolean(af.blockDup) : true,
+    blockLinks: af.blockLinks !== undefined ? Boolean(af.blockLinks) : lobby
+  };
+}
+
+export function openRoomSettingsModal() {
+  if (!S.roomId || isLobbyRoom() || !isHost()) return;
+  const af = getRoomAntiFlood();
+  document.getElementById('set-flood-sec').value = af.windowSec;
+  document.getElementById('set-flood-max').value = af.maxMsgs;
+  document.getElementById('set-flood-mute').value = af.muteSec;
+  document.getElementById('set-block-dup').checked = af.blockDup;
+  document.getElementById('set-block-links').checked = af.blockLinks;
+  document.getElementById('room-settings-modal').style.display = 'flex';
+}
+export function closeRoomSettingsModal() { document.getElementById('room-settings-modal').style.display = 'none'; }
+
+export async function saveRoomSettings() {
+  if (!S.roomId || isLobbyRoom() || !isHost()) return;
+  const windowSec = Math.min(30, Math.max(1, parseInt(document.getElementById('set-flood-sec').value, 10) || 5));
+  const maxMsgs = Math.min(15, Math.max(1, parseInt(document.getElementById('set-flood-max').value, 10) || 4));
+  const muteSec = Math.min(60, Math.max(3, parseInt(document.getElementById('set-flood-mute').value, 10) || 10));
+  const blockDup = Boolean(document.getElementById('set-block-dup').checked);
+  const blockLinks = Boolean(document.getElementById('set-block-links').checked);
+  await update(ref(db, `rooms/${S.roomId}/meta`), {
+    antiFlood: { windowSec, maxMsgs, muteSec, blockDup, blockLinks },
+    updatedAt: serverNow()
+  });
+  closeRoomSettingsModal();
+  await pushSysMsg(S.roomId, `⚙️ 房主更新了防洗頻規則：${windowSec} 秒內限 ${maxMsgs} 則（超速冷卻 ${muteSec} 秒）${blockLinks ? '・禁止網址' : ''}`);
+  showToast('已套用房間設定');
 }
 
 // ===== 線上名單彈窗（私訊、邀玩、改名、房主權限、大廳民主投票踢人） =====
@@ -665,6 +719,7 @@ function checkVoteEligibility() {
 
 export function requestLobbyVoteKick(targetUid, targetName) {
   if (!isLobbyRoom() || !S.roomData) return;
+  if (S.roomData.meta && S.roomData.meta.allowVoteKick === false) return showToast('目前大廳已暫停民主投票踢人功能');
   if (isRoomAdmin(targetUid)) return showToast('管理員無法被發起移除');
   if (S.roomData.voteKick && S.roomData.voteKick.active) return showToast('目前已有進行中的移除投票，請稍候');
   const err = checkVoteEligibility();
@@ -853,22 +908,47 @@ export async function sendChatMessage() {
   const text = (inp ? inp.value : '').trim();
   if (!text || !S.roomId) return;
 
-  if (isLobbyRoom()) {
-    if (containsUrlOrLink(text)) {
-      return showToast('⚠️ 大廳禁止傳送網址或超連結，以防詐騙廣告');
-    }
-    if (serverNow() - S.lastChatSentAt < 2000) {
-      return showToast('發言速度過快，請稍候 2 秒');
-    }
+  const now = serverNow();
+  const af = getRoomAntiFlood();
+
+  // 1) 超連結封鎖檢查（大廳預設開啟，一般房間可由房主開啟）
+  if (af.blockLinks && containsUrlOrLink(text)) {
+    return showToast('⚠️ 本房禁止傳送網址或超連結');
   }
-  S.lastChatSentAt = serverNow();
+
+  // 2) 洗頻冷卻禁言檢查
+  if (now < S.floodMuteUntil) {
+    const rem = Math.ceil((S.floodMuteUntil - now) / 1000);
+    return showToast(`⚠️ 發言過快，請冷卻 ${rem} 秒後再試`);
+  }
+
+  // 3) 滑動視窗防洗頻（例如 5 秒內最多 3～4 則）
+  const winMs = af.windowSec * 1000;
+  S.recentChatTimestamps = S.recentChatTimestamps.filter(t => now - t < winMs);
+  if (S.recentChatTimestamps.length >= af.maxMsgs) {
+    S.floodMuteUntil = now + af.muteSec * 1000;
+    return showToast(`⚠️ ${af.windowSec} 秒內限發 ${af.maxMsgs} 則，已冷卻 ${af.muteSec} 秒`);
+  }
+
+  // 4) 重複洗字偵測（15 秒內連續相同文字限 2 次）
+  if (af.blockDup) {
+    S.recentChatTexts = S.recentChatTexts.filter(x => now - x.ts < 15000);
+    const dupCount = S.recentChatTexts.filter(x => x.text === text).length;
+    if (dupCount >= 2) {
+      return showToast('⚠️ 請勿連續發送重複內容洗版');
+    }
+    S.recentChatTexts.push({ text, ts: now });
+  }
+
+  S.recentChatTimestamps.push(now);
+  S.lastChatSentAt = now;
   inp.value = '';
 
-  const msgObj = { uid: S.uid, tag: S.tag, name: S.name, color: S.color, text: text.slice(0, 240), ts: serverNow() };
+  const msgObj = { uid: S.uid, tag: S.tag, name: S.name, color: S.color, text: text.slice(0, 240), ts: now };
   if (S.dmTarget) { msgObj.dmTo = S.dmTarget.uid; msgObj.dmToName = S.dmTarget.name; }
   await push(ref(db, `rooms/${S.roomId}/messages`), msgObj).catch(() => showToast('訊息送出失敗'));
   writeAuditLog(S.roomId, S.dmTarget ? 'dm' : 'chat', text, S.dmTarget ? { targetUid: S.dmTarget.uid, targetName: S.dmTarget.name } : {});
-  update(ref(db, `rooms/${S.roomId}/meta`), { updatedAt: serverNow() }).catch(() => {});
+  update(ref(db, `rooms/${S.roomId}/meta`), { updatedAt: now }).catch(() => {});
 }
 
 export function sendQuickChat(txt) {
@@ -887,8 +967,9 @@ function renderChatMessages(arr) {
   const box = document.getElementById('chat-messages');
   if (!box) return;
   let visible = arr.filter(m => !m.dmTo || m.uid === S.uid || m.dmTo === S.uid);
-  // 大廳不顯示進房前的舊對話（防惡意廣告殘留）
-  if (isLobbyRoom()) {
+  // 大廳不顯示進房前的舊對話（可由超管在大廳設定開關）
+  const hideHist = isLobbyRoom() && (!S.roomData || !S.roomData.meta || S.roomData.meta.hideHistory !== false);
+  if (hideHist) {
     visible = visible.filter(m => (m.ts || 0) >= (S.joinedAtMs - 1500));
   }
 
@@ -1445,6 +1526,7 @@ function initRoomsApp() {
     openCreateModal, closeCreateModal, openJoinCodeModal, closeJoinCodeModal, setRoomVisibility,
     createRoom, joinByCodeInput, attemptJoinRoom, closePassModal, confirmPassJoin,
     copyInviteLink, leaveCurrentRoom, setRoomViewMode, toggleNoGameMode,
+    openRoomSettingsModal, closeRoomSettingsModal, saveRoomSettings,
     openMembersModal, closeMembersModal, startDmWith, clearDmTarget, transferHost, kickMember,
     requestLobbyVoteKick, closeBotCheckModal, submitBotCheck, castLobbyVote,
     sendDirectRpsInvite, respondGameInvite, joinCurrentRecruit, sendChatMessage, sendQuickChat,

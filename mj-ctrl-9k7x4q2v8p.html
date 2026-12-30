@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <title>🛡️ 超級管理員控制台｜MANGO JUMP 即時連線房間</title>
+  <title>超級管理員控制台｜MANGO JUMP</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261213">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;900&family=Red+Hat+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -40,10 +40,6 @@
       display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;
     }
     .brand { font-weight: 900; font-size: 0.95rem; display: flex; align-items: center; gap: 0.45rem; }
-    .badge-stealth {
-      font-size: 0.68rem; font-weight: 800; padding: 2px 8px; border-radius: 999px;
-      background: rgba(249,115,22,0.18); color: var(--accent); border: 1px solid rgba(249,115,22,0.4);
-    }
     main { max-width: 1120px; margin: 0 auto; padding: 1rem 0.9rem 3rem; }
     .card {
       background: var(--card); border: 1px solid var(--border); border-radius: 14px;
@@ -83,6 +79,7 @@
     .row-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.45rem; }
     .tag { font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--card); color: var(--muted); }
     .tag.admin { background: rgba(34,197,94,0.2); color: #86EFAC; }
+    .tag.room { background: rgba(249,115,22,0.18); color: #FDBA74; }
     .tag.dm { background: rgba(167,139,250,0.2); color: var(--dm); }
     .msg-box {
       max-height: 440px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.4rem;
@@ -90,9 +87,14 @@
     }
     .msg-line { font-size: 0.8rem; border-bottom: 1px dashed #2A2826; padding-bottom: 0.35rem; }
     .auth-gate {
-      max-width: 420px; margin: 4rem auto; text-align: center;
+      max-width: 390px; margin: 4.5rem auto; text-align: center;
       background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 2rem 1.4rem;
     }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; margin-bottom: 0.85rem; }
+    .field label { display: block; font-size: 0.76rem; font-weight: 700; color: var(--muted); margin-bottom: 0.25rem; }
+    .field .input { width: 100%; }
+    .chk-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.84rem; margin-bottom: 0.5rem; cursor: pointer; }
+    .chk-row input { accent-color: var(--accent); width: 16px; height: 16px; }
     .toast {
       position: fixed; bottom: 1.2rem; left: 50%; transform: translateX(-50%);
       background: var(--accent); color: #111; font-weight: 900; font-size: 0.82rem;
@@ -105,7 +107,6 @@
   <header>
     <div class="brand">
       <span>🛡️ 超級管理員控制台</span>
-      <span class="badge-stealth">隱身監看模式</span>
     </div>
     <div style="display:flex;align-items:center;gap:0.45rem;">
       <span id="admin-email-pill" class="tag mono" style="display:none;"></span>
@@ -114,27 +115,26 @@
   </header>
 
   <main>
-    <!-- 未登入 / 權限閘門 -->
+    <!-- 驗證閘門（極簡不外露管理員帳號資訊） -->
     <div id="auth-gate" class="auth-gate">
       <div style="font-size:2.2rem;margin-bottom:0.4rem;">🛡️</div>
-      <h1 style="margin:0 0 0.4rem;font-size:1.15rem;">超級管理員驗證</h1>
-      <p style="font-size:0.82rem;color:var(--muted);margin:0 0 1.2rem;">
-        本頁僅授權 <strong class="mono" style="color:var(--text);">s9021413@gmail.com</strong> 登入。所有權限均由 Firebase 伺服器安全規則強制鎖定，無法從前端繞過。
-      </p>
+      <h1 style="margin:0 0 0.45rem;font-size:1.15rem;">超級管理員驗證</h1>
+      <p style="font-size:0.84rem;color:var(--muted);margin:0 0 1.25rem;">本頁僅授權網站管理員登入</p>
       <div id="auth-err" style="display:none;color:#FCA5A5;background:rgba(239,68,68,0.16);padding:0.5rem;border-radius:8px;font-size:0.78rem;margin-bottom:0.8rem;"></div>
       <button type="button" id="btn-google-login" class="btn primary" style="width:100%;padding:0.65rem;" onclick="adminLogin()">使用 Google 帳號登入</button>
     </div>
 
-    <!-- 已授權超管控制台 -->
+    <!-- 已授權控制台 -->
     <div id="admin-app" style="display:none;">
       <div class="tabs">
-        <button class="tab active" data-t="rooms" onclick="switchTab('rooms')">🏠 所有房間與隱身監看</button>
+        <button class="tab active" data-t="rooms" onclick="switchTab('rooms')">🏠 所有房間與即時檢視</button>
         <button class="tab" data-t="users" onclick="switchTab('users')">👥 全站即時在線名單</button>
         <button class="tab" data-t="audit" onclick="switchTab('audit')">📜 稽核與舉證紀錄（含私訊）</button>
+        <button class="tab" data-t="lobby" onclick="switchTab('lobby')">⚙️ 大廳設定</button>
         <button class="tab" data-t="bans" onclick="switchTab('bans')">⛔ 全站封鎖黑名單</button>
       </div>
 
-      <!-- 分頁 1：房間列表 + 右側隱身監看 -->
+      <!-- 分頁 1：房間列表 + 右側即時檢視 -->
       <section id="pane-rooms" class="pane active">
         <div class="grid-2">
           <div class="card">
@@ -147,11 +147,11 @@
 
           <div class="card">
             <div class="card-title">
-              <span id="spectate-title">👁️ 隱身監看視窗（請點左側任一房間）</span>
+              <span id="spectate-title">👁️ 即時房間檢視（請點左側任一房間）</span>
             </div>
             <div id="spectate-players" style="margin-bottom:0.6rem;"></div>
             <div id="spectate-msgs" class="msg-box">
-              <div style="color:var(--muted);font-size:0.8rem;text-align:center;padding:2rem 0;">點選左側「👁️ 隱身監看」即可完全不被察覺地查看該房所有公開對話與私訊。</div>
+              <div style="color:var(--muted);font-size:0.8rem;text-align:center;padding:2rem 0;">點選左側「👁️ 進入檢視」即可直接查看該房所有公開對話與私訊（不會出現在房內玩家名單中）。</div>
             </div>
           </div>
         </div>
@@ -168,11 +168,11 @@
         </div>
       </section>
 
-      <!-- 分頁 3：後台稽核紀錄（報案舉證用） -->
+      <!-- 分頁 3：後台稽核紀錄（含房間名稱＋報案舉證 CSV） -->
       <section id="pane-audit" class="pane">
         <div class="card">
           <div class="card-title">
-            <span>📜 永久稽核紀錄（僅超管可讀取）</span>
+            <span>📜 永久稽核紀錄</span>
             <div style="display:flex;gap:0.4rem;">
               <button class="btn sm ok" onclick="loadAuditLogs()">🔄 重新載入</button>
               <button class="btn sm primary" onclick="exportAuditCsv()">📥 匯出 CSV 舉證檔</button>
@@ -180,14 +180,51 @@
           </div>
           <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.7rem;">
             <input type="text" id="audit-filter-room" class="input mono" placeholder="篩選房號（如 LOBBY）" style="width:150px;" oninput="renderAuditLogs()">
-            <input type="search" id="audit-filter-kw" class="input" placeholder="搜尋暱稱 / UID / 資訊站ID / 關鍵字..." style="flex:1;min-width:180px;" oninput="renderAuditLogs()">
+            <input type="search" id="audit-filter-kw" class="input" placeholder="搜尋房名 / 暱稱 / UID / 資訊站ID / 關鍵字..." style="flex:1;min-width:180px;" oninput="renderAuditLogs()">
           </div>
           <div id="audit-summary" style="font-size:0.76rem;color:var(--muted);margin-bottom:0.5rem;"></div>
           <div id="audit-logs-box" class="msg-box" style="max-height:520px;"></div>
         </div>
       </section>
 
-      <!-- 分頁 4：全站封鎖黑名單 -->
+      <!-- 分頁 4：官方大廳設定（超管專用） -->
+      <section id="pane-lobby" class="pane">
+        <div class="card">
+          <div class="card-title">
+            <span>⚙️ 官方大廳（LOBBY）規則與防洗頻設定</span>
+            <button class="btn sm danger" onclick="clearLobbyMessages()">🧹 清空大廳前台對話</button>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="lb-name">大廳顯示名稱</label>
+              <input type="text" id="lb-name" class="input" value="🏛️ 官方聊天大廳">
+            </div>
+            <div class="field">
+              <label for="lb-max">人數上限</label>
+              <input type="number" id="lb-max" class="input mono" min="10" max="5000" value="1000">
+            </div>
+            <div class="field">
+              <label for="lb-flood-sec">防洗頻偵測秒數（秒）</label>
+              <input type="number" id="lb-flood-sec" class="input mono" min="1" max="30" value="5">
+            </div>
+            <div class="field">
+              <label for="lb-flood-max">秒數內最多發言（則）</label>
+              <input type="number" id="lb-flood-max" class="input mono" min="1" max="15" value="3">
+            </div>
+            <div class="field">
+              <label for="lb-flood-mute">觸發洗頻冷卻禁言（秒）</label>
+              <input type="number" id="lb-flood-mute" class="input mono" min="3" max="120" value="10">
+            </div>
+          </div>
+          <label class="chk-row"><input type="checkbox" id="lb-block-links" checked><span>禁止在大廳張貼任何網址／超連結</span></label>
+          <label class="chk-row"><input type="checkbox" id="lb-block-dup" checked><span>禁止連續重複洗字（15 秒內同句限 2 次）</span></label>
+          <label class="chk-row"><input type="checkbox" id="lb-hide-hist" checked><span>新進大廳者看不到進房前的歷史對話（防殘留廣告）</span></label>
+          <label class="chk-row"><input type="checkbox" id="lb-allow-vote" checked><span>開放 15 秒民主投票踢人（需登入資訊站 ID＋在線滿 5 分鐘）</span></label>
+          <button type="button" class="btn primary" style="margin-top:0.5rem;" onclick="saveLobbySettings()">💾 儲存並立即套用到大廳</button>
+        </div>
+      </section>
+
+      <!-- 分頁 5：全站封鎖黑名單 -->
       <section id="pane-bans" class="pane">
         <div class="card">
           <div class="card-title">
@@ -205,7 +242,7 @@
   <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
     import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-    import { getDatabase, ref, set, get, remove, onValue } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+    import { getDatabase, ref, set, get, update, remove, onValue } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
 
     const ALLOWED_EMAIL = 's9021413@gmail.com';
     const FIREBASE_CONFIG = {
@@ -222,7 +259,7 @@
     const auth = getAuth(app);
     const db = getDatabase(app);
 
-    const ST = { rooms: {}, bans: {}, lobbyAdmins: {}, auditFlat: [], spectateId: null, unsubSpec: null };
+    const ST = { rooms: {}, bans: {}, lobbyAdmins: {}, auditFlat: [], roomNameCache: { LOBBY: '🏛️ 官方聊天大廳' }, spectateId: null };
 
     function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
     function toast(msg) {
@@ -242,61 +279,41 @@
       errEl.style.display = 'none';
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
-      try {
-        await signInWithPopup(auth, provider);
-      } catch (e) {
-        if (e.code === 'auth/popup-blocked' || e.code === 'auth/cancelled-popup-request') {
-          await signInWithRedirect(auth, provider);
-        } else {
-          errEl.textContent = '登入失敗：' + (e.message || e.code);
-          errEl.style.display = 'block';
-        }
+      try { await signInWithPopup(auth, provider); }
+      catch (e) {
+        if (e.code === 'auth/popup-blocked' || e.code === 'auth/cancelled-popup-request') await signInWithRedirect(auth, provider);
+        else { errEl.textContent = '登入失敗：' + (e.message || e.code); errEl.style.display = 'block'; }
       }
     }
-
-    async function adminLogout() {
-      await signOut(auth);
-      location.reload();
-    }
+    async function adminLogout() { await signOut(auth); location.reload(); }
 
     onAuthStateChanged(auth, async user => {
-      const gate = document.getElementById('auth-gate');
-      const appEl = document.getElementById('admin-app');
-      const errEl = document.getElementById('auth-err');
-      const pill = document.getElementById('admin-email-pill');
-      const outBtn = document.getElementById('btn-logout');
-
-      if (!user) {
-        gate.style.display = 'block'; appEl.style.display = 'none';
-        pill.style.display = 'none'; outBtn.style.display = 'none';
-        return;
-      }
+      const gate = document.getElementById('auth-gate'), appEl = document.getElementById('admin-app');
+      const errEl = document.getElementById('auth-err'), pill = document.getElementById('admin-email-pill'), outBtn = document.getElementById('btn-logout');
+      if (!user) { gate.style.display = 'block'; appEl.style.display = 'none'; pill.style.display = 'none'; outBtn.style.display = 'none'; return; }
       if ((user.email || '').toLowerCase() !== ALLOWED_EMAIL) {
-        errEl.textContent = `⛔ 帳號 ${user.email} 無超級管理員權限，已自動登出。`;
+        errEl.textContent = '⛔ 無管理員權限，已自動登出。';
         errEl.style.display = 'block';
         await signOut(auth);
         return;
       }
-
-      gate.style.display = 'none';
-      appEl.style.display = 'block';
-      pill.textContent = user.email;
-      pill.style.display = 'inline-block';
-      outBtn.style.display = 'inline-block';
+      gate.style.display = 'none'; appEl.style.display = 'block';
+      pill.textContent = user.email; pill.style.display = 'inline-block'; outBtn.style.display = 'inline-block';
       startAdminStreams();
     });
 
     function startAdminStreams() {
       onValue(ref(db, 'rooms'), snap => {
         ST.rooms = snap.val() || {};
+        for (const [rid, r] of Object.entries(ST.rooms)) {
+          if (r && r.meta && r.meta.name) ST.roomNameCache[rid] = r.meta.name;
+        }
         renderRooms();
         renderAllUsers();
+        syncLobbyFormFromState();
         if (ST.spectateId) renderSpectateRoom(ST.spectateId);
       });
-      onValue(ref(db, 'global_bans'), snap => {
-        ST.bans = snap.val() || {};
-        renderBans();
-      });
+      onValue(ref(db, 'global_bans'), snap => { ST.bans = snap.val() || {}; renderBans(); });
       onValue(ref(db, 'lobby_admins'), snap => {
         ST.lobbyAdmins = snap.val() || {};
         renderAllUsers();
@@ -309,6 +326,40 @@
       document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.t === t));
       document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + t));
       if (t === 'audit') loadAuditLogs();
+      if (t === 'lobby') syncLobbyFormFromState();
+    }
+
+    function syncLobbyFormFromState() {
+      const m = (ST.rooms.LOBBY && ST.rooms.LOBBY.meta) || {};
+      const af = m.antiFlood || {};
+      document.getElementById('lb-name').value = m.name || '🏛️ 官方聊天大廳';
+      document.getElementById('lb-max').value = m.maxPlayers || 1000;
+      document.getElementById('lb-flood-sec').value = af.windowSec || 5;
+      document.getElementById('lb-flood-max').value = af.maxMsgs || 3;
+      document.getElementById('lb-flood-mute').value = af.muteSec || 10;
+      document.getElementById('lb-block-links').checked = af.blockLinks !== undefined ? Boolean(af.blockLinks) : true;
+      document.getElementById('lb-block-dup').checked = af.blockDup !== undefined ? Boolean(af.blockDup) : true;
+      document.getElementById('lb-hide-hist').checked = m.hideHistory !== undefined ? Boolean(m.hideHistory) : true;
+      document.getElementById('lb-allow-vote').checked = m.allowVoteKick !== undefined ? Boolean(m.allowVoteKick) : true;
+    }
+
+    async function saveLobbySettings() {
+      const name = (document.getElementById('lb-name').value || '').trim() || '🏛️ 官方聊天大廳';
+      const maxPlayers = Math.min(5000, Math.max(10, parseInt(document.getElementById('lb-max').value, 10) || 1000));
+      const windowSec = Math.min(30, Math.max(1, parseInt(document.getElementById('lb-flood-sec').value, 10) || 5));
+      const maxMsgs = Math.min(15, Math.max(1, parseInt(document.getElementById('lb-flood-max').value, 10) || 3));
+      const muteSec = Math.min(120, Math.max(3, parseInt(document.getElementById('lb-flood-mute').value, 10) || 10));
+      const blockLinks = Boolean(document.getElementById('lb-block-links').checked);
+      const blockDup = Boolean(document.getElementById('lb-block-dup').checked);
+      const hideHistory = Boolean(document.getElementById('lb-hide-hist').checked);
+      const allowVoteKick = Boolean(document.getElementById('lb-allow-vote').checked);
+
+      await update(ref(db, 'rooms/LOBBY/meta'), {
+        name, isPrivate: false, isLobby: true, maxPlayers, hideHistory, allowVoteKick,
+        antiFlood: { windowSec, maxMsgs, muteSec, blockDup, blockLinks },
+        updatedAt: Date.now()
+      });
+      toast('已儲存並即時套用大廳設定！');
     }
 
     function renderRooms() {
@@ -316,12 +367,9 @@
       const entries = Object.entries(ST.rooms);
       document.getElementById('stat-rooms-cnt').textContent = `${entries.length} 房`;
       if (!entries.length) { listEl.innerHTML = '<div style="color:var(--muted);font-size:0.82rem;">目前沒有任何房間</div>'; return; }
-
       entries.sort((a, b) => (a[0] === 'LOBBY' ? -1 : (b[0] === 'LOBBY' ? 1 : ((b[1].meta?.createdAt || 0) - (a[1].meta?.createdAt || 0)))));
       listEl.innerHTML = entries.map(([id, r]) => {
-        const meta = r.meta || {};
-        const pCnt = r.players ? Object.keys(r.players).length : 0;
-        const mCnt = r.messages ? Object.keys(r.messages).length : 0;
+        const meta = r.meta || {}, pCnt = r.players ? Object.keys(r.players).length : 0, mCnt = r.messages ? Object.keys(r.messages).length : 0;
         return `
           <div class="row-item" style="${ST.spectateId === id ? 'border-color:var(--accent);' : ''}">
             <div class="row-top">
@@ -329,7 +377,7 @@
               <span class="tag mono">${esc(id)} · ${pCnt}人 · ${mCnt}訊</span>
             </div>
             <div class="row-actions">
-              <button class="btn sm primary" onclick="spectateRoom('${esc(id)}')">👁️ 隱身監看</button>
+              <button class="btn sm primary" onclick="spectateRoom('${esc(id)}')">👁️ 進入檢視</button>
               ${id === 'LOBBY'
                 ? `<button class="btn sm danger" onclick="clearLobbyMessages()">🧹 清空大廳對話</button>`
                 : `<button class="btn sm danger" onclick="deleteRoom('${esc(id)}')">🗑️ 刪除房間</button>`}
@@ -338,23 +386,12 @@
       }).join('');
     }
 
-    function spectateRoom(roomId) {
-      ST.spectateId = roomId;
-      renderRooms();
-      renderSpectateRoom(roomId);
-    }
+    function spectateRoom(roomId) { ST.spectateId = roomId; renderRooms(); renderSpectateRoom(roomId); }
 
     function renderSpectateRoom(roomId) {
-      const r = ST.rooms[roomId];
-      const titleEl = document.getElementById('spectate-title');
-      const pEl = document.getElementById('spectate-players');
-      const mEl = document.getElementById('spectate-msgs');
-      if (!r) {
-        titleEl.textContent = '👁️ 隱身監看（房間已關閉）';
-        pEl.innerHTML = ''; mEl.innerHTML = '';
-        return;
-      }
-      titleEl.textContent = `👁️ 隱身監看：${r.meta?.name || roomId} (${roomId})`;
+      const r = ST.rooms[roomId], titleEl = document.getElementById('spectate-title'), pEl = document.getElementById('spectate-players'), mEl = document.getElementById('spectate-msgs');
+      if (!r) { titleEl.textContent = '👁️ 即時房間檢視（房間已關閉）'; pEl.innerHTML = ''; mEl.innerHTML = ''; return; }
+      titleEl.textContent = `👁️ 即時檢視：${r.meta?.name || roomId} (${roomId})`;
       const players = r.players ? Object.values(r.players) : [];
       const admins = roomId === 'LOBBY' ? (ST.lobbyAdmins || {}) : {};
       pEl.innerHTML = players.length
@@ -389,8 +426,7 @@
     }
 
     function renderAllUsers() {
-      const el = document.getElementById('admin-users-list');
-      const all = [];
+      const el = document.getElementById('admin-users-list'), all = [];
       for (const [rid, r] of Object.entries(ST.rooms)) {
         const players = r.players ? Object.values(r.players) : [];
         players.forEach(p => all.push({ rid, rName: r.meta?.name || rid, isAdmin: Boolean(rid === 'LOBBY' && ST.lobbyAdmins && ST.lobbyAdmins[p.uid]), ...p }));
@@ -404,7 +440,7 @@
               <strong>${esc(u.name)}</strong>
               <span class="tag mono">${esc(u.uid)}</span>
               ${u.siteId ? `<span class="tag mono">資訊站:${esc(u.siteId)}</span>` : ''}
-              <span class="tag">所在：${esc(u.rName)} (${esc(u.rid)})</span>
+              <span class="tag room">所在：${esc(u.rName)} (${esc(u.rid)})</span>
               ${u.isAdmin ? '<span class="tag admin">🛡️ 管理員</span>' : ''}
             </div>
             <div style="display:flex;gap:0.3rem;flex-wrap:wrap;">
@@ -422,41 +458,30 @@
       if (ST.spectateId === roomId) ST.spectateId = null;
       toast(`已刪除房間 ${roomId}`);
     }
-
     async function clearLobbyMessages() {
       if (!confirm('確定清空官方大廳前台對話？（後台稽核紀錄不受影響）')) return;
       await remove(ref(db, 'rooms/LOBBY/messages'));
       toast('已清空大廳前台對話');
     }
-
     async function toggleLobbyAdmin(uid, grant) {
       if (grant) await set(ref(db, `lobby_admins/${uid}`), { at: Date.now(), by: ALLOWED_EMAIL });
       else await remove(ref(db, `lobby_admins/${uid}`));
       toast(grant ? `已指派 ${uid} 為大廳管理員` : `已撤銷 ${uid} 的大廳管理員權限`);
     }
-
     async function adminKick(roomId, uid, name) {
       if (!confirm(`確定將「${name}」(${uid}) 踢出房間 ${roomId}？`)) return;
       await set(ref(db, `rooms/${roomId}/kicked/${uid}`), { at: Date.now(), by: ALLOWED_EMAIL });
       await remove(ref(db, `rooms/${roomId}/players/${uid}`));
       toast(`已踢出 ${name}`);
     }
-
     async function adminGlobalBan(uid, name) {
       const reason = prompt(`封鎖原因（封鎖後 ${name} / ${uid} 將無法進入任何房間）：`, '違反社群規範');
       if (reason === null) return;
       await set(ref(db, `global_bans/${uid}`), { name, reason, at: Date.now(), by: ALLOWED_EMAIL });
-      // 同步從所有房間移出
-      for (const [rid, r] of Object.entries(ST.rooms)) {
-        if (r.players && r.players[uid]) await remove(ref(db, `rooms/${rid}/players/${uid}`));
-      }
+      for (const [rid, r] of Object.entries(ST.rooms)) if (r.players && r.players[uid]) await remove(ref(db, `rooms/${rid}/players/${uid}`));
       toast(`已全站封鎖 ${name} (${uid})`);
     }
-
-    async function unbanUid(uid) {
-      await remove(ref(db, `global_bans/${uid}`));
-      toast(`已解除封鎖 ${uid}`);
-    }
+    async function unbanUid(uid) { await remove(ref(db, `global_bans/${uid}`)); toast(`已解除封鎖 ${uid}`); }
 
     function renderBans() {
       const entries = Object.entries(ST.bans);
@@ -464,16 +489,10 @@
       const el = document.getElementById('admin-bans-list');
       if (!entries.length) { el.innerHTML = '<div style="color:var(--muted);font-size:0.82rem;">目前無封鎖名單</div>'; return; }
       el.innerHTML = entries.map(([uid, info]) => `
-        <div class="row-item">
-          <div class="row-top">
-            <div>
-              <strong class="mono">${esc(uid)}</strong>
-              <span class="tag">${esc(info.name || '')}</span>
-              <span style="font-size:0.78rem;color:var(--muted);margin-left:6px;">原因：${esc(info.reason || '')} · ${fmtTime(info.at)}</span>
-            </div>
-            <button class="btn sm ok" onclick="unbanUid('${esc(uid)}')">解除封鎖</button>
-          </div>
-        </div>`).join('');
+        <div class="row-item"><div class="row-top">
+          <div><strong class="mono">${esc(uid)}</strong> <span class="tag">${esc(info.name || '')}</span> <span style="font-size:0.78rem;color:var(--muted);margin-left:6px;">原因：${esc(info.reason || '')} · ${fmtTime(info.at)}</span></div>
+          <button class="btn sm ok" onclick="unbanUid('${esc(uid)}')">解除封鎖</button>
+        </div></div>`).join('');
     }
 
     async function loadAuditLogs() {
@@ -481,11 +500,21 @@
       box.innerHTML = '<div style="color:var(--muted);font-size:0.8rem;">讀取稽核紀錄中...</div>';
       try {
         const snap = await get(ref(db, 'audit_logs'));
-        const val = snap.val() || {};
-        const flat = [];
+        const val = snap.val() || {}, flat = [];
+        // 先從所有 create_room 或 roomName 欄位反推出各房號的房間名稱（連舊紀錄也能顯示房名！）
+        const nameMap = Object.assign({ LOBBY: '🏛️ 官方聊天大廳' }, ST.roomNameCache);
+        for (const [rid, logs] of Object.entries(val)) {
+          for (const item of Object.values(logs || {})) {
+            if (item && item.roomName) nameMap[rid] = item.roomName;
+            else if (item && item.type === 'create_room' && item.text) {
+              const m = String(item.text).match(/建立房間：(.+?)\s*\(/);
+              if (m && m[1]) nameMap[rid] = m[1].trim();
+            }
+          }
+        }
         for (const [rid, logs] of Object.entries(val)) {
           for (const [lid, item] of Object.entries(logs || {})) {
-            flat.push(Object.assign({ roomId: rid, logId: lid }, item));
+            flat.push(Object.assign({ roomId: rid, logId: lid }, item, { resolvedRoomName: (item && item.roomName) || nameMap[rid] || rid }));
           }
         }
         flat.sort((a, b) => (b.ts || 0) - (a.ts || 0));
@@ -502,7 +531,7 @@
       return ST.auditFlat.filter(x => {
         if (rf && String(x.roomId || '').toUpperCase() !== rf) return false;
         if (kw) {
-          const hay = `${x.roomId} ${x.uid} ${x.tag} ${x.siteId} ${x.name} ${x.targetName || ''} ${x.text}`.toLowerCase();
+          const hay = `${x.roomId} ${x.resolvedRoomName || ''} ${x.uid} ${x.tag} ${x.siteId} ${x.name} ${x.targetName || ''} ${x.text}`.toLowerCase();
           if (!hay.includes(kw)) return false;
         }
         return true;
@@ -517,6 +546,7 @@
       box.innerHTML = list.slice(0, 300).map(x => `
         <div class="msg-line">
           <span class="mono" style="color:var(--muted);font-size:0.7rem;">[${fmtTime(x.ts)}]</span>
+          <span class="tag room">${esc(x.resolvedRoomName)}</span>
           <span class="tag mono">${esc(x.roomId)}</span>
           <span class="tag ${x.type === 'dm' ? 'dm' : ''}">${esc(x.type)}</span>
           <strong style="color:var(--accent);">${esc(x.name)}</strong>
@@ -528,10 +558,10 @@
 
     function exportAuditCsv() {
       const list = getFilteredAudit();
-      const header = ['時間', 'ISO時間', '房號', '類型', '唯一UID', '4碼標籤', '主站ID', '暱稱', '對象UID', '對象暱稱', '內容'];
+      const header = ['時間', 'ISO時間', '房間名稱', '房號', '類型', '唯一UID', '4碼標籤', '主站ID', '暱稱', '對象UID', '對象暱稱', '內容'];
       const escCsv = v => `"${String(v || '').replace(/"/g, '""')}"`;
       const lines = [header.join(','), ...list.map(x => [
-        fmtTime(x.ts), x.iso || '', x.roomId, x.type, x.uid, x.tag || '', x.siteId || '', x.name, x.targetUid || '', x.targetName || '', x.text
+        fmtTime(x.ts), x.iso || '', x.resolvedRoomName || '', x.roomId, x.type, x.uid, x.tag || '', x.siteId || '', x.name, x.targetUid || '', x.targetName || '', x.text
       ].map(escCsv).join(','))];
       const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
       const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `mangojump-rooms-audit-${new Date().toISOString().slice(0,10)}.csv` });
@@ -541,7 +571,7 @@
 
     Object.assign(window, {
       adminLogin, adminLogout, switchTab, spectateRoom, deleteRoom, clearLobbyMessages,
-      toggleLobbyAdmin, adminKick, adminGlobalBan, unbanUid, loadAuditLogs, renderAuditLogs, exportAuditCsv
+      toggleLobbyAdmin, adminKick, adminGlobalBan, unbanUid, loadAuditLogs, renderAuditLogs, exportAuditCsv, saveLobbySettings
     });
   </script>
 </body>
