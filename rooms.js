@@ -210,9 +210,23 @@ export function openCreateModal() {
   document.getElementById('create-error').style.display = 'none';
   document.getElementById('inp-room-name').value = '';
   document.getElementById('inp-room-pass').value = '';
+  const maxInp = document.getElementById('inp-room-max');
+  if (maxInp) maxInp.value = '5';
   setRoomVisibility('public');
   document.getElementById('create-modal').style.display = 'flex';
   setTimeout(() => document.getElementById('inp-room-name').focus(), 50);
+}
+export function stepRoomMax(delta) {
+  const inp = document.getElementById('inp-room-max');
+  if (!inp) return;
+  const cur = parseInt(inp.value, 10) || 5;
+  inp.value = String(Math.min(14, Math.max(2, cur + delta)));
+}
+export function clampRoomMax() {
+  const inp = document.getElementById('inp-room-max');
+  if (!inp) return;
+  const cur = parseInt(inp.value, 10) || 5;
+  inp.value = String(Math.min(14, Math.max(2, cur)));
 }
 export function closeCreateModal() { document.getElementById('create-modal').style.display = 'none'; }
 export function openJoinCodeModal() {
@@ -239,14 +253,14 @@ function startLobbyListener() {
     const list = [];
     let totalOnline = 0;
 
-    // 永遠把常駐官方「大廳」放在第一位
+    // 永遠把常駐官方「大廳」放在第一位（預設上限 50 人，保留其餘連線給子房間）
     const lobbyObj = val[LOBBY_ROOM_ID];
     const lobbyCount = lobbyObj && lobbyObj.players ? Object.keys(lobbyObj.players).length : 0;
     totalOnline += lobbyCount;
     list.push({
       id: LOBBY_ROOM_ID,
       isLobby: true,
-      meta: (lobbyObj && lobbyObj.meta) || { name: '🏛️ 官方聊天大廳', isPrivate: false, maxPlayers: 1000, isLobby: true },
+      meta: (lobbyObj && lobbyObj.meta) || { name: '🏛️ 官方聊天大廳', isPrivate: false, maxPlayers: 50, isLobby: true },
       playerCount: lobbyCount,
       game: (lobbyObj && lobbyObj.game) || null
     });
@@ -281,7 +295,7 @@ function renderLobbyList(list, totalOnline) {
   root.innerHTML = list.map(r => {
     const isLobby = Boolean(r.isLobby);
     const isLocked = Boolean(r.meta.isPrivate);
-    const maxP = r.meta.maxPlayers || (isLobby ? 1000 : 12);
+    const maxP = r.meta.maxPlayers || (isLobby ? 50 : 5);
     const full = r.playerCount >= maxP;
     const gKey = (r.game && r.game.type) || 'rps';
     const gStatus = isLobby
@@ -315,7 +329,7 @@ export async function createRoom() {
   const name = (document.getElementById('inp-room-name').value || '').trim() || `${S.name} 的芒果房`;
   const isPrivate = S.roomVis === 'private';
   const passRaw = (document.getElementById('inp-room-pass').value || '').trim();
-  const maxPlayers = parseInt(document.getElementById('sel-room-max').value, 10) || 12;
+  const maxPlayers = Math.min(14, Math.max(2, parseInt((document.getElementById('inp-room-max') || {}).value, 10) || 5));
   if (isPrivate && passRaw.length < 2) return showErr('密碼房間請設定至少 2 個字元的密碼。');
 
   const btn = document.getElementById('btn-create-room');
@@ -365,7 +379,7 @@ export async function attemptJoinRoom(roomId) {
           isPrivate: false,
           isLobby: true,
           passHash: '',
-          maxPlayers: 1000,
+          maxPlayers: 50,
           hostUid: '',
           hideHistory: true,
           allowVoteKick: true,
@@ -1634,7 +1648,7 @@ function onRoomTick() {
 async function initRoomsApp() {
   Object.assign(window, {
     openProfileModal, closeProfileModal, previewAnonProfile, randomizeAnonName, pickAvatarColor, confirmProfileSave,
-    openCreateModal, closeCreateModal, openJoinCodeModal, closeJoinCodeModal, setRoomVisibility,
+    openCreateModal, closeCreateModal, stepRoomMax, clampRoomMax, openJoinCodeModal, closeJoinCodeModal, setRoomVisibility,
     createRoom, joinByCodeInput, attemptJoinRoom, closePassModal, confirmPassJoin,
     copyInviteLink, leaveCurrentRoom, setRoomViewMode, toggleNoGameMode,
     openRoomSettingsModal, closeRoomSettingsModal, saveRoomSettings,
@@ -1667,7 +1681,22 @@ async function initRoomsApp() {
     if (pill && txt) {
       pill.classList.toggle('online', S.connected);
       pill.classList.toggle('offline', !S.connected);
-      txt.textContent = S.connected ? '即時連線中' : '重連中';
+      txt.textContent = S.connected ? '即時連線中' : '等待連線';
+    }
+    clearTimeout(S._connWarnTimer);
+    if (!S.connected) {
+      // 若超過 7 秒仍連不上（常見原因：免費版同時在線已滿 100 人或網路不穩），顯示友善提示
+      S._connWarnTimer = setTimeout(() => {
+        if (S.connected) return;
+        const root = document.getElementById('lobby-rooms-list');
+        if (root && !S.roomId) {
+          root.innerHTML = `<div class="rm-empty" style="line-height:1.7;">
+            <strong style="color:var(--accent-dark);">🔥 目前線上人數已滿載（免費上限 100 人）或網路不穩</strong><br>
+            系統正在排隊自動重連，有人離開房間就會立刻連上！<br>
+            <button type="button" class="rm-chip-btn" style="margin-top:0.55rem;" onclick="location.reload()">🔄 重新嘗試連線</button>
+          </div>`;
+        }
+      }, 7000);
     }
   });
 

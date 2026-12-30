@@ -194,13 +194,12 @@
         <input type="password" id="inp-room-pass" class="rm-input" maxlength="20" placeholder="輸入 2–20 字密碼">
       </div>
       <div class="rm-field">
-        <label for="sel-room-max">人數上限</label>
-        <select id="sel-room-max" class="rm-input">
-          <option value="2">2 人（雙人專屬）</option>
-          <option value="6">6 人</option>
-          <option value="12" selected>12 人（推薦）</option>
-          <option value="16">16 人</option>
-        </select>
+        <label for="inp-room-max">人數上限（2–14 人）</label>
+        <div style="display:flex;align-items:center;gap:0.45rem;">
+          <button type="button" class="rm-btn outline" style="width:42px;padding:0.48rem 0;font-size:1rem;" onclick="stepRoomMax(-1)" aria-label="減少人數">－</button>
+          <input type="number" id="inp-room-max" class="rm-input mono" min="2" max="14" value="5" style="text-align:center;font-weight:800;" onchange="clampRoomMax()">
+          <button type="button" class="rm-btn outline" style="width:42px;padding:0.48rem 0;font-size:1rem;" onclick="stepRoomMax(1)" aria-label="增加人數">＋</button>
+        </div>
       </div>
       <div id="create-error" class="rm-error" style="display:none;"></div>
       <div class="rm-modal-btns">
@@ -320,6 +319,6 @@
   </div>
 
   <div id="rm-toast" class="rm-toast"></div>
-  <script type="module" src="rooms.js?v=20261230g"></script>
+  <script type="module" src="rooms.js?v=20261230h"></script>
 </body>
 </html>

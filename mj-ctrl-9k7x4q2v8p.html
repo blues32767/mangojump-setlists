@@ -201,7 +201,7 @@
             </div>
             <div class="field">
               <label for="lb-max">人數上限</label>
-              <input type="number" id="lb-max" class="input mono" min="10" max="5000" value="1000">
+              <input type="number" id="lb-max" class="input mono" min="10" max="500" value="50">
             </div>
             <div class="field">
               <label for="lb-flood-sec">防洗頻偵測秒數（秒）</label>
@@ -349,7 +349,7 @@
       const m = (ST.rooms.LOBBY && ST.rooms.LOBBY.meta) || {};
       const af = m.antiFlood || {};
       document.getElementById('lb-name').value = m.name || '🏛️ 官方聊天大廳';
-      document.getElementById('lb-max').value = m.maxPlayers || 1000;
+      document.getElementById('lb-max').value = m.maxPlayers || 50;
       document.getElementById('lb-flood-sec').value = af.windowSec || 5;
       document.getElementById('lb-flood-max').value = af.maxMsgs || 3;
       document.getElementById('lb-flood-mute').value = af.muteSec || 10;
