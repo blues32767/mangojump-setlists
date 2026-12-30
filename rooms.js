@@ -414,7 +414,12 @@ function startLobbyListener() {
       if (id === LOBBY_ROOM_ID || !r || !r.meta) continue;
       const players = r.players ? Object.values(r.players).filter(v => v && v.name) : [];
       if (players.length === 0) {
-        if (now - (r.meta.createdAt || 0) > 60000) remove(ref(db, `rooms/${id}`)).catch(() => {});
+        // 僅允許該房房主自己清理自己的空房（每人每房至多嘗試一次，避免非房主觸發 permission_denied 無限重繪迴圈）
+        if (!S._cleanedRooms) S._cleanedRooms = {};
+        if (r.meta.hostUid === S.uid && !S._cleanedRooms[id] && now - (r.meta.createdAt || 0) > 60000) {
+          S._cleanedRooms[id] = true;
+          remove(ref(db, `rooms/${id}`)).catch(() => {});
+        }
         continue;
       }
       if (now - (r.meta.updatedAt || r.meta.createdAt || 0) > 3 * 3600 * 1000) continue;
