@@ -1,15 +1,22 @@
-// MANGO JUMP 即時連線房間（Beta v3）— 7 秒招募開局、常駐大廳（無歷史紀錄/禁連結/15秒民主投票踢人＋防機器人）、私訊、房主權限
+// MANGO JUMP 即時連線房間（Beta v4 安全強化版）— Firebase 匿名驗證、密碼房獨立加密頻道、私訊伺服器端隔離、XSS 單引號防護
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { getAuth, signInAnonymously, setPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {
-  getDatabase, ref, set, get, push, update, remove, onValue, onDisconnect, query, limitToLast
+  getDatabase, ref, set, get, push, update, remove, onValue, onDisconnect, query, limitToLast, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
 
 const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyCugzvcj2gHLhsiDxnYvLIpVR6naeHOLRs',
+  authDomain: 'mangojump-setlist.firebaseapp.com',
+  databaseURL: 'https://mangojump-setlist-default-rtdb.asia-southeast1.firebasedatabase.app',
   projectId: 'mangojump-setlist',
-  databaseURL: 'https://mangojump-setlist-default-rtdb.asia-southeast1.firebasedatabase.app'
+  storageBucket: 'mangojump-setlist.firebasestorage.app',
+  messagingSenderId: '933376879487',
+  appId: '1:933376879487:web:eb55c26228e67baf88084a'
 };
 
 const app = initializeApp(FIREBASE_CONFIG);
+const auth = getAuth(app);
 const db = getDatabase(app);
 
 // ===== 常數與身份 =====
@@ -58,7 +65,8 @@ function containsUrlOrLink(text) {
 }
 
 const S = {
-  uid: getMyUid(),
+  uid: '',
+  tag: '#0000',
   name: localStorage.getItem(LS_ANON_NAME) || genDefaultName(),
   color: localStorage.getItem(LS_ANON_COLOR) || '#EA580C',
   noGame: localStorage.getItem(LS_NO_GAME) === '1',
@@ -67,6 +75,7 @@ const S = {
   connected: false,
   roomVis: 'public',
   roomId: null,
+  channelKey: 'public',
   roomData: null,
   joinedAtMs: 0,
   lastChatSentAt: 0,
@@ -76,6 +85,9 @@ const S = {
   lastVoteInitAt: 0,
   roomViewMode: 'chat',
   dmTarget: null,
+  publicMsgs: [],
+  dmMsgsByPair: {},
+  unsubDmMap: {},
   unsubLobby: null,
   unsubRoom: null,
   unsubMsgs: null,
@@ -93,12 +105,14 @@ const S = {
   pendingInviteAction: null,
   pendingBotCheck: null
 };
-S.tag = uidToTag(S.uid);
 
 function serverNow() { return Date.now() + (S.serverOffset || 0); }
 function esc(str) {
-  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
+function dmPairId(a, b) { return [String(a), String(b)].sort().join('__'); }
+async function derivePassCheck(roomId, pass) { return sha256Hex(roomId + ':verify:' + pass); }
+async function deriveChannelKey(roomId, pass) { return sha256Hex(roomId + ':ch:' + pass); }
 function showToast(msg) {
   const el = document.getElementById('rm-toast');
   if (!el) return;
@@ -307,17 +321,16 @@ export async function createRoom() {
   btn.textContent = '建立中...';
   try {
     const roomId = genRoomCode();
-    const passHash = isPrivate ? await sha256Hex(passRaw) : '';
+    const passHash = isPrivate ? await derivePassCheck(roomId, passRaw) : '';
+    const chKey = isPrivate ? await deriveChannelKey(roomId, passRaw) : 'public';
     const now = serverNow();
-    await set(ref(db, `rooms/${roomId}`), {
-      meta: {
-        name, isPrivate, passHash, maxPlayers, hostUid: S.uid, createdAt: now, updatedAt: now,
-        antiFlood: { windowSec: 5, maxMsgs: 4, muteSec: 10, blockDup: true, blockLinks: false }
-      },
-      game: { type: 'rps', phase: 'idle', mode: 'multi_score', maxHp: 3, round: 0 }
+    await set(ref(db, `rooms/${roomId}/meta`), {
+      name, isPrivate, passHash, maxPlayers, hostUid: S.uid, createdAt: now, updatedAt: now,
+      antiFlood: { windowSec: 5, maxMsgs: 4, muteSec: 10, blockDup: true, blockLinks: false }
     });
+    await set(ref(db, `rooms/${roomId}/game`), { type: 'rps', phase: 'idle', mode: 'multi_score', maxHp: 3, round: 0 });
     closeCreateModal();
-    await enterRoom(roomId);
+    await enterRoom(roomId, chKey);
     await pushSysMsg(roomId, `${S.name} 建立了房間「${name}」`);
     writeAuditLog(roomId, 'create_room', `建立房間：${name} (${isPrivate ? '密碼房' : '公開房'})`, { roomName: name, roomPass: isPrivate ? passRaw : '' });
   } catch (e) {
@@ -368,7 +381,7 @@ export async function attemptJoinRoom(roomId) {
     if (r.kicked && r.kicked[S.uid]) return showToast('你已被移出此房間，無法再次進入');
     const pCount = r.players ? Object.keys(r.players).length : 0;
     if (pCount >= (r.meta.maxPlayers || 12) && !(r.players && r.players[S.uid])) return showToast('此房間人數已滿');
-    if (r.meta.isPrivate && r.meta.hostUid !== S.uid) {
+    if (r.meta.isPrivate) {
       S.pendingPassRoom = { roomId, name: r.meta.name, passHash: r.meta.passHash };
       document.getElementById('pass-modal-room').textContent = `房間「${r.meta.name}」(${roomId}) 需要密碼`;
       document.getElementById('inp-modal-pass').value = '';
@@ -377,7 +390,7 @@ export async function attemptJoinRoom(roomId) {
       setTimeout(() => document.getElementById('inp-modal-pass').focus(), 60);
       return;
     }
-    await enterRoom(roomId);
+    await enterRoom(roomId, 'public');
   } catch (e) {
     showToast('加入失敗：' + (e.message || '連線異常'));
   }
@@ -388,14 +401,17 @@ export async function confirmPassJoin() {
   if (!S.pendingPassRoom) return;
   const inp = (document.getElementById('inp-modal-pass').value || '').trim();
   const errEl = document.getElementById('pass-modal-err');
-  if ((await sha256Hex(inp)) !== S.pendingPassRoom.passHash) {
+  const rid = S.pendingPassRoom.roomId;
+  const okNew = (await derivePassCheck(rid, inp)) === S.pendingPassRoom.passHash;
+  const okLegacy = (await sha256Hex(inp)) === S.pendingPassRoom.passHash;
+  if (!okNew && !okLegacy) {
     errEl.textContent = '密碼錯誤，請重新輸入';
     errEl.style.display = 'block';
     return;
   }
-  const target = S.pendingPassRoom.roomId;
+  const chKey = okNew ? await deriveChannelKey(rid, inp) : 'public';
   closePassModal();
-  await enterRoom(target);
+  await enterRoom(rid, chKey);
 }
 
 // ===== 進入／離開房間 =====
@@ -409,11 +425,15 @@ function isRoomAdmin(uid = S.uid) {
 }
 function isHost() { return isRoomAdmin(S.uid); }
 
-async function enterRoom(roomId) {
+async function enterRoom(roomId, channelKey = 'public') {
   if (S.roomId) await leaveCurrentRoom(true);
   S.roomId = roomId;
+  S.channelKey = channelKey || 'public';
   S.joinedAtMs = serverNow();
   S.dmTarget = null;
+  S.publicMsgs = [];
+  S.dmMsgsByPair = {};
+  clearDmListeners();
   S.rpsAutoSentRound = null;
   S.bombAutoSentTurn = null;
   S.seenGameInviteId = null;
@@ -462,6 +482,7 @@ async function enterRoom(roomId) {
     if (!isLobbyRoom()) ensureHostAlive();
     renderRoomBar();
     renderVoteKickBar();
+    syncDmListeners();
     if (!isLobbyRoom()) {
       renderGameStage();
       checkIncomingInvites();
@@ -469,12 +490,12 @@ async function enterRoom(roomId) {
     if (document.getElementById('members-modal').style.display === 'flex') renderMembersModal();
   });
 
-  const msgQ = query(ref(db, `rooms/${roomId}/messages`), limitToLast(80));
+  // 訂閱密碼房隔離頻道（未輸入正確密碼無法得知 channelKey，且無法列舉 room_channels）
+  const msgQ = query(ref(db, `room_channels/${roomId}/${S.channelKey}/messages`), limitToLast(80));
   S.unsubMsgs = onValue(msgQ, snap => {
     const val = snap.val() || {};
-    const arr = Object.entries(val).map(([k, v]) => Object.assign({ id: k }, v))
-      .sort((a, b) => (a.ts || 0) - (b.ts || 0));
-    renderChatMessages(arr);
+    S.publicMsgs = Object.entries(val).map(([k, v]) => Object.assign({ id: k }, v));
+    renderCombinedMessages();
   });
 
   if (S.tickTimer) clearInterval(S.tickTimer);
@@ -514,13 +535,50 @@ export async function leaveCurrentRoom(silent = false) {
   cleanupRoomLocal();
 }
 
+function clearDmListeners() {
+  for (const unsub of Object.values(S.unsubDmMap)) { try { unsub(); } catch (e) {} }
+  S.unsubDmMap = {};
+}
+
+function syncDmListeners() {
+  if (!S.roomId || !S.roomData || !S.roomData.players) return;
+  const players = Object.keys(S.roomData.players).filter(u => u !== S.uid);
+  const wantPairs = new Set(players.map(u => dmPairId(S.uid, u)));
+  for (const pair of Object.keys(S.unsubDmMap)) {
+    if (!wantPairs.has(pair)) {
+      try { S.unsubDmMap[pair](); } catch (e) {}
+      delete S.unsubDmMap[pair];
+    }
+  }
+  for (const pair of wantPairs) {
+    if (S.unsubDmMap[pair]) continue;
+    const dq = query(ref(db, `dms/${S.roomId}/${pair}`), limitToLast(40));
+    S.unsubDmMap[pair] = onValue(dq, snap => {
+      const val = snap.val() || {};
+      S.dmMsgsByPair[pair] = Object.entries(val).map(([k, v]) => Object.assign({ id: 'dm_' + k }, v));
+      renderCombinedMessages();
+    }, () => {});
+  }
+}
+
+function renderCombinedMessages() {
+  const all = S.publicMsgs.slice();
+  for (const arr of Object.values(S.dmMsgsByPair)) all.push(...arr);
+  all.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  renderChatMessages(all);
+}
+
 function cleanupRoomLocal() {
   if (S.unsubRoom) { S.unsubRoom(); S.unsubRoom = null; }
   if (S.unsubMsgs) { S.unsubMsgs(); S.unsubMsgs = null; }
+  clearDmListeners();
   if (S.tickTimer) { clearInterval(S.tickTimer); S.tickTimer = null; }
   S.roomId = null;
+  S.channelKey = 'public';
   S.roomData = null;
   S.dmTarget = null;
+  S.publicMsgs = [];
+  S.dmMsgsByPair = {};
   closeMembersModal();
   closeBotCheckModal();
   document.getElementById('invite-modal').style.display = 'none';
@@ -638,8 +696,8 @@ export async function saveRoomSettings() {
     writeAuditLog(S.roomId, 'change_pass', '移除房間密碼（轉為公開房）', { roomPass: '' });
   } else if (newPass) {
     patch.isPrivate = true;
-    patch.passHash = await sha256Hex(newPass);
-    passNotice = '・已更新房間密碼';
+    patch.passHash = await derivePassCheck(S.roomId, newPass);
+    passNotice = '・已更新房間密碼（新加入者須使用新密碼）';
     writeAuditLog(S.roomId, 'change_pass', '房主更新房間密碼', { roomPass: newPass });
   }
 
@@ -920,9 +978,10 @@ export async function respondGameInvite(accept) {
   }
 }
 
-// ===== 即時對話窗（大廳：隱藏進房前歷史紀錄 ＋ 禁止網址超連結 ＋ 2 秒防洗頻） =====
+// ===== 即時對話窗（伺服器端防洗頻＋大廳禁網址＋私訊獨立加密節點 dms/） =====
 async function pushSysMsg(roomId, text) {
-  await push(ref(db, `rooms/${roomId}/messages`), {
+  const ch = (roomId === S.roomId) ? S.channelKey : 'public';
+  await push(ref(db, `room_channels/${roomId}/${ch}/messages`), {
     uid: '_sys', name: '系統', color: '#78716C', text: String(text).slice(0, 240), ts: serverNow()
   }).catch(() => {});
 }
@@ -935,33 +994,32 @@ export async function sendChatMessage() {
   const now = serverNow();
   const af = getRoomAntiFlood();
 
-  // 1) 超連結封鎖檢查（大廳預設開啟，一般房間可由房主開啟）
   if (af.blockLinks && containsUrlOrLink(text)) {
     return showToast('⚠️ 本房禁止傳送網址或超連結');
   }
-
-  // 2) 洗頻冷卻禁言檢查
   if (now < S.floodMuteUntil) {
     const rem = Math.ceil((S.floodMuteUntil - now) / 1000);
     return showToast(`⚠️ 發言過快，請冷卻 ${rem} 秒後再試`);
   }
-
-  // 3) 滑動視窗防洗頻（例如 5 秒內最多 3～4 則）
   const winMs = af.windowSec * 1000;
   S.recentChatTimestamps = S.recentChatTimestamps.filter(t => now - t < winMs);
   if (S.recentChatTimestamps.length >= af.maxMsgs) {
     S.floodMuteUntil = now + af.muteSec * 1000;
     return showToast(`⚠️ ${af.windowSec} 秒內限發 ${af.maxMsgs} 則，已冷卻 ${af.muteSec} 秒`);
   }
-
-  // 4) 重複洗字偵測（15 秒內連續相同文字限 2 次）
   if (af.blockDup) {
     S.recentChatTexts = S.recentChatTexts.filter(x => now - x.ts < 15000);
-    const dupCount = S.recentChatTexts.filter(x => x.text === text).length;
-    if (dupCount >= 2) {
+    if (S.recentChatTexts.filter(x => x.text === text).length >= 2) {
       return showToast('⚠️ 請勿連續發送重複內容洗版');
     }
     S.recentChatTexts.push({ text, ts: now });
+  }
+
+  // 伺服器端防洗頻閘門（1 秒內連發直接由 Firebase 伺服器拒絕）
+  try {
+    await set(ref(db, `user_rate/${S.uid}`), serverTimestamp());
+  } catch (e) {
+    return showToast('⚠️ 發言頻率過快，請稍候再試');
   }
 
   S.recentChatTimestamps.push(now);
@@ -969,10 +1027,20 @@ export async function sendChatMessage() {
   inp.value = '';
 
   const msgObj = { uid: S.uid, tag: S.tag, name: S.name, color: S.color, text: text.slice(0, 240), ts: now };
-  if (S.dmTarget) { msgObj.dmTo = S.dmTarget.uid; msgObj.dmToName = S.dmTarget.name; }
-  await push(ref(db, `rooms/${S.roomId}/messages`), msgObj).catch(() => showToast('訊息送出失敗'));
+  try {
+    if (S.dmTarget) {
+      msgObj.dmTo = S.dmTarget.uid;
+      msgObj.dmToName = S.dmTarget.name;
+      const pair = dmPairId(S.uid, S.dmTarget.uid);
+      await push(ref(db, `dms/${S.roomId}/${pair}`), msgObj);
+    } else {
+      await push(ref(db, `room_channels/${S.roomId}/${S.channelKey}/messages`), msgObj);
+    }
+  } catch (e) {
+    return showToast('訊息送出被拒絕（可能觸發大廳禁網址或權限限制）');
+  }
   writeAuditLog(S.roomId, S.dmTarget ? 'dm' : 'chat', text, S.dmTarget ? { targetUid: S.dmTarget.uid, targetName: S.dmTarget.name } : {});
-  update(ref(db, `rooms/${S.roomId}/meta`), { updatedAt: now }).catch(() => {});
+  if (isHost()) update(ref(db, `rooms/${S.roomId}/meta`), { updatedAt: now }).catch(() => {});
 }
 
 export function sendQuickChat(txt) {
@@ -1543,8 +1611,8 @@ function onRoomTick() {
   }
 }
 
-// ===== 啟動 =====
-function initRoomsApp() {
+// ===== 啟動（先取得不可偽造的 Firebase Anonymous Auth UID 再連線大廳） =====
+async function initRoomsApp() {
   Object.assign(window, {
     openProfileModal, closeProfileModal, previewAnonProfile, randomizeAnonName, pickAvatarColor, confirmProfileSave,
     openCreateModal, closeCreateModal, openJoinCodeModal, closeJoinCodeModal, setRoomVisibility,
@@ -1558,6 +1626,18 @@ function initRoomsApp() {
     startBombGame, submitBombGuess, startReflexRound, tapReflexPad,
     startTriviaMatch, pickTriviaAns, nextTriviaQuestion, resetCurrentGame
   });
+
+  try {
+    // 使用 browserSessionPersistence：保留單人開雙分頁實測，同時擁有伺服器不可偽造的 auth.uid
+    await setPersistence(auth, browserSessionPersistence);
+    const cred = await signInAnonymously(auth);
+    S.uid = cred.user.uid;
+    S.tag = uidToTag(S.uid);
+  } catch (e) {
+    const root = document.getElementById('lobby-rooms-list');
+    if (root) root.innerHTML = `<div class="rm-empty">連線驗證初始化失敗，請重新整理頁面（${esc(e.message)}）</div>`;
+    return;
+  }
 
   renderIdentityUI();
   onValue(ref(db, '.info/serverTimeOffset'), snap => { S.serverOffset = Number(snap.val()) || 0; });

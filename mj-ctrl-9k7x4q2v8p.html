@@ -244,7 +244,6 @@
     import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
     import { getDatabase, ref, set, get, update, remove, onValue } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
 
-    const ALLOWED_EMAIL = 's9021413@gmail.com';
     const FIREBASE_CONFIG = {
       apiKey: 'AIzaSyCugzvcj2gHLhsiDxnYvLIpVR6naeHOLRs',
       authDomain: 'mangojump-setlist.firebaseapp.com',
@@ -259,9 +258,9 @@
     const auth = getAuth(app);
     const db = getDatabase(app);
 
-    const ST = { rooms: {}, bans: {}, lobbyAdmins: {}, auditFlat: [], roomNameCache: { LOBBY: '🏛️ 官方聊天大廳' }, roomPassCache: {}, spectateId: null };
+    const ST = { adminEmail: '', rooms: {}, channels: {}, dms: {}, bans: {}, lobbyAdmins: {}, auditFlat: [], roomNameCache: { LOBBY: '🏛️ 官方聊天大廳' }, roomPassCache: {}, spectateId: null };
 
-    function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
     function uidTag(uid, tag) {
       if (tag) return tag;
       return '#' + String(uid || '0000').replace(/^u_/, '').slice(0, 4).toUpperCase();
@@ -295,14 +294,18 @@
       const gate = document.getElementById('auth-gate'), appEl = document.getElementById('admin-app');
       const errEl = document.getElementById('auth-err'), pill = document.getElementById('admin-email-pill'), outBtn = document.getElementById('btn-logout');
       if (!user) { gate.style.display = 'block'; appEl.style.display = 'none'; pill.style.display = 'none'; outBtn.style.display = 'none'; return; }
-      if ((user.email || '').toLowerCase() !== ALLOWED_EMAIL) {
+      // 完全交由 Firebase 伺服器安全規則驗證管理員身份（前端不寫死任何信箱明文）
+      try {
+        await get(ref(db, 'admin_ping'));
+      } catch (e) {
         errEl.textContent = '⛔ 無管理員權限，已自動登出。';
         errEl.style.display = 'block';
         await signOut(auth);
         return;
       }
+      ST.adminEmail = user.email || 'admin';
       gate.style.display = 'none'; appEl.style.display = 'block';
-      pill.textContent = user.email; pill.style.display = 'inline-block'; outBtn.style.display = 'inline-block';
+      pill.textContent = ST.adminEmail; pill.style.display = 'inline-block'; outBtn.style.display = 'inline-block';
       startAdminStreams();
     });
 
@@ -315,6 +318,15 @@
         renderRooms();
         renderAllUsers();
         syncLobbyFormFromState();
+        if (ST.spectateId) renderSpectateRoom(ST.spectateId);
+      });
+      onValue(ref(db, 'room_channels'), snap => {
+        ST.channels = snap.val() || {};
+        renderRooms();
+        if (ST.spectateId) renderSpectateRoom(ST.spectateId);
+      });
+      onValue(ref(db, 'dms'), snap => {
+        ST.dms = snap.val() || {};
         if (ST.spectateId) renderSpectateRoom(ST.spectateId);
       });
       onValue(ref(db, 'global_bans'), snap => { ST.bans = snap.val() || {}; renderBans(); });
@@ -418,7 +430,18 @@
           }).join('')
         : '<div style="font-size:0.78rem;color:var(--muted);">房內目前無在線玩家</div>';
 
-      const msgs = r.messages ? Object.values(r.messages).sort((a, b) => (a.ts || 0) - (b.ts || 0)) : [];
+      // 合併顯示 room_channels 公開/密碼頻道訊息 + 獨立私訊 dms + 舊版 messages
+      const msgs = [];
+      if (r.messages) msgs.push(...Object.values(r.messages));
+      const chObj = ST.channels[roomId] || {};
+      for (const ch of Object.values(chObj)) {
+        if (ch && ch.messages) msgs.push(...Object.values(ch.messages));
+      }
+      const dmObj = ST.dms[roomId] || {};
+      for (const pairMsgs of Object.values(dmObj)) {
+        if (pairMsgs) msgs.push(...Object.values(pairMsgs));
+      }
+      msgs.sort((a, b) => (a.ts || 0) - (b.ts || 0));
       mEl.innerHTML = msgs.length
         ? msgs.map(m => `
             <div class="msg-line">
@@ -463,29 +486,32 @@
     async function deleteRoom(roomId) {
       if (!confirm(`確定強制刪除房間 ${roomId} 嗎？（稽核紀錄仍會保留）`)) return;
       await remove(ref(db, `rooms/${roomId}`));
+      await remove(ref(db, `room_channels/${roomId}`));
+      await remove(ref(db, `dms/${roomId}`));
       if (ST.spectateId === roomId) ST.spectateId = null;
       toast(`已刪除房間 ${roomId}`);
     }
     async function clearLobbyMessages() {
       if (!confirm('確定清空官方大廳前台對話？（後台稽核紀錄不受影響）')) return;
       await remove(ref(db, 'rooms/LOBBY/messages'));
+      await remove(ref(db, 'room_channels/LOBBY'));
       toast('已清空大廳前台對話');
     }
     async function toggleLobbyAdmin(uid, grant) {
-      if (grant) await set(ref(db, `lobby_admins/${uid}`), { at: Date.now(), by: ALLOWED_EMAIL });
+      if (grant) await set(ref(db, `lobby_admins/${uid}`), { at: Date.now(), by: ST.adminEmail });
       else await remove(ref(db, `lobby_admins/${uid}`));
       toast(grant ? `已指派 ${uid} 為大廳管理員` : `已撤銷 ${uid} 的大廳管理員權限`);
     }
     async function adminKick(roomId, uid, name) {
       if (!confirm(`確定將「${name}」(${uid}) 踢出房間 ${roomId}？`)) return;
-      await set(ref(db, `rooms/${roomId}/kicked/${uid}`), { at: Date.now(), by: ALLOWED_EMAIL });
+      await set(ref(db, `rooms/${roomId}/kicked/${uid}`), { at: Date.now(), by: ST.adminEmail });
       await remove(ref(db, `rooms/${roomId}/players/${uid}`));
       toast(`已踢出 ${name}`);
     }
     async function adminGlobalBan(uid, name) {
       const reason = prompt(`封鎖原因（封鎖後 ${name} / ${uid} 將無法進入任何房間）：`, '違反社群規範');
       if (reason === null) return;
-      await set(ref(db, `global_bans/${uid}`), { name, reason, at: Date.now(), by: ALLOWED_EMAIL });
+      await set(ref(db, `global_bans/${uid}`), { name, reason, at: Date.now(), by: ST.adminEmail });
       for (const [rid, r] of Object.entries(ST.rooms)) if (r.players && r.players[uid]) await remove(ref(db, `rooms/${rid}/players/${uid}`));
       toast(`已全站封鎖 ${name} (${uid})`);
     }
