@@ -1702,6 +1702,36 @@
 /* #region v3-date-colors */
         /* ===== v3 PATCH：日期配色（方案 C）與今天標示 ===== */
         .upc-date-box { background: var(--accent) !important; color: #fff !important; }
+        .upc-date-col {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0.45rem;
+            flex-shrink: 0;
+        }
+        .upc-chat-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            width: 100%;
+            padding: 0.44rem 0.25rem;
+            border-radius: 10px;
+            border: 1.5px solid var(--accent);
+            background: var(--bg-card, #ffffff);
+            color: var(--accent);
+            font-size: 0.72rem;
+            font-weight: 800;
+            line-height: 1.1;
+            text-decoration: none;
+            transition: background 0.16s ease, color 0.16s ease, transform 0.12s ease;
+        }
+        .upc-chat-btn:hover {
+            background: var(--accent);
+            color: #ffffff;
+        }
+        .upc-chat-btn:active { transform: scale(0.96); }
         .upc-date-box.past { background: var(--text-tertiary) !important; }
         .upc-date-box > div { color: #fff !important; }
 

@@ -468,7 +468,7 @@ function renderLobbyList(list, totalOnline) {
         <div>
           <div class="rm-room-item-top">
             <div class="rm-room-item-name">${isLobby ? ic('lobby') : (isLocked ? ic('lock') : ic('globe'))}<span>${esc(cleanName)}</span></div>
-            <span class="rm-code-tag mono">${isLobby ? '常駐大廳' : esc(r.id)}</span>
+            <span class="rm-code-tag mono">${isLobby ? '常駐大廳' : (r.meta.isEventRoom ? '當日限定' : esc(r.id))}</span>
           </div>
           <div class="rm-room-meta">
             <span class="rm-tag">${r.playerCount} / ${maxP} 人</span>
@@ -2800,8 +2800,47 @@ async function initRoomsApp() {
   resolveClientIpSilent();
   startLobbyListener();
 
-  const inviteCode = (new URLSearchParams(window.location.search).get('room') || '').trim().toUpperCase();
-  if (inviteCode) setTimeout(() => attemptJoinRoom(inviteCode), 450);
+async function joinOrCreateEventRoom(eventCode, eventNameRaw) {
+  if (S.isGloballyBanned) return showToast('你的裝置已被網站管理員停權，無法進入房間');
+  const code = String(eventCode || '').trim().toUpperCase();
+  if (!/^EV\d{8}_\d+$/.test(code)) return;
+  const cleanName = String(eventNameRaw || '').trim().slice(0, 24) || '當日活動聊天室';
+  try {
+    const snap = await get(ref(db, `rooms/${code}`));
+    if (!snap.exists()) {
+      const now = serverNow();
+      await set(ref(db, `rooms/${code}/meta`), {
+        name: cleanName,
+        isPrivate: false,
+        isEventRoom: true,
+        passHash: '',
+        maxPlayers: 50,
+        hostUid: S.uid,
+        antiFlood: { windowSec: 5, maxMsgs: 4, muteSec: 10, blockDup: true, blockLinks: false },
+        createdAt: now,
+        updatedAt: now
+      });
+      await set(ref(db, `rooms/${code}/game`), { type: 'rps', phase: 'idle', mode: 'multi_score', maxHp: 3, round: 0 });
+      await enterRoom(code, 'public');
+      await pushSysMsg(code, `歡迎來到「${cleanName}」當日限定聊天室（上限 50 人）！`);
+      writeAuditLog(code, 'create_room', `自動建立當日活動房：${cleanName}`, { roomName: cleanName });
+      return;
+    }
+    await attemptJoinRoom(code);
+  } catch (e) {
+    showToast('進入活動聊天室失敗：' + (e.message || '連線異常'));
+  }
+}
+
+  const params = new URLSearchParams(window.location.search);
+  const eventRoomCode = (params.get('eventRoom') || '').trim().toUpperCase();
+  const eventRoomName = (params.get('eventName') || '').trim();
+  const inviteCode = (params.get('room') || '').trim().toUpperCase();
+  if (eventRoomCode && /^EV\d{8}_\d+$/.test(eventRoomCode)) {
+    setTimeout(() => joinOrCreateEventRoom(eventRoomCode, eventRoomName), 450);
+  } else if (inviteCode) {
+    setTimeout(() => attemptJoinRoom(inviteCode), 450);
+  }
 }
 
 // ===== 聚焦／背景狀態同步（綠點使用中 → 切背景 5 秒緩衝後平滑轉灰點暫離） =====

@@ -496,15 +496,24 @@ function renderUpcomingEventsBase() { renderAnnouncement();
             }
 
             const itemsToShow = S.showAllUpcoming ? future : future.slice(0, 3);
+            const dateSeq = {};
             listEl.innerHTML = itemsToShow.map(u => {
+                const dClean = String(u.date || '').replace(/\D/g, '').slice(0, 8);
+                dateSeq[dClean] = (dateSeq[dClean] || 0) + 1;
+                const isTodayEv = dClean === today;
+                const evRoomCode = `EV${dClean}_${dateSeq[dClean]}`;
+                const evShortName = String(u.name || '當日活動聊天室').replace(/\s+/g, ' ').trim().slice(0, 22);
                 const dFormat = formatUpcDate(u.date);
                 const formattedNote = formatNoteWithLinks(u.note);
                 return `
                   <div class="upc-row">
-                    <div class="upc-date-box">
-                      <div class="upc-date-m">${escapeHtml(dFormat.m)}月</div>
-                      <div class="upc-date-d">${escapeHtml(dFormat.d)}</div>
-                      <div class="upc-date-w" style="font-size:0.6rem; font-weight:800; line-height:1; margin-top:2px;">(${escapeHtml(dFormat.w)})</div>
+                    <div class="upc-date-col">
+                      <div class="upc-date-box">
+                        <div class="upc-date-m">${escapeHtml(dFormat.m)}月</div>
+                        <div class="upc-date-d">${escapeHtml(dFormat.d)}</div>
+                        <div class="upc-date-w" style="font-size:0.6rem; font-weight:800; line-height:1; margin-top:2px;">(${escapeHtml(dFormat.w)})</div>
+                      </div>
+                      ${isTodayEv ? `<a class="upc-chat-btn" href="rooms.html?eventRoom=${encodeURIComponent(evRoomCode)}&eventName=${encodeURIComponent(evShortName)}" title="進入本場當日限定聊天室（上限 50 人）"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>聊天室</span></a>` : ''}
                     </div>
                     <div class="upc-info">
                       <div class="upc-title">${escapeHtml(u.name)}</div>
