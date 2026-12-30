@@ -1,6 +1,6 @@
 // MANGO JUMP 即時連線房間（Beta v4 安全強化版）— Firebase 匿名驗證、密碼房獨立加密頻道、私訊伺服器端隔離、XSS 單引號防護
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import { getAuth, signInAnonymously, setPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { initializeAuth, signInAnonymously, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {
   getDatabase, ref, set, get, push, update, remove, onValue, onDisconnect, query, limitToLast, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
@@ -15,8 +15,9 @@ const FIREBASE_CONFIG = {
   appId: '1:933376879487:web:eb55c26228e67baf88084a'
 };
 
-const app = initializeApp(FIREBASE_CONFIG);
-const auth = getAuth(app);
+// 使用獨立命名 App + 純 sessionStorage 驗證，完全不碰 IndexedDB，避免與同瀏覽器 Google 管理員登入分頁衝突卡死
+const app = initializeApp(FIREBASE_CONFIG, 'mj-rooms-player');
+const auth = initializeAuth(app, { persistence: browserSessionPersistence });
 const db = getDatabase(app);
 
 // ===== 常數與身份 =====
@@ -2616,15 +2617,19 @@ async function initRoomsApp() {
     startTriviaMatch, pickTriviaAns, nextTriviaQuestion, resetCurrentGame
   });
 
+  renderIdentityUI();
   try {
-    // 使用 browserSessionPersistence：保留單人開雙分頁實測，同時擁有伺服器不可偽造的 auth.uid
-    await setPersistence(auth, browserSessionPersistence);
-    const cred = await signInAnonymously(auth);
-    S.uid = cred.user.uid;
+    const authUser = auth.currentUser || (await Promise.race([
+      signInAnonymously(auth).then(c => c.user),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('連線驗證逾時，請重新整理頁面')), 12000))
+    ]));
+    S.uid = authUser.uid;
     S.tag = uidToTag(S.uid);
   } catch (e) {
     const root = document.getElementById('lobby-rooms-list');
-    if (root) root.innerHTML = `<div class="rm-empty">連線驗證初始化失敗，請重新整理頁面（${esc(e.message)}）</div>`;
+    if (root) {
+      root.innerHTML = `<div class="rm-empty" style="line-height:1.7;">連線驗證初始化失敗（${esc(e.message)}）<br><button type="button" class="rm-chip-btn" style="margin-top:0.5rem;" onclick="location.reload()">重新嘗試連線</button></div>`;
+    }
     return;
   }
 
