@@ -957,3 +957,97 @@ html, body {
   color: #5B21B6;
 }
 .rm-dm-status.offline { background: rgba(120,113,108,0.14); color: var(--muted); }
+.rm-dm-game-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid #6D28D9;
+  background: #6D28D9;
+  color: #fff;
+  border-radius: 8px;
+  padding: 0.22rem 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.rm-dm-game-btn:hover { background: #5B21B6; }
+.rm-duel-pick-grid { display: grid; gap: 0.5rem; }
+.rm-duel-pick-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.18rem;
+  text-align: left;
+  border: 1px solid var(--border);
+  background: var(--subtle);
+  border-radius: 12px;
+  padding: 0.7rem 0.85rem;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.15s, background 0.15s;
+}
+.rm-duel-pick-card:hover { border-color: var(--accent); background: var(--accent-soft); }
+.rm-duel-pick-card strong { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.88rem; color: var(--text); }
+.rm-duel-pick-card span { font-size: 0.74rem; color: var(--muted); }
+
+/* 1 對 1 私訊內嵌精簡對戰面板 */
+.rm-dm-duel {
+  background: #FAF5FF;
+  border: 1px solid #DDD6FE;
+  border-radius: 12px;
+  padding: 0.65rem 0.75rem;
+  margin-bottom: 0.45rem;
+  flex-shrink: 0;
+}
+.rm-duel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-bottom: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #5B21B6;
+}
+.rm-duel-hp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.76rem;
+  font-weight: 800;
+  margin-bottom: 0.45rem;
+}
+.rm-duel-moves {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.38rem;
+}
+.rm-duel-move-btn {
+  border: 1px solid #C4B5FD;
+  background: #fff;
+  border-radius: 10px;
+  padding: 0.45rem 0.25rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--text);
+}
+.rm-duel-move-btn.picked { background: #6D28D9; color: #fff; border-color: #6D28D9; }
+.rm-duel-pad {
+  width: 100%;
+  border: none;
+  border-radius: 11px;
+  padding: 0.85rem 0.6rem;
+  font-size: 0.92rem;
+  font-weight: 900;
+  cursor: pointer;
+  font-family: inherit;
+  color: #fff;
+  background: #DC2626;
+}
+.rm-duel-pad.go { background: #16A34A; }
+.rm-duel-pad:disabled { opacity: 0.65; cursor: default; }

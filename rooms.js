@@ -177,6 +177,7 @@ const S = {
   dmTarget: null,
   publicMsgs: [],
   dmMsgsByPair: {},
+  dmDuelByPair: {},
   activeChannel: 'public',
   dmThreads: {},
   dmReadTs: {},
@@ -753,8 +754,28 @@ function syncDmListeners() {
     const dq = query(ref(db, `dms/${S.roomId}/${pair}`), limitToLast(40));
     S.unsubDmMap[pair] = onValue(dq, snap => {
       const val = snap.val() || {};
+      const duelObj = val._duel || null;
+      const prevDuel = S.dmDuelByPair[pair] || null;
+      S.dmDuelByPair[pair] = duelObj;
+
+      // 若對方發來新的 1v1 私訊小遊戲邀請，自動展開該私訊分頁並輕提示
+      if (duelObj && duelObj.phase === 'invite' && duelObj.toUid === S.uid && (!prevDuel || prevDuel.id !== duelObj.id)) {
+        const pObj = (S.roomData && S.roomData.players && S.roomData.players[peerUid]) || null;
+        const peerName = (pObj && pObj.name) || duelObj.fromName || '房內成員';
+        S.dmThreads[peerUid] = {
+          uid: peerUid,
+          name: peerName,
+          color: (pObj && pObj.color) || '#6D28D9',
+          tag: (pObj && pObj.tag) || uidToTag(peerUid),
+          closed: false,
+          lastTs: serverNow()
+        };
+        showToast(`「${peerName}」在私訊邀請你玩 ${GAME_NAMES[duelObj.type] || '雙人遊戲'}！`);
+      }
+
       // 僅接收本次進房後的即時私訊，並與本機暫存合併（換裝置即不顯示歷史私訊）
       const liveMsgs = Object.entries(val)
+        .filter(([k]) => k !== '_duel')
         .map(([k, v]) => Object.assign({ id: 'dm_' + k }, v))
         .filter(m => {
           if ((m.ts || 0) < (S.joinedAtMs - 3000)) return false;
@@ -932,6 +953,331 @@ function renderCombinedMessages() {
     renderChatMessages(dms, peerUid);
   }
   renderChannelBar();
+  renderDmDuelPanel();
+}
+
+// ===== 1 對 1 私訊內嵌雙人小遊戲（免房主、大廳與子房皆可 2 人私下開玩） =====
+export function openDmDuelModal() {
+  if (!S.roomId || !S.activeChannel || S.activeChannel === 'public') return;
+  const pObj = S.roomData && S.roomData.players && S.roomData.players[S.activeChannel];
+  if (!pObj || !pObj.name) return showToast('對方目前已離開房間，無法發起對戰');
+  document.getElementById('dm-duel-modal').style.display = 'flex';
+}
+export function closeDmDuelModal() {
+  document.getElementById('dm-duel-modal').style.display = 'none';
+}
+
+export async function proposeDmDuel(type) {
+  closeDmDuelModal();
+  if (!S.roomId || !S.activeChannel || S.activeChannel === 'public') return;
+  const peerUid = S.activeChannel;
+  const pObj = S.roomData && S.roomData.players && S.roomData.players[peerUid];
+  const peerName = (pObj && pObj.name) || (S.dmThreads[peerUid] && S.dmThreads[peerUid].name) || '對方';
+  const pair = dmPairId(S.uid, peerUid);
+  const now = serverNow();
+  await set(ref(db, `dms/${S.roomId}/${pair}/_duel`), {
+    id: 'd_' + now,
+    type,
+    phase: 'invite',
+    fromUid: S.uid,
+    fromName: S.name,
+    toUid: peerUid,
+    toName: peerName,
+    ts: now
+  }).catch(() => {});
+  showToast(`已向「${peerName}」發起 ${GAME_NAMES[type] || '雙人遊戲'} 邀請`);
+}
+
+export async function dismissDmDuel() {
+  if (!S.roomId || !S.activeChannel || S.activeChannel === 'public') return;
+  const pair = dmPairId(S.uid, S.activeChannel);
+  await remove(ref(db, `dms/${S.roomId}/${pair}/_duel`)).catch(() => {});
+}
+
+export async function acceptDmDuel() {
+  if (!S.roomId || !S.activeChannel || S.activeChannel === 'public') return;
+  const peerUid = S.activeChannel;
+  const pair = dmPairId(S.uid, peerUid);
+  const d = S.dmDuelByPair[pair];
+  if (!d) return;
+  await launchDmDuelRound(pair, d.type, d.fromUid, d.fromName, d.toUid, d.toName);
+}
+
+async function launchDmDuelRound(pair, type, u1, n1, u2, n2) {
+  const now = serverNow();
+  const base = { id: 'd_' + now, type, fromUid: u1, fromName: n1, toUid: u2, toName: n2, names: { [u1]: n1, [u2]: n2 }, ts: now };
+  if (type === 'rps') {
+    await set(ref(db, `dms/${S.roomId}/${pair}/_duel`), Object.assign(base, {
+      phase: 'choosing', round: 1, hp: { [u1]: 3, [u2]: 3 }, deadline: now + 5200, choices: null, lastMsg: ''
+    }));
+  } else if (type === 'bomb') {
+    const secret = 2 + Math.floor(Math.random() * 98);
+    await set(ref(db, `dms/${S.roomId}/${pair}/_duel`), Object.assign(base, {
+      phase: 'playing', low: 1, high: 100, secret, turnUid: Math.random() < 0.5 ? u1 : u2, turnDeadline: now + 15500, lastMsg: '請輪流輸入數字避開爆彈！'
+    }));
+  } else if (type === 'reflex') {
+    const delay = 2200 + Math.floor(Math.random() * 2600);
+    await set(ref(db, `dms/${S.roomId}/${pair}/_duel`), Object.assign(base, {
+      phase: 'live', goAt: now + delay, taps: null, lastMsg: ''
+    }));
+  }
+}
+
+export async function pickDmRps(move) {
+  if (!S.roomId || !S.activeChannel || S.activeChannel === 'public') return;
+  const pair = dmPairId(S.uid, S.activeChannel);
+  const d = S.dmDuelByPair[pair];
+  if (!d || d.type !== 'rps' || d.phase !== 'choosing') return;
+  if (d.choices && d.choices[S.uid]) return;
+  await set(ref(db, `dms/${S.roomId}/${pair}/_duel/choices/${S.uid}`), move).catch(() => {});
+}
+
+export async function nextDmRpsRound() {
+  if (!S.roomId || !S.activeChannel || S.activeChannel === 'public') return;
+  const pair = dmPairId(S.uid, S.activeChannel);
+  const d = S.dmDuelByPair[pair];
+  if (!d || d.type !== 'rps' || d.phase !== 'result') return;
+  await update(ref(db, `dms/${S.roomId}/${pair}/_duel`), {
+    phase: 'choosing', round: (d.round || 1) + 1, deadline: serverNow() + 5200, choices: null
+  }).catch(() => {});
+}
+
+export async function submitDmBombGuess(valOverride = null) {
+  if (!S.roomId || !S.activeChannel || S.activeChannel === 'public') return;
+  const pair = dmPairId(S.uid, S.activeChannel);
+  const d = S.dmDuelByPair[pair];
+  if (!d || d.type !== 'bomb' || d.phase !== 'playing' || d.turnUid !== S.uid) return;
+  const inp = document.getElementById('dm-bomb-inp');
+  const num = valOverride !== null ? valOverride : parseInt(inp && inp.value, 10);
+  if (!Number.isFinite(num) || num <= d.low || num >= d.high) {
+    return showToast(`請輸入 ${d.low + 1} 到 ${d.high - 1} 之間的整數`);
+  }
+  const otherUid = d.fromUid === S.uid ? d.toUid : d.fromUid;
+  const names = d.names || {};
+  if (num === d.secret) {
+    await update(ref(db, `dms/${S.roomId}/${pair}/_duel`), {
+      phase: 'over', winnerUid: otherUid, lastMsg: `💥 ${names[S.uid] || S.name} 猜中爆彈 ${num}！${names[otherUid] || '對方'} 獲勝！`
+    }).catch(() => {});
+  } else {
+    const nextLow = num < d.secret ? num : d.low;
+    const nextHigh = num > d.secret ? num : d.high;
+    await update(ref(db, `dms/${S.roomId}/${pair}/_duel`), {
+      low: nextLow, high: nextHigh, turnUid: otherUid, turnDeadline: serverNow() + 15500,
+      lastMsg: `${names[S.uid] || S.name} 猜了 ${num} → 範圍縮為 ${nextLow}～${nextHigh}`
+    }).catch(() => {});
+  }
+}
+
+export async function tapDmReflex() {
+  if (!S.roomId || !S.activeChannel || S.activeChannel === 'public') return;
+  const pair = dmPairId(S.uid, S.activeChannel);
+  const d = S.dmDuelByPair[pair];
+  if (!d || d.type !== 'reflex' || d.phase !== 'live') return;
+  if (d.taps && d.taps[S.uid]) return;
+  const now = serverNow();
+  const ms = now < (d.goAt || 0) ? -1 : Math.max(1, Math.round(now - d.goAt));
+  await set(ref(db, `dms/${S.roomId}/${pair}/_duel/taps/${S.uid}`), ms).catch(() => {});
+}
+
+export async function rematchDmDuel() {
+  if (!S.roomId || !S.activeChannel || S.activeChannel === 'public') return;
+  const pair = dmPairId(S.uid, S.activeChannel);
+  const d = S.dmDuelByPair[pair];
+  if (!d) return;
+  await launchDmDuelRound(pair, d.type, d.fromUid, d.fromName, d.toUid, d.toName);
+}
+
+function renderDmDuelPanel() {
+  const panel = document.getElementById('dm-duel-panel');
+  if (!panel) return;
+  if (!S.roomId || !S.activeChannel || S.activeChannel === 'public') {
+    panel.style.display = 'none';
+    return;
+  }
+  const peerUid = S.activeChannel;
+  const pair = dmPairId(S.uid, peerUid);
+  const d = S.dmDuelByPair[pair];
+  if (!d) {
+    panel.style.display = 'none';
+    panel.innerHTML = '';
+    return;
+  }
+  panel.style.display = 'block';
+  const gTitle = GAME_NAMES[d.type] || '雙人遊戲';
+  const names = d.names || { [d.fromUid]: d.fromName, [d.toUid]: d.toName };
+  const myName = names[S.uid] || S.name;
+  const peerName = names[peerUid] || '對方';
+
+  if (d.phase === 'invite') {
+    const isSender = d.fromUid === S.uid;
+    panel.innerHTML = `
+      <div class="rm-duel-head">
+        <span>${ic('gamepad', 'sm')} ${esc(gTitle)}（1v1 私訊對戰）</span>
+        <button type="button" class="rm-chip-btn" style="padding:0.15rem 0.45rem;" onclick="dismissDmDuel()">${isSender ? '取消' : '婉拒'}</button>
+      </div>
+      <div style="font-size:0.8rem;color:var(--text);display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+        <span>${isSender ? `已發送邀請，等待「${esc(peerName)}」接受...` : `「${esc(peerName)}」邀請你玩 ${esc(gTitle)}！`}</span>
+        ${!isSender ? `<button type="button" class="rm-dm-game-btn" onclick="acceptDmDuel()">接受開戰</button>` : ''}
+      </div>`;
+    return;
+  }
+
+  if (d.type === 'rps') {
+    const hp = d.hp || {};
+    const myHp = Math.max(0, hp[S.uid] ?? 3), opHp = Math.max(0, hp[peerUid] ?? 3);
+    const hearts = n => '♥'.repeat(n) + '♡'.repeat(Math.max(0, 3 - n));
+    if (d.phase === 'choosing') {
+      const rem = Math.max(0, Math.ceil(((d.deadline || 0) - serverNow()) / 1000));
+      const myPick = d.choices && d.choices[S.uid];
+      panel.innerHTML = `
+        <div class="rm-duel-head">
+          <span>${ic('hand', 'sm')} 猜拳 1v1・第 ${d.round || 1} 回合</span>
+          <span class="mono" id="dm-duel-timer" style="color:var(--accent);">${rem} 秒</span>
+        </div>
+        <div class="rm-duel-hp-row">
+          <span>我：<span style="color:#DC2626;">${hearts(myHp)}</span></span>
+          <span>${esc(peerName)}：<span style="color:#DC2626;">${hearts(opHp)}</span></span>
+        </div>
+        <div class="rm-duel-moves">
+          <button type="button" class="rm-duel-move-btn ${myPick === 'rock' ? 'picked' : ''}" ${myPick ? 'disabled' : ''} onclick="pickDmRps('rock')">✊ 石頭</button>
+          <button type="button" class="rm-duel-move-btn ${myPick === 'scissors' ? 'picked' : ''}" ${myPick ? 'disabled' : ''} onclick="pickDmRps('scissors')">✌️ 剪刀</button>
+          <button type="button" class="rm-duel-move-btn ${myPick === 'paper' ? 'picked' : ''}" ${myPick ? 'disabled' : ''} onclick="pickDmRps('paper')">🖐️ 布</button>
+        </div>`;
+      return;
+    }
+    if (d.phase === 'result') {
+      panel.innerHTML = `
+        <div class="rm-duel-head">
+          <span>${ic('hand', 'sm')} 猜拳 1v1・回合結果</span>
+          <button type="button" class="rm-chip-btn" style="padding:0.15rem 0.45rem;" onclick="dismissDmDuel()">收合</button>
+        </div>
+        <div class="rm-duel-hp-row">
+          <span>我：<span style="color:#DC2626;">${hearts(myHp)}</span></span>
+          <span>${esc(peerName)}：<span style="color:#DC2626;">${hearts(opHp)}</span></span>
+        </div>
+        <div style="font-size:0.8rem;font-weight:800;margin-bottom:0.45rem;">${esc(d.lastMsg || '')}</div>
+        <button type="button" class="rm-dm-game-btn" style="width:100%;justify-content:center;padding:0.42rem;" onclick="nextDmRpsRound()">下一回合</button>`;
+      return;
+    }
+  }
+
+  if (d.type === 'bomb' && d.phase === 'playing') {
+    const myTurn = d.turnUid === S.uid;
+    const rem = Math.max(0, Math.ceil(((d.turnDeadline || 0) - serverNow()) / 1000));
+    panel.innerHTML = `
+      <div class="rm-duel-head">
+        <span>${ic('target', 'sm')} 終極密碼 1v1（範圍 ${d.low} ～ ${d.high}）</span>
+        <span class="mono" id="dm-duel-timer" style="color:var(--accent);">${rem} 秒</span>
+      </div>
+      <div style="font-size:0.76rem;color:var(--muted);margin-bottom:0.4rem;">${esc(d.lastMsg || '')}</div>
+      ${myTurn
+        ? `<div style="display:flex;gap:0.4rem;">
+            <input type="number" id="dm-bomb-inp" class="rm-input mono" min="${d.low + 1}" max="${d.high - 1}" placeholder="輸入 ${d.low + 1}～${d.high - 1}" onkeydown="if(event.key==='Enter') submitDmBombGuess()">
+            <button type="button" class="rm-dm-game-btn" onclick="submitDmBombGuess()">猜！</button>
+          </div>`
+        : `<div style="font-size:0.8rem;font-weight:800;color:#5B21B6;">輪到「${esc(peerName)}」猜數字中...</div>`}`;
+    return;
+  }
+
+  if (d.type === 'reflex' && d.phase === 'live') {
+    const isGo = serverNow() >= (d.goAt || 0);
+    const myTap = d.taps && d.taps[S.uid];
+    panel.innerHTML = `
+      <div class="rm-duel-head">
+        <span>${ic('zap', 'sm')} 開圈反應王 1v1</span>
+        <button type="button" class="rm-chip-btn" style="padding:0.15rem 0.45rem;" onclick="dismissDmDuel()">取消</button>
+      </div>
+      <button type="button" id="dm-reflex-pad" class="rm-duel-pad ${isGo ? 'go' : ''}" ${myTap !== undefined ? 'disabled' : ''} onclick="tapDmReflex()">
+        ${myTap !== undefined ? (myTap < 0 ? '偷跑犯規！等待結算...' : `已按下：${myTap} ms！等待對方...`) : (isGo ? '🔥 開圈！快按！' : '等待畫面變綠（別偷跑）...')}
+      </button>`;
+    return;
+  }
+
+  // 結算畫面（三款遊戲共用）
+  panel.innerHTML = `
+    <div class="rm-duel-head">
+      <span>${ic('crown', 'sm')} ${esc(gTitle)}・對戰結束</span>
+      <button type="button" class="rm-chip-btn" style="padding:0.15rem 0.45rem;" onclick="dismissDmDuel()">收合</button>
+    </div>
+    <div style="font-size:0.84rem;font-weight:800;color:var(--text);margin-bottom:0.5rem;">${esc(d.lastMsg || (d.winnerUid === S.uid ? `${myName} 獲勝！` : `${peerName} 獲勝！`))}</div>
+    <div style="display:flex;gap:0.4rem;">
+      <button type="button" class="rm-dm-game-btn" style="flex:1;justify-content:center;padding:0.4rem;" onclick="rematchDmDuel()">再來一局</button>
+      <button type="button" class="rm-chip-btn" onclick="openDmDuelModal()">換別款</button>
+    </div>`;
+}
+
+function tickDmDuel(now) {
+  if (!S.roomId || !S.activeChannel || S.activeChannel === 'public') return;
+  const peerUid = S.activeChannel;
+  const pair = dmPairId(S.uid, peerUid);
+  const d = S.dmDuelByPair[pair];
+  if (!d) return;
+  const isResolver = d.fromUid === S.uid || !(S.roomData && S.roomData.players && S.roomData.players[d.fromUid]);
+
+  if (d.type === 'rps' && d.phase === 'choosing') {
+    const remMs = (d.deadline || 0) - now;
+    const tEl = document.getElementById('dm-duel-timer');
+    if (tEl) tEl.textContent = `${Math.max(0, Math.ceil(remMs / 1000))} 秒`;
+    const rKey = `${d.id}_${d.round}`;
+    const choices = d.choices || {};
+    if (remMs <= 0 && !choices[S.uid] && S._dmRpsAuto !== rKey) {
+      S._dmRpsAuto = rKey;
+      pickDmRps(randMove());
+    }
+    if (isResolver && ((choices[d.fromUid] && choices[d.toUid]) || remMs <= -800) && S._dmRpsRes !== rKey) {
+      S._dmRpsRes = rKey;
+      const m1 = choices[d.fromUid] || randMove(), m2 = choices[d.toUid] || randMove();
+      const hp = Object.assign({ [d.fromUid]: 3, [d.toUid]: 3 }, d.hp || {});
+      const names = d.names || { [d.fromUid]: d.fromName, [d.toUid]: d.toName };
+      let msg = `${names[d.fromUid]} ${MOVES[m1].emoji} vs ${names[d.toUid]} ${MOVES[m2].emoji} → `;
+      if (m1 === m2) {
+        msg += '平手！';
+      } else if (MOVES[m1].beats === m2) {
+        hp[d.toUid] = Math.max(0, (hp[d.toUid] || 3) - 1);
+        msg += `${names[d.fromUid]} 贏得本回合！`;
+      } else {
+        hp[d.fromUid] = Math.max(0, (hp[d.fromUid] || 3) - 1);
+        msg += `${names[d.toUid]} 贏得本回合！`;
+      }
+      const over = hp[d.fromUid] <= 0 || hp[d.toUid] <= 0;
+      const winnerUid = hp[d.fromUid] <= 0 ? d.toUid : (hp[d.toUid] <= 0 ? d.fromUid : '');
+      if (over) msg += ` 🏆 ${names[winnerUid]} 獲得最終勝利！`;
+      update(ref(db, `dms/${S.roomId}/${pair}/_duel`), { phase: over ? 'over' : 'result', hp, winnerUid, lastMsg: msg }).catch(() => {});
+    }
+  } else if (d.type === 'bomb' && d.phase === 'playing') {
+    const remMs = (d.turnDeadline || 0) - now;
+    const tEl = document.getElementById('dm-duel-timer');
+    if (tEl) tEl.textContent = `${Math.max(0, Math.ceil(remMs / 1000))} 秒`;
+    const bKey = `${d.id}_${d.low}_${d.high}_${d.turnUid}`;
+    if (remMs <= 0 && d.turnUid === S.uid && S._dmBombAuto !== bKey) {
+      S._dmBombAuto = bKey;
+      submitDmBombGuess(d.low + 1 + Math.floor(Math.random() * Math.max(1, d.high - d.low - 1)));
+    }
+  } else if (d.type === 'reflex' && d.phase === 'live') {
+    const pad = document.getElementById('dm-reflex-pad');
+    if (pad && !pad.disabled && now >= (d.goAt || 0) && !pad.classList.contains('go')) {
+      pad.classList.add('go');
+      pad.textContent = '🔥 開圈！快按！';
+    }
+    const taps = d.taps || {};
+    const t1 = taps[d.fromUid], t2 = taps[d.toUid];
+    const both = t1 !== undefined && t2 !== undefined;
+    const oneFoul = (t1 !== undefined && t1 < 0) || (t2 !== undefined && t2 < 0);
+    const timedOut = now > (d.goAt || 0) + 4500 && (t1 !== undefined || t2 !== undefined);
+    if (isResolver && (both || oneFoul || timedOut) && S._dmRefRes !== d.id) {
+      S._dmRefRes = d.id;
+      const names = d.names || { [d.fromUid]: d.fromName, [d.toUid]: d.toName };
+      let winnerUid = '', msg = '';
+      if (t1 !== undefined && t1 < 0) { winnerUid = d.toUid; msg = `${names[d.fromUid]} 偷跑犯規！🏆 ${names[d.toUid]} 獲勝！`; }
+      else if (t2 !== undefined && t2 < 0) { winnerUid = d.fromUid; msg = `${names[d.toUid]} 偷跑犯規！🏆 ${names[d.fromUid]} 獲勝！`; }
+      else {
+        const s1 = t1 !== undefined ? t1 : 99999, s2 = t2 !== undefined ? t2 : 99999;
+        winnerUid = s1 <= s2 ? d.fromUid : d.toUid;
+        msg = `${names[d.fromUid]} (${t1 !== undefined ? t1 + 'ms' : '逾時'}) vs ${names[d.toUid]} (${t2 !== undefined ? t2 + 'ms' : '逾時'}) → 🏆 ${names[winnerUid]} 獲勝！`;
+      }
+      update(ref(db, `dms/${S.roomId}/${pair}/_duel`), { phase: 'over', winnerUid, lastMsg: msg }).catch(() => {});
+    }
+  }
 }
 
 function cleanupRoomLocal() {
@@ -956,6 +1302,9 @@ function cleanupRoomLocal() {
   S._chatScrolledInit = false;
   const chBar = document.getElementById('chat-channel-bar');
   if (chBar) { chBar.style.display = 'none'; chBar.innerHTML = ''; }
+  const duelPanel = document.getElementById('dm-duel-panel');
+  if (duelPanel) { duelPanel.style.display = 'none'; duelPanel.innerHTML = ''; }
+  S.dmDuelByPair = {};
   closeMembersModal();
   closeBotCheckModal();
   document.getElementById('invite-modal').style.display = 'none';
@@ -2155,18 +2504,8 @@ export async function resetCurrentGame() {
 function onRoomTick() {
   const r = S.roomData;
   if (!r) return;
-  if (isLobbyRoom() && S.roomData && S.roomData.meta && S.roomData.meta.readOnly && !isHost()) {
-    return showToast('🌙 官方大廳目前為休館唯讀狀態，暫停發言');
-  }
-  if (S.dmTarget) {
-    const tObj = S.roomData && S.roomData.players && S.roomData.players[S.dmTarget.uid];
-    if (tObj && tObj.blockDm) {
-      clearDmTarget();
-      return showToast('🔕 對方已開啟「拒收私訊」，無法傳送私訊');
-    }
-  }
-
   const now = serverNow();
+  tickDmDuel(now);
 
   // 大廳 15 秒投票踢人倒數與結算
   if (isLobbyRoom() && r.voteKick && r.voteKick.active) {
@@ -2269,6 +2608,7 @@ async function initRoomsApp() {
     openRoomSettingsModal, closeRoomSettingsModal, saveRoomSettings,
     openMembersModal, closeMembersModal, openUserActionModal, closeUserActionModal, toggleBlockDm, toggleMuteUser, reportUserToAdmin, startDmWith, clearDmTarget, switchChatChannel, closeDmThread, transferHost, kickMember,
     openSaveChatModal, closeSaveChatModal, downloadSeenChatTxt,
+    openDmDuelModal, closeDmDuelModal, proposeDmDuel, dismissDmDuel, acceptDmDuel, pickDmRps, nextDmRpsRound, submitDmBombGuess, tapDmReflex, rematchDmDuel,
     requestLobbyVoteKick, closeBotCheckModal, submitBotCheck, castLobbyVote,
     sendDirectRpsInvite, respondGameInvite, joinCurrentRecruit, sendChatMessage, sendQuickChat,
     selectRoomGame, setRpsConfig, startRpsMatch, nextRpsRound, pickRpsMove,
