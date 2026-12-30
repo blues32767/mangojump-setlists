@@ -607,14 +607,28 @@ export async function confirmPassJoin() {
 
 // ===== 進入／離開房間 =====
 function isLobbyRoom() { return S.roomId === LOBBY_ROOM_ID; }
+function isEventRoom() { return Boolean(S.roomData && S.roomData.meta && S.roomData.meta.isEventRoom); }
 function isRoomAdmin(uid = S.uid) {
   const r = S.roomData;
   if (!r) return false;
   if (isLobbyRoom() && S.lobbyAdmins && S.lobbyAdmins[uid]) return true;
-  if (!isLobbyRoom() && r.meta && r.meta.hostUid === uid) return true;
+  if (!isLobbyRoom() && !isEventRoom() && r.meta && r.meta.hostUid === uid) return true;
   return false;
 }
 function isHost() { return isRoomAdmin(S.uid); }
+// 遊戲操作權限：自建房由房主操作；當日限定活動房在空閒（idle）時所有人皆可開局，開局後鎖定由發起人主持至本局結束（發起人離線自動交棒）
+function canControlGame() {
+  if (isLobbyRoom()) return false;
+  if (!isEventRoom()) return isHost();
+  if (S.roomData && S.roomData.meta && S.roomData.meta.allowGames === false) return false;
+  const g = S.roomData && S.roomData.game;
+  if (!g || !g.phase || g.phase === 'idle') return true;
+  if (g.startedBy === S.uid) return true;
+  const pMap = (S.roomData && S.roomData.players) || {};
+  if (g.startedBy && pMap[g.startedBy] && pMap[g.startedBy].name) return false;
+  const firstOnline = getSortedPlayers()[0];
+  return Boolean(firstOnline && firstOnline.uid === S.uid);
+}
 
 async function registerRoomPresence(roomId) {
   if (!roomId || !S.uid) return;
@@ -737,7 +751,7 @@ async function enterRoom(roomId, channelKey = 'public') {
 
 function ensureHostAlive() {
   const r = S.roomData;
-  if (!r || !r.meta || !r.players || isLobbyRoom()) return;
+  if (!r || !r.meta || !r.players || isLobbyRoom() || r.meta.isEventRoom) return;
   const players = Object.values(r.players).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
   if (!players.length) return;
   if (!r.players[r.meta.hostUid] && players[0].uid === S.uid) {
@@ -1488,8 +1502,15 @@ function renderRoomBar() {
   const isLive = Boolean(r.game && r.game.phase && r.game.phase !== 'idle');
   const dot = document.getElementById('game-live-dot');
   if (dot) dot.style.display = (!isLobbyRoom() && isLive) ? 'inline-block' : 'none';
+  const gameTabBtn = document.getElementById('mtab-game');
+  const optOutEl = document.getElementById('chk-no-game') && document.getElementById('chk-no-game').closest('.rm-optout-pill');
+  const gamesDisabled = isLobbyRoom() || (isEventRoom() && r.meta.allowGames === false);
+  if (gameTabBtn) gameTabBtn.style.display = gamesDisabled ? 'none' : 'inline-flex';
+  if (optOutEl) optOutEl.style.display = gamesDisabled ? 'none' : 'inline-flex';
+  if (gamesDisabled && S.roomViewMode === 'game') setRoomViewMode('chat');
+
   const setBtn = document.getElementById('btn-room-settings');
-  if (setBtn) setBtn.style.display = (!isLobbyRoom() && isHost()) ? 'inline-block' : 'none';
+  if (setBtn) setBtn.style.display = (!isLobbyRoom() && !isEventRoom() && isHost()) ? 'inline-block' : 'none';
   document.querySelectorAll('#rm-game-tabs .rm-gtab').forEach(b => b.classList.toggle('active', b.dataset.game === curGame));
   updateDmTargetStatusBar();
 }
@@ -2124,8 +2145,11 @@ function renderChatMessages(arr, dmPeerUid = null) {
     }
     return true;
   });
-  // 大廳公頻不顯示進房前的舊對話（可由超管在大廳設定開關）
-  const hideHist = !dmPeerUid && isLobbyRoom() && (!S.roomData || !S.roomData.meta || S.roomData.meta.hideHistory !== false);
+  // 大廳公頻（或超管開啟不留歷史之活動房）不顯示進房前的舊對話
+  const hideHist = !dmPeerUid && (
+    (isLobbyRoom() && (!S.roomData || !S.roomData.meta || S.roomData.meta.hideHistory !== false))
+    || (isEventRoom() && S.roomData && S.roomData.meta && S.roomData.meta.hideHistory === true)
+  );
   if (hideHist) {
     visible = visible.filter(m => (m.ts || 0) >= (S.joinedAtMs - 1500));
   }
@@ -2180,13 +2204,13 @@ function renderChatMessages(arr, dmPeerUid = null) {
 // ===== 遊戲切換 & 7 秒招募共用心臟 =====
 export async function selectRoomGame(type) {
   if (!S.roomId || isLobbyRoom()) return;
-  if (!isHost()) return showToast('目前由房主切換遊戲模式');
+  if (!canControlGame()) return showToast(isEventRoom() ? '目前有進行中的遊戲，結束後即可切換' : '目前由房主切換遊戲模式');
   await set(ref(db, `rooms/${S.roomId}/game`), { type, phase: 'idle', mode: type === 'rps' ? 'multi_score' : '', maxHp: 3, round: 0 });
-  await pushSysMsg(S.roomId, `房主切換為「${GAME_NAMES[type] || type}」`);
+  await pushSysMsg(S.roomId, `${isEventRoom() ? S.name : '房主'} 切換為「${GAME_NAMES[type] || type}」`);
 }
 
 export async function beginGameRecruit(type, extra = {}) {
-  if (!S.roomId || !isHost() || isLobbyRoom()) return;
+  if (!S.roomId || !canControlGame() || isLobbyRoom()) return;
   const eligible = getEligibleGamePlayers();
   const minNeeded = (type === 'rps' || type === 'bomb') ? 2 : 1;
   if (eligible.length < minNeeded) return showToast(`至少需要 ${minNeeded} 位可參賽玩家`);
@@ -2304,7 +2328,7 @@ function rpsBeats(a, b) {
 
 function renderRpsStage(root, g) {
   const eligible = getEligibleGamePlayers();
-  const host = isHost();
+  const host = canControlGame();
   const mode = g.mode || 'multi_score';
   const maxHp = g.maxHp || 3;
 
@@ -2409,13 +2433,13 @@ function renderRpsStage(root, g) {
   `;
 }
 
-export async function setRpsConfig(key, val) { if (S.roomId && isHost()) await update(ref(db, `rooms/${S.roomId}/game`), { [key]: val }); }
+export async function setRpsConfig(key, val) { if (S.roomId && canControlGame()) await update(ref(db, `rooms/${S.roomId}/game`), { [key]: val }); }
 export async function startRpsMatch() {
   const g = (S.roomData && S.roomData.game) || {};
   await beginGameRecruit('rps', { mode: g.mode || 'multi_score', maxHp: g.maxHp || 3 });
 }
 export async function nextRpsRound() {
-  if (!S.roomId || !isHost() || !S.roomData || !S.roomData.game) return;
+  if (!S.roomId || !canControlGame() || !S.roomData || !S.roomData.game) return;
   const g = S.roomData.game;
   await update(ref(db, `rooms/${S.roomId}/game`), {
     phase: 'choosing', round: (g.round || 1) + 1, deadline: serverNow() + 5200, choices: null, lastResult: null
@@ -2462,7 +2486,7 @@ async function resolveRpsRoundHost(g) {
 
 // ===== 遊戲 2：終極密碼 =====
 function renderBombStage(root, g) {
-  const eligible = getEligibleGamePlayers(), host = isHost(), pMap = (S.roomData && S.roomData.players) || {};
+  const eligible = getEligibleGamePlayers(), host = canControlGame(), pMap = (S.roomData && S.roomData.players) || {};
   if (!g.phase || g.phase === 'idle') {
     const canStart = eligible.length >= 2;
     root.innerHTML = `
@@ -2511,7 +2535,7 @@ export async function submitBombGuess(forcedVal = null) {
 
 // ===== 遊戲 3：開圈反應王 =====
 function renderReflexStage(root, g) {
-  const host = isHost(), pMap = (S.roomData && S.roomData.players) || {}, results = g.results || {}, myRes = results[S.uid];
+  const host = canControlGame(), pMap = (S.roomData && S.roomData.players) || {}, results = g.results || {}, myRes = results[S.uid];
   if (!g.phase || g.phase === 'idle') {
     root.innerHTML = `
       <div class="rm-card-title" style="margin-bottom:0.2rem;">⚡ 開圈反應王（7 秒招募）</div>
@@ -2549,7 +2573,7 @@ async function ensureTriviaBank() {
   return S.triviaBank;
 }
 function renderTriviaStage(root, g) {
-  const host = isHost(), pMap = (S.roomData && S.roomData.players) || {};
+  const host = canControlGame(), pMap = (S.roomData && S.roomData.players) || {};
   if (!g.phase || g.phase === 'idle') {
     root.innerHTML = `
       <div class="rm-card-title" style="margin-bottom:0.2rem;">🎵 芒果醬極速搶答（7 秒招募）</div>
@@ -2587,7 +2611,7 @@ async function resolveTriviaHost(g) {
   await update(ref(db, `rooms/${S.roomId}/game`), { phase: 'reveal', scores, names });
 }
 export async function nextTriviaQuestion() {
-  if (!S.roomId || !isHost() || !S.roomData || !S.roomData.game) return;
+  if (!S.roomId || !canControlGame() || !S.roomData || !S.roomData.game) return;
   const g = S.roomData.game, nextIdx = (g.qIdx || 0) + 1;
   if (nextIdx >= (g.totalQs || 5)) {
     await update(ref(db, `rooms/${S.roomId}/game`), { phase: 'finished' });
@@ -2603,7 +2627,7 @@ export async function nextTriviaQuestion() {
   });
 }
 export async function resetCurrentGame() {
-  if (!S.roomId || !isHost()) return;
+  if (!S.roomId || !canControlGame()) return;
   const type = (S.roomData && S.roomData.game && S.roomData.game.type) || 'rps';
   await set(ref(db, `rooms/${S.roomId}/game`), { type, phase: 'idle', mode: 'multi_score', maxHp: 3, round: 0 });
 }
@@ -2638,7 +2662,7 @@ function onRoomTick() {
     const remMs = (g.recruitDeadline || 0) - now;
     const el = document.getElementById('recruit-timer-num');
     if (el) el.textContent = String(Math.max(0, Math.ceil(remMs / 1000)));
-    if (isHost()) {
+    if (canControlGame()) {
       const eligible = getEligibleGamePlayers();
       const joined = g.joined || {}, declined = g.declined || {};
       const allResponded = eligible.length > 0 && eligible.every(p => Boolean(joined[p.uid] || declined[p.uid]));
@@ -2662,7 +2686,7 @@ function onRoomTick() {
       pickRpsMove(m, true);
       showToast(`時間到！系統隨機幫你出 ${MOVES[m].emoji} ${MOVES[m].label}`);
     }
-    if (isHost()) {
+    if (canControlGame()) {
       const allPicked = activeUids.length > 0 && activeUids.every(u => Boolean(choices[u]));
       if ((allPicked || remMs <= -700) && S._resolvingRps !== roundKey) {
         S._resolvingRps = roundKey;
@@ -2676,7 +2700,7 @@ function onRoomTick() {
     const el = document.getElementById('bomb-timer-tag');
     if (el) el.textContent = `${Math.max(0, Math.ceil(remMs / 1000))} 秒`;
     const order = g.order || [], turnUid = order[(g.turnIdx || 0) % Math.max(1, order.length)], turnKey = `${g.turnIdx}_${g.turnDeadline}`;
-    if (remMs <= 0 && (turnUid === S.uid || (isHost() && remMs <= -1000)) && S.bombAutoSentTurn !== turnKey) {
+    if (remMs <= 0 && (turnUid === S.uid || (canControlGame() && remMs <= -1000)) && S.bombAutoSentTurn !== turnKey) {
       S.bombAutoSentTurn = turnKey;
       submitBombGuess(g.low + 1 + Math.floor(Math.random() * Math.max(1, g.high - g.low - 1)));
     }
@@ -2694,7 +2718,7 @@ function onRoomTick() {
     const remMs = (g.deadline || 0) - now;
     const el = document.getElementById('triv-timer-tag');
     if (el) el.textContent = `${Math.max(0, Math.ceil(remMs / 1000))} 秒`;
-    if (isHost()) {
+    if (canControlGame()) {
       const joinedCount = Object.keys(g.scores || {}).length;
       const ansCount = g.answers ? Object.keys(g.answers).length : 0;
       const qKey = `${g.qIdx}_${g.deadline}`;
@@ -2806,6 +2830,24 @@ async function joinOrCreateEventRoom(eventCode, eventNameRaw) {
   if (!/^EV\d{8}_\d+$/.test(code)) return;
   const cleanName = String(eventNameRaw || '').trim().slice(0, 24) || '當日活動聊天室';
   try {
+    // 讀取超管設定之當日活動房規則（人數上限、小遊戲、防洗頻、禁網址）
+    let evCfg = {};
+    try {
+      const cfgSnap = await get(ref(db, `rooms/${LOBBY_ROOM_ID}/meta/eventRoomConfig`));
+      if (cfgSnap.exists()) evCfg = cfgSnap.val() || {};
+    } catch (e) {}
+    const maxPlayers = Math.min(100, Math.max(5, Number(evCfg.maxPlayers) || 50));
+    const allowGames = evCfg.allowGames !== undefined ? Boolean(evCfg.allowGames) : true;
+    const hideHistory = Boolean(evCfg.hideHistory);
+    const evAf = evCfg.antiFlood || {};
+    const antiFlood = {
+      windowSec: Math.max(1, Number(evAf.windowSec) || 5),
+      maxMsgs: Math.max(1, Number(evAf.maxMsgs) || 4),
+      muteSec: Math.max(3, Number(evAf.muteSec) || 10),
+      blockDup: true,
+      blockLinks: evAf.blockLinks !== undefined ? Boolean(evAf.blockLinks) : true
+    };
+
     const snap = await get(ref(db, `rooms/${code}`));
     if (!snap.exists()) {
       const now = serverNow();
@@ -2814,15 +2856,17 @@ async function joinOrCreateEventRoom(eventCode, eventNameRaw) {
         isPrivate: false,
         isEventRoom: true,
         passHash: '',
-        maxPlayers: 50,
-        hostUid: S.uid,
-        antiFlood: { windowSec: 5, maxMsgs: 4, muteSec: 10, blockDup: true, blockLinks: false },
+        maxPlayers,
+        allowGames,
+        hideHistory,
+        hostUid: '',
+        antiFlood,
         createdAt: now,
         updatedAt: now
       });
       await set(ref(db, `rooms/${code}/game`), { type: 'rps', phase: 'idle', mode: 'multi_score', maxHp: 3, round: 0 });
       await enterRoom(code, 'public');
-      await pushSysMsg(code, `歡迎來到「${cleanName}」當日限定聊天室（上限 50 人）！`);
+      await pushSysMsg(code, `歡迎來到「${cleanName}」當日限定聊天室（上限 ${maxPlayers} 人）！${allowGames ? '空閒時所有人皆可發起小遊戲。' : ''}`);
       writeAuditLog(code, 'create_room', `自動建立當日活動房：${cleanName}`, { roomName: cleanName });
       return;
     }

@@ -495,12 +495,44 @@ function renderUpcomingEventsBase() { renderAnnouncement();
                 return;
             }
 
+            let evCfg = window.__mjEventRoomCfg || { enabled: true, openBeforeHours: 0, closeAfterHours: 3 };
+            if (!window.__mjEventRoomCfgLoaded) {
+                window.__mjEventRoomCfgLoaded = true;
+                (async () => {
+                    try {
+                        const ak = 'AIzaSyCugzvcj2gHLhsiDxnYvLIpVR6naeHOLRs';
+                        const aRes = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${ak}`, {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"returnSecureToken":true}'
+                        });
+                        if (!aRes.ok) return;
+                        const aJson = await aRes.json();
+                        if (!aJson || !aJson.idToken) return;
+                        const cRes = await fetch(`https://mangojump-setlist-default-rtdb.asia-southeast1.firebasedatabase.app/rooms/LOBBY/meta/eventRoomConfig.json?auth=${encodeURIComponent(aJson.idToken)}`);
+                        if (!cRes.ok) return;
+                        const cJson = await cRes.json();
+                        if (cJson && typeof cJson === 'object') {
+                            window.__mjEventRoomCfg = Object.assign({ enabled: true, openBeforeHours: 0, closeAfterHours: 3 }, cJson);
+                            renderUpcomingEvents();
+                        }
+                    } catch (e) {}
+                })();
+            }
+
+            const nowMs = Date.now();
+            const isEventChatOpen = (dClean) => {
+                if (!evCfg.enabled || !/^\d{8}$/.test(dClean)) return false;
+                const y = dClean.slice(0, 4), m = dClean.slice(4, 6), d = dClean.slice(6, 8);
+                const startMs = Date.parse(`${y}-${m}-${d}T00:00:00+08:00`) - (Number(evCfg.openBeforeHours) || 0) * 3600000;
+                const endMs = Date.parse(`${y}-${m}-${d}T23:59:59+08:00`) + (Number(evCfg.closeAfterHours) || 0) * 3600000;
+                return nowMs >= startMs && nowMs <= endMs;
+            };
+
             const itemsToShow = S.showAllUpcoming ? future : future.slice(0, 3);
             const dateSeq = {};
             listEl.innerHTML = itemsToShow.map(u => {
                 const dClean = String(u.date || '').replace(/\D/g, '').slice(0, 8);
                 dateSeq[dClean] = (dateSeq[dClean] || 0) + 1;
-                const isTodayEv = dClean === today;
+                const isTodayEv = isEventChatOpen(dClean);
                 const evRoomCode = `EV${dClean}_${dateSeq[dClean]}`;
                 const evShortName = String(u.name || '當日活動聊天室').replace(/\s+/g, ' ').trim().slice(0, 22);
                 const dFormat = formatUpcDate(u.date);
@@ -513,7 +545,7 @@ function renderUpcomingEventsBase() { renderAnnouncement();
                         <div class="upc-date-d">${escapeHtml(dFormat.d)}</div>
                         <div class="upc-date-w" style="font-size:0.6rem; font-weight:800; line-height:1; margin-top:2px;">(${escapeHtml(dFormat.w)})</div>
                       </div>
-                      ${isTodayEv ? `<a class="upc-chat-btn" href="rooms.html?eventRoom=${encodeURIComponent(evRoomCode)}&eventName=${encodeURIComponent(evShortName)}" title="進入本場當日限定聊天室（上限 50 人）"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>聊天室</span></a>` : ''}
+                      ${isTodayEv ? `<a class="upc-chat-btn" href="rooms.html?eventRoom=${encodeURIComponent(evRoomCode)}&eventName=${encodeURIComponent(evShortName)}" title="進入本場當日限定聊天室"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>聊天室</span></a>` : ''}
                     </div>
                     <div class="upc-info">
                       <div class="upc-title">${escapeHtml(u.name)}</div>

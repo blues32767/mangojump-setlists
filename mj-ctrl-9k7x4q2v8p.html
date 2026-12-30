@@ -106,7 +106,7 @@
 <body>
   <header>
     <div class="brand">
-      <span>🛡️ 超級管理員控制台</span> <span class="tag mono" style="font-size:0.66rem;">v2.2</span>
+      <span>🛡️ 超級管理員控制台</span> <span class="tag mono" style="font-size:0.66rem;">v2.3</span>
     </div>
     <div style="display:flex;align-items:center;gap:0.45rem;">
       <span id="admin-email-pill" class="tag mono" style="display:none;"></span>
@@ -130,7 +130,7 @@
         <button class="tab active" data-t="rooms" onclick="switchTab('rooms')">🏠 所有房間與即時檢視</button>
         <button class="tab" data-t="users" onclick="switchTab('users')">👥 全站即時在線名單</button>
         <button class="tab" data-t="audit" onclick="switchTab('audit')">📜 稽核與舉證紀錄（含私訊）</button>
-        <button class="tab" data-t="lobby" onclick="switchTab('lobby')">⚙️ 大廳設定</button>
+        <button class="tab" data-t="lobby" onclick="switchTab('lobby')">⚙️ 大廳與活動房設定</button>
         <button class="tab" data-t="bans" onclick="switchTab('bans')">⛔ 全站封鎖黑名單</button>
       </div>
 
@@ -222,6 +222,43 @@
           <label class="chk-row"><input type="checkbox" id="lb-allow-vote" checked><span>開放 15 秒民主投票踢人（需登入資訊站 ID＋在線滿 5 分鐘）</span></label>
           <label class="chk-row"><input type="checkbox" id="lb-read-only"><span>🌙 休館／唯讀模式（開啟後暫停一般使用者在大廳發言，管理員不受影響）</span></label>
           <button type="button" class="btn primary" style="margin-top:0.5rem;" onclick="saveLobbySettings()">💾 儲存並立即套用到大廳</button>
+        </div>
+
+        <div class="card" style="margin-top:1rem;">
+          <div class="card-title">
+            <span>📅 當日限定個別活動聊天室設定（首頁日期下方「聊天室」按鈕）</span>
+          </div>
+          <label class="chk-row"><input type="checkbox" id="ev-enabled" checked><span>啟用首頁「當日限定活動聊天室」按鈕</span></label>
+          <div class="form-grid" style="margin-top:0.4rem;">
+            <div class="field">
+              <label for="ev-open-before">提前開放小時數（活動日 00:00 前 N 小時顯示）</label>
+              <input type="number" id="ev-open-before" class="input mono" min="0" max="72" value="0">
+            </div>
+            <div class="field">
+              <label for="ev-close-after">延後關閉小時數（活動日 24:00 後 N 小時隱藏，跨年場建議 3–4）</label>
+              <input type="number" id="ev-close-after" class="input mono" min="0" max="48" value="3">
+            </div>
+            <div class="field">
+              <label for="ev-max">每場活動聊天室人數上限</label>
+              <input type="number" id="ev-max" class="input mono" min="5" max="100" value="50">
+            </div>
+            <div class="field">
+              <label for="ev-flood-sec">防洗頻偵測秒數（秒）</label>
+              <input type="number" id="ev-flood-sec" class="input mono" min="1" max="30" value="5">
+            </div>
+            <div class="field">
+              <label for="ev-flood-max">秒數內最多發言（則）</label>
+              <input type="number" id="ev-flood-max" class="input mono" min="1" max="15" value="4">
+            </div>
+            <div class="field">
+              <label for="ev-flood-mute">觸發洗頻冷卻禁言（秒）</label>
+              <input type="number" id="ev-flood-mute" class="input mono" min="3" max="120" value="10">
+            </div>
+          </div>
+          <label class="chk-row"><input type="checkbox" id="ev-allow-games" checked><span>開放房內小遊戲（空閒時所有人皆可開局，開局後鎖定至該局結束）</span></label>
+          <label class="chk-row"><input type="checkbox" id="ev-block-links" checked><span>禁止在活動聊天室張貼網址／超連結</span></label>
+          <label class="chk-row"><input type="checkbox" id="ev-hide-hist"><span>新進活動房者看不到進房前的歷史對話</span></label>
+          <button type="button" class="btn primary" style="margin-top:0.5rem;" onclick="saveEventRoomSettings()">💾 儲存並套用當日活動房設定</button>
         </div>
       </section>
 
@@ -359,6 +396,49 @@
       document.getElementById('lb-hide-hist').checked = m.hideHistory !== undefined ? Boolean(m.hideHistory) : true;
       document.getElementById('lb-allow-vote').checked = m.allowVoteKick !== undefined ? Boolean(m.allowVoteKick) : true;
       document.getElementById('lb-read-only').checked = Boolean(m.readOnly);
+
+      const ev = m.eventRoomConfig || {};
+      const evAf = ev.antiFlood || {};
+      document.getElementById('ev-enabled').checked = ev.enabled !== undefined ? Boolean(ev.enabled) : true;
+      document.getElementById('ev-open-before').value = ev.openBeforeHours !== undefined ? Number(ev.openBeforeHours) : 0;
+      document.getElementById('ev-close-after').value = ev.closeAfterHours !== undefined ? Number(ev.closeAfterHours) : 3;
+      document.getElementById('ev-max').value = ev.maxPlayers || 50;
+      document.getElementById('ev-flood-sec').value = evAf.windowSec || 5;
+      document.getElementById('ev-flood-max').value = evAf.maxMsgs || 4;
+      document.getElementById('ev-flood-mute').value = evAf.muteSec || 10;
+      document.getElementById('ev-allow-games').checked = ev.allowGames !== undefined ? Boolean(ev.allowGames) : true;
+      document.getElementById('ev-block-links').checked = evAf.blockLinks !== undefined ? Boolean(evAf.blockLinks) : true;
+      document.getElementById('ev-hide-hist').checked = Boolean(ev.hideHistory);
+    }
+
+    async function saveEventRoomSettings() {
+      const enabled = Boolean(document.getElementById('ev-enabled').checked);
+      const openBeforeHours = Math.min(72, Math.max(0, parseInt(document.getElementById('ev-open-before').value, 10) || 0));
+      const closeAfterHours = Math.min(48, Math.max(0, parseInt(document.getElementById('ev-close-after').value, 10) || 0));
+      const maxPlayers = Math.min(100, Math.max(5, parseInt(document.getElementById('ev-max').value, 10) || 50));
+      const windowSec = Math.min(30, Math.max(1, parseInt(document.getElementById('ev-flood-sec').value, 10) || 5));
+      const maxMsgs = Math.min(15, Math.max(1, parseInt(document.getElementById('ev-flood-max').value, 10) || 4));
+      const muteSec = Math.min(120, Math.max(3, parseInt(document.getElementById('ev-flood-mute').value, 10) || 10));
+      const allowGames = Boolean(document.getElementById('ev-allow-games').checked);
+      const blockLinks = Boolean(document.getElementById('ev-block-links').checked);
+      const hideHistory = Boolean(document.getElementById('ev-hide-hist').checked);
+
+      const cfg = {
+        enabled, openBeforeHours, closeAfterHours, maxPlayers, allowGames, hideHistory,
+        antiFlood: { windowSec, maxMsgs, muteSec, blockDup: true, blockLinks },
+        updatedAt: Date.now()
+      };
+      await set(ref(db, 'rooms/LOBBY/meta/eventRoomConfig'), cfg);
+      // 同步更新目前線上已開啟的所有當日活動房設定
+      for (const [rid, r] of Object.entries(ST.rooms || {})) {
+        if (r && r.meta && r.meta.isEventRoom) {
+          await update(ref(db, `rooms/${rid}/meta`), {
+            maxPlayers, allowGames, hideHistory,
+            antiFlood: cfg.antiFlood, updatedAt: Date.now()
+          }).catch(() => {});
+        }
+      }
+      toast('已儲存並即時套用當日限定活動聊天室設定！');
     }
 
     async function saveLobbySettings() {
@@ -627,7 +707,7 @@
 
     Object.assign(window, {
       adminLogin, adminLogout, switchTab, spectateRoom, deleteRoom, clearLobbyMessages,
-      toggleLobbyAdmin, adminKick, adminGlobalBan, unbanUid, loadAuditLogs, renderAuditLogs, exportAuditCsv, saveLobbySettings
+      toggleLobbyAdmin, adminKick, adminGlobalBan, unbanUid, loadAuditLogs, renderAuditLogs, exportAuditCsv, saveLobbySettings, saveEventRoomSettings
     });
   </script>
 </body>
