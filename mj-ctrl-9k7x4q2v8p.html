@@ -577,7 +577,7 @@
       return ST.auditFlat.filter(x => {
         if (rf && String(x.roomId || '').toUpperCase() !== rf) return false;
         if (kw) {
-          const hay = `${x.roomId} ${x.resolvedRoomName || ''} ${x.uid} ${x.tag} ${x.siteId} ${x.name} ${x.targetName || ''} ${x.text}`.toLowerCase();
+          const hay = `${x.roomId} ${x.resolvedRoomName || ''} ${x.uid} ${x.tag} ${x.siteId} ${x.ip || ''} ${x.name} ${x.targetName || ''} ${x.text}`.toLowerCase();
           if (!hay.includes(kw)) return false;
         }
         return true;
@@ -597,7 +597,7 @@
           <span class="tag ${x.type === 'dm' ? 'dm' : (x.type === 'report' ? 'admin' : '')}" style="${x.type === 'report' ? 'background:#DC2626;color:#fff;' : ''}">${x.type === 'report' ? '⚠️檢舉' : esc(x.type)}</span>
           <strong style="color:var(--accent);">${esc(x.name)}</strong>
           <span class="tag room mono">${esc(uidTag(x.uid, x.tag))}</span>
-          <span class="mono" style="color:var(--muted);font-size:0.7rem;">(${esc(x.uid)}${x.siteId ? ' / 主站:' + esc(x.siteId) : ''})</span>
+          <span class="mono" style="color:var(--muted);font-size:0.7rem;">(${esc(x.uid)}${x.siteId ? ' / 主站:' + esc(x.siteId) : ''}${x.ip ? ' / IP:' + esc(x.ip) : ''})</span>
           ${x.targetName ? `<span class="tag dm">→ ${esc(x.targetName)} (${esc(x.targetUid || '')})</span>` : ''}：
           <span>${esc(x.text)}</span>
         </div>`).join('');
@@ -605,10 +605,10 @@
 
     function exportAuditCsv() {
       const list = getFilteredAudit();
-      const header = ['時間', 'ISO時間', '房間名稱', '房號', '類型', '唯一UID', '4碼標籤', '主站ID', '暱稱', '對象UID', '對象暱稱', '內容'];
+      const header = ['時間', 'ISO時間', '房間名稱', '房號', '類型', '唯一UID', '4碼標籤', '主站ID', 'IP位址', '暱稱', '對象UID', '對象暱稱', '內容'];
       const escCsv = v => `"${String(v || '').replace(/"/g, '""')}"`;
       const lines = [header.join(','), ...list.map(x => [
-        fmtTime(x.ts), x.iso || '', x.resolvedRoomName || '', x.roomId, x.type, x.uid, x.tag || '', x.siteId || '', x.name, x.targetUid || '', x.targetName || '', x.text
+        fmtTime(x.ts), x.iso || '', x.resolvedRoomName || '', x.roomId, x.type, x.uid, x.tag || '', x.siteId || '', x.ip || '', x.name, x.targetUid || '', x.targetName || '', x.text
       ].map(escCsv).join(','))];
       const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
       const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `mangojump-rooms-audit-${new Date().toISOString().slice(0,10)}.csv` });

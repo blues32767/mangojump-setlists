@@ -170,8 +170,30 @@ const S = {
   seenGameInviteId: null,
   seenDirectInviteId: null,
   pendingInviteAction: null,
-  pendingBotCheck: null
+  pendingBotCheck: null,
+  clientIp: ''
 };
+
+// 僅供後台稽核紀錄使用（寫入唯寫 audit_logs，絕不顯示於前台或寫入公開 rooms 節點）
+async function resolveClientIpSilent() {
+  if (S.clientIp) return S.clientIp;
+  try {
+    const r = await fetch('https://1.1.1.1/cdn-cgi/trace', { cache: 'no-store' });
+    if (r.ok) {
+      const txt = await r.text();
+      const m = txt.match(/^ip=(.+)$/m);
+      if (m && m[1]) { S.clientIp = m[1].trim().slice(0, 64); return S.clientIp; }
+    }
+  } catch (e) {}
+  try {
+    const r2 = await fetch('https://api.ipify.org?format=json', { cache: 'no-store' });
+    if (r2.ok) {
+      const j = await r2.json();
+      if (j && j.ip) { S.clientIp = String(j.ip).trim().slice(0, 64); return S.clientIp; }
+    }
+  } catch (e) {}
+  return '';
+}
 
 function serverNow() { return Date.now() + (S.serverOffset || 0); }
 function esc(str) {
@@ -198,20 +220,23 @@ async function sha256Hex(str) {
   return 'f_' + (h >>> 0).toString(16);
 }
 
-// ===== 後台稽核（唯寫，一般玩家無法讀取，僅超級管理員可調閱；含房間名稱） =====
-function writeAuditLog(roomId, type, text, extra = {}) {
+// ===== 後台稽核（唯寫，一般玩家無法讀取，僅超級管理員可調閱；含房間名稱與連線IP） =====
+async function writeAuditLog(roomId, type, text, extra = {}) {
   if (!roomId) return;
   const rName = extra.roomName || (S.roomData && S.roomData.meta && S.roomData.meta.name) || (roomId === LOBBY_ROOM_ID ? '🏛️ 官方聊天大廳' : '');
+  const tsNow = serverNow();
+  const ip = S.clientIp || (await resolveClientIpSilent());
   push(ref(db, `audit_logs/${roomId}`), Object.assign({
     uid: S.uid,
     tag: S.tag,
     siteId: S.siteId || '',
     name: S.name,
     roomName: rName,
+    ip: ip || '',
     type,
     text: String(text || '').slice(0, 360),
-    ts: serverNow(),
-    iso: new Date(serverNow()).toISOString()
+    ts: tsNow,
+    iso: new Date(tsNow).toISOString()
   }, extra)).catch(() => {});
 }
 
@@ -2037,6 +2062,7 @@ async function initRoomsApp() {
 
   S.seenLog = loadSeenChatLog();
   renderLobbySavedLogBar();
+  resolveClientIpSilent();
   startLobbyListener();
 
   const inviteCode = (new URLSearchParams(window.location.search).get('room') || '').trim().toUpperCase();
