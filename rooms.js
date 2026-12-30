@@ -4,6 +4,7 @@ import { initializeAuth, signInAnonymously, browserLocalPersistence } from 'http
 import {
   getDatabase, ref, set, get, push, update, remove, onValue, onDisconnect, query, limitToLast, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+import { EXTRA_GAME_NAMES, initExtraGames } from './rooms-games-extra.js?v=20261230a';
 
 const FIREBASE_CONFIG = {
   apiKey: 'AIzaSyCugzvcj2gHLhsiDxnYvLIpVR6naeHOLRs',
@@ -406,7 +407,7 @@ export function setRoomVisibility(vis) {
 }
 
 // ===== 大廳即時監聽（永遠置頂常駐官方大廳房間） =====
-const GAME_NAMES = { rps: '猜拳大戰', bomb: '終極密碼', reflex: '開圈反應王', trivia: '芒果醬搶答' };
+const GAME_NAMES = Object.assign({ rps: '猜拳大戰', bomb: '終極密碼', reflex: '開圈反應王', trivia: '芒果醬搶答' }, EXTRA_GAME_NAMES);
 
 function startLobbyListener() {
   if (S.unsubLobby) S.unsubLobby();
@@ -2254,7 +2255,7 @@ export async function selectRoomGame(type) {
 export async function beginGameRecruit(type, extra = {}) {
   if (!S.roomId || !canControlGame() || isLobbyRoom()) return;
   const eligible = getEligibleGamePlayers();
-  const minNeeded = (type === 'rps' || type === 'bomb') ? 2 : 1;
+  const minNeeded = type === 'undercover' ? 3 : ((type === 'rps' || type === 'bomb' || type === 'minority' || type === 'jinx' || type === 'fibbage') ? 2 : 1);
   if (eligible.length < minNeeded) return showToast(`至少需要 ${minNeeded} 位可參賽玩家`);
 
   // 如果整個房間只有 1 位可參賽者（如反應王/搶答單人測），直接略過招募開局
@@ -2302,7 +2303,7 @@ function renderRecruitCard(root, g) {
 async function launchGameAfterRecruit(g) {
   const joinedUids = Object.keys(g.joined || {});
   const pMap = (S.roomData && S.roomData.players) || {};
-  const minNeeded = (g.type === 'rps' || g.type === 'bomb') ? 2 : 1;
+  const minNeeded = g.type === 'undercover' ? 3 : ((g.type === 'rps' || g.type === 'bomb' || g.type === 'minority' || g.type === 'jinx' || g.type === 'fibbage') ? 2 : 1);
 
   if (joinedUids.length < minNeeded) {
     await update(ref(db, `rooms/${S.roomId}/game`), { phase: 'idle' });
@@ -2312,6 +2313,8 @@ async function launchGameAfterRecruit(g) {
 
   const names = {};
   joinedUids.forEach(u => { names[u] = (pMap[u] && pMap[u].name) || '玩家'; });
+
+  if (extraGames && await extraGames.launchExtraGame(g, joinedUids, names)) return;
 
   if (g.type === 'rps') {
     const mode = g.mode || 'multi_score';
@@ -2354,6 +2357,7 @@ function renderGameStage() {
   if (!root || !S.roomData) return;
   const g = S.roomData.game || { type: 'rps', phase: 'idle' };
   if (g.phase === 'recruiting') return renderRecruitCard(root, g);
+  if (extraGames && extraGames.renderExtraGameStage(root, g)) return;
   if (g.type === 'rps') renderRpsStage(root, g);
   else if (g.type === 'bomb') renderBombStage(root, g);
   else if (g.type === 'reflex') renderReflexStage(root, g);
@@ -2770,10 +2774,16 @@ function onRoomTick() {
       }
     }
   }
+  if (extraGames) extraGames.tickExtraGame(g, now);
 }
+
+let extraGames = null;
 
 // ===== 啟動（先取得不可偽造的 Firebase Anonymous Auth UID 再連線大廳） =====
 async function initRoomsApp() {
+  extraGames = initExtraGames({
+    S, db, ref, set, update, serverNow, esc, ic, showToast, canControlGame, getEligibleGamePlayers, beginGameRecruit, pushSysMsg, isEventRoom
+  });
   Object.assign(window, {
     openProfileModal, closeProfileModal, previewAnonProfile, randomizeAnonName, pickAvatarColor, confirmProfileSave, acceptRoomTos,
     openCreateModal, closeCreateModal, stepRoomMax, clampRoomMax, openJoinCodeModal, closeJoinCodeModal, setRoomVisibility,
