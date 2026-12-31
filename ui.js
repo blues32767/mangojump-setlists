@@ -255,6 +255,21 @@ export function renderEventsList() {
                 return;
             }
             renderEventsCards(list, container);
+
+            // 跨入 2027 年初時，於 2027 年度詳細場次下方一併納入 2026 年 12 月場次，方便歌迷直接勾選跨年場與年末活動
+            if (!mf && !kw && S.selectedYear === '2027') {
+                const dec2026 = (S.appData.events || []).filter(ev => String(ev.date || '').startsWith('202612'));
+                if (dec2026.length) {
+                    const hdr = document.createElement('div');
+                    hdr.style.cssText = 'grid-column: 1 / -1; margin-top: 0.75rem; padding: 0.55rem 0.85rem; background: var(--bg-subtle); border: 1.5px solid var(--border); border-radius: 10px; font-size: 0.82rem; font-weight: 800; color: var(--text-secondary); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem;';
+                    hdr.innerHTML = `<span>2026 年 12 月近期場次（方便補勾跨年場與年末活動）</span><span style="color: var(--accent);">共 ${dec2026.length} 場</span>`;
+                    container.appendChild(hdr);
+                    const subWrap = document.createElement('div');
+                    subWrap.style.display = 'contents';
+                    renderEventsCards(dec2026, subWrap);
+                    container.appendChild(subWrap);
+                }
+            }
         }
 
 // #endregion events-list
