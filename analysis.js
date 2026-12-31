@@ -1,7 +1,7 @@
 // 歌單分析模組（ES Module）：機率計算、歌曲搜尋與彈窗、分析渲染
 import { S } from './state.js';
 import { esc, escapeHtml, formatEventDate } from './utils.js';
-import { buildPlatformButtonsHtml, calcProbs, getChronologicalEvents, getGlobalSongStats, getSongStats, getValidEvents, getYearEvents } from './data.js';
+import { buildPlatformButtonsHtml, calcProbs, getChronologicalEvents, getGlobalSongStats, getSongStats, getValidEvents, getYearEvents } from './data.js?v=20270101b';
 // #region song-modal-search
 export function setupAnalysisSearch() {
             const input = document.getElementById('analysis-search');

@@ -107,6 +107,7 @@ export function filterEventsListByDate(dateStr) {
 // #endregion calendar-events
 // #region year-filter
 export function setSelectedYear(y) {
+            S._userPickedYear = true;
             S.selectedYear = y;
             S.mjSelectedDate = null;
             S.eventsMonthFilter = null;
@@ -136,6 +137,19 @@ export function renderYearBars() {
             const allEvs = S.appData.events || [];
             const countOf = y => allEvs.filter(e => String(e.date || '').substring(0, 4) === y).length;
             const hasEvents = y => countOf(y) > 0;
+
+            // 新年度尚無任何場次紀錄前（如 2027 第一場尚未開演），自動以最近有場次的年份（2026）作為預設；一有 2027 首場紀錄即自動切回 2027
+            if (allEvs.length > 0 && !S._userPickedYear && S.selectedYear === SYS_YEAR && !hasEvents(SYS_YEAR)) {
+                const latestWithEvents = years.find(y => hasEvents(y));
+                if (latestWithEvents) {
+                    S.selectedYear = latestWithEvents;
+                    const yrNum = parseInt(latestWithEvents, 10);
+                    if (yrNum) {
+                        S.calCurrentDate = new Date(yrNum, 11, 1);
+                        S.eventsCalCurrentDate = new Date(yrNum, 11, 1);
+                    }
+                }
+            }
 
             const opts = years.map(y => {
                 const cnt = countOf(y);
